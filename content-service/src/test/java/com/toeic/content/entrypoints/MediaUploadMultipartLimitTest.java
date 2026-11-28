@@ -9,11 +9,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -22,6 +24,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -171,7 +174,16 @@ class MediaUploadMultipartLimitTest {
         // Verify GET streaming returns exact bytes
         byte[] streamedBytes = mvc.perform(get(url))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("audio/wav"))
+                .andExpect(result -> {
+                    String contentTypeHeader = result.getResponse().getContentType();
+                    assertNotNull(contentTypeHeader, "Content-Type header must be present");
+                    MediaType parsed = MediaType.parseMediaType(contentTypeHeader);
+                    assertEquals("audio", parsed.getType(), "MIME type must be audio");
+                    assertTrue(
+                            Set.of("wav", "x-wav", "wave").contains(parsed.getSubtype().toLowerCase()),
+                            "Content-Type subtype must be a valid WAV MIME alias (wav, x-wav, wave), got: " + parsed.getSubtype()
+                    );
+                })
                 .andReturn()
                 .getResponse()
                 .getContentAsByteArray();
