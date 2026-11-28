@@ -1,4 +1,4 @@
-﻿name: Microservices MVP CI
+name: Microservices MVP CI
 
 on:
   push:
@@ -35,6 +35,91 @@ jobs:
 
       - name: Build and test
         run: mvn -B clean verify
+
+  content-database-integration:
+    name: Content Database Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: phase3b_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: content-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: content-service/pom.xml
+
+      - name: Run Content Database Integration Tests
+        env:
+          TOEIC_CONTENT_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_test
+          TOEIC_CONTENT_TEST_DB_USER: test
+          TOEIC_CONTENT_TEST_DB_PASSWORD: test
+        run: mvn -B test -Dtest=QuizAuthoringTest
+
+      - name: Verify Surefire report executed all 5 tests without skips
+        run: |
+          REPORT="target/surefire-reports/com.toeic.content.entrypoints.QuizAuthoringTest.txt"
+          if [ ! -f "$REPORT" ]; then
+            echo "ERROR: Surefire report not found at $REPORT"
+            exit 1
+          fi
+          cat "$REPORT"
+          if ! grep -q "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
+            echo "ERROR: Expected exactly 5 tests run with 0 failures, 0 errors, and 0 skipped."
+            exit 1
+          fi
+
+  frontend-react:
+    name: Frontend React Verification
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit and regression tests
+        run: npx vitest run --no-file-parallelism
+
+      - name: Build production bundle
+        run: npm run build
 
   compose-static:
     name: Validate Docker Compose and JavaScript

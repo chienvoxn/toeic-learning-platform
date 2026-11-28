@@ -7,10 +7,12 @@ import com.toeic.content.data.persistence.QuizRepo;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Properties;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,15 +33,72 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MediaUploadMultipartLimitTest {
     private static final String JWT_SECRET = "wave8d-plus-content-test-jwt-secret-key-0123456789";
 
-    private final ObjectMapper json = new ObjectMapper();
-    private final TokenService tokens = new TokenService(JWT_SECRET, json);
-    private final QuizController controller = new QuizController(
-            mock(QuizRepo.class),
-            mock(QuizQuestionRepo.class),
-            new IdentityClient(tokens),
-            "wave8d-plus-internal-key"
-    );
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
+    @TempDir
+    Path tempDir;
+
+    private ObjectMapper json;
+    private TokenService tokens;
+    private QuizController controller;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        json = new ObjectMapper();
+        tokens = new TokenService(JWT_SECRET, json);
+        controller = new QuizController(
+                mock(QuizRepo.class),
+                mock(QuizQuestionRepo.class),
+                new IdentityClient(tokens),
+                "wave8d-plus-internal-key",
+                tempDir.toString()
+        );
+        mvc = MockMvcBuilders.standaloneSetup(controller).build();
+    }
+
+    private static byte[] createValidWav(int totalBytes) {
+        int length = Math.max(totalBytes, 44);
+        byte[] wav = new byte[length];
+        int dataSize = length - 44;
+        int riffSize = length - 8;
+
+        // "RIFF"
+        wav[0] = 'R'; wav[1] = 'I'; wav[2] = 'F'; wav[3] = 'F';
+        wav[4] = (byte) (riffSize & 0xFF);
+        wav[5] = (byte) ((riffSize >> 8) & 0xFF);
+        wav[6] = (byte) ((riffSize >> 16) & 0xFF);
+        wav[7] = (byte) ((riffSize >> 24) & 0xFF);
+        // "WAVE"
+        wav[8] = 'W'; wav[9] = 'A'; wav[10] = 'V'; wav[11] = 'E';
+        // "fmt "
+        wav[12] = 'f'; wav[13] = 'm'; wav[14] = 't'; wav[15] = ' ';
+        // Subchunk1Size = 16
+        wav[16] = 16; wav[17] = 0; wav[18] = 0; wav[19] = 0;
+        // AudioFormat = 1 (PCM)
+        wav[20] = 1; wav[21] = 0;
+        // NumChannels = 1
+        wav[22] = 1; wav[23] = 0;
+        // SampleRate = 8000
+        wav[24] = 0x40; wav[25] = 0x1F; wav[26] = 0; wav[27] = 0;
+        // ByteRate = 8000
+        wav[28] = 0x40; wav[29] = 0x1F; wav[30] = 0; wav[31] = 0;
+        // BlockAlign = 1
+        wav[32] = 1; wav[33] = 0;
+        // BitsPerSample = 8
+        wav[34] = 8; wav[35] = 0;
+        // "data"
+        wav[36] = 'd'; wav[37] = 'a'; wav[38] = 't'; wav[39] = 'a';
+        // Subchunk2Size
+        wav[40] = (byte) (dataSize & 0xFF);
+        wav[41] = (byte) ((dataSize >> 8) & 0xFF);
+        wav[42] = (byte) ((dataSize >> 16) & 0xFF);
+        wav[43] = (byte) ((dataSize >> 24) & 0xFF);
+
+        // Fill data chunk with deterministic pattern
+        for (int i = 44; i < length; i++) {
+            wav[i] = (byte) ((i - 44) % 128);
+        }
+        return wav;
+    }
 
     @Test
     void applicationPropertiesAlignMultipartLimitsWithControllerAndGateway() throws Exception {
@@ -56,18 +115,17 @@ class MediaUploadMultipartLimitTest {
         String teacherBearer = "Bearer " + tokens.issue(UUID.randomUUID(), "TEACHER");
         String learnerBearer = "Bearer " + tokens.issue(UUID.randomUUID(), "LEARNER");
 
-        byte[] wavHeader = new byte[] { 'R', 'I', 'F', 'F', 36, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ' };
-        byte[] over1MbWav = new byte[1_200_000];
-        System.arraycopy(wavHeader, 0, over1MbWav, 0, wavHeader.length);
+        byte[] validWav = createValidWav(100);
+        byte[] over1MbWav = createValidWav(1_200_000);
 
         // Unauthenticated -> 401
         mvc.perform(multipart("/ms/v1/contents/media/upload")
-                        .file(new MockMultipartFile("file", "sample.wav", "audio/wav", wavHeader)))
+                        .file(new MockMultipartFile("file", "sample.wav", "audio/wav", validWav)))
                 .andExpect(status().isUnauthorized());
 
         // Learner without content:write -> 403
         mvc.perform(multipart("/ms/v1/contents/media/upload")
-                        .file(new MockMultipartFile("file", "sample.wav", "audio/wav", wavHeader))
+                        .file(new MockMultipartFile("file", "sample.wav", "audio/wav", validWav))
                         .header("Authorization", learnerBearer))
                 .andExpect(status().isForbidden());
 
@@ -90,9 +148,9 @@ class MediaUploadMultipartLimitTest {
                         .header("Authorization", teacherBearer))
                 .andExpect(status().isPayloadTooLarge());
 
-        // Valid >1MB WAV upload -> 200 & GET stream 200
+        // Valid >1MB WAV upload (supporting audio/x-wav and audio/wav) -> 200 & GET stream 200
         String responseJson = mvc.perform(multipart("/ms/v1/contents/media/upload")
-                        .file(new MockMultipartFile("file", "large-lesson.wav", "audio/wav", over1MbWav))
+                        .file(new MockMultipartFile("file", "large-lesson.wav", "audio/x-wav", over1MbWav))
                         .header("Authorization", teacherBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mediaType").value("wav"))
@@ -105,13 +163,27 @@ class MediaUploadMultipartLimitTest {
         String url = node.path("url").asText();
         assertTrue(url.startsWith("/ms/v1/contents/media/"));
         String filename = url.substring(url.lastIndexOf('/') + 1);
-        Path stored = Paths.get("/var/toeic/media").toAbsolutePath().normalize().resolve(filename);
-        try {
-            mvc.perform(get(url))
-                    .andExpect(status().isOk())
-                    .andExpect(content().contentType("audio/wav"));
-        } finally {
-            Files.deleteIfExists(stored);
-        }
+
+        // Verify written to tempDir, NOT /var/toeic/media
+        Path storedInTemp = tempDir.resolve(filename);
+        assertTrue(Files.exists(storedInTemp), "Uploaded file must exist in injected tempDir");
+
+        // Verify GET streaming returns exact bytes
+        byte[] streamedBytes = mvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("audio/wav"))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        assertTrue(Arrays.equals(over1MbWav, streamedBytes), "Streamed content bytes must match uploaded content exactly");
+
+        // Path traversal rejection -> 400
+        mvc.perform(get("/ms/v1/contents/media/..%2Fsecret.txt"))
+                .andExpect(status().isBadRequest());
+
+        // Non-existent file -> 404
+        mvc.perform(get("/ms/v1/contents/media/non-existent-file.wav"))
+                .andExpect(status().isNotFound());
     }
 }

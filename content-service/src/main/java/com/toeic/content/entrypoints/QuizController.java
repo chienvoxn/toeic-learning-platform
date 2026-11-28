@@ -18,6 +18,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -38,14 +39,17 @@ public class QuizController {
     private final QuizQuestionRepo questions;
     private final IdentityClient identity;
     private final byte[] internalKey;
-    private final Path mediaStorageDir = Paths.get("/var/toeic/media").toAbsolutePath().normalize();
+    private final Path mediaStorageDir;
 
-    QuizController(QuizRepo quizzes, QuizQuestionRepo questions, IdentityClient identity,
-                   @Value("${services.internal-key}") String internalKey) {
+    @Autowired
+    public QuizController(QuizRepo quizzes, QuizQuestionRepo questions, IdentityClient identity,
+                   @Value("${services.internal-key}") String internalKey,
+                   @Value("${media.storage.dir:/var/toeic/media}") String mediaStoragePath) {
         this.quizzes = quizzes;
         this.questions = questions;
         this.identity = identity;
         this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
+        this.mediaStorageDir = Paths.get(mediaStoragePath).toAbsolutePath().normalize();
         try {
             Files.createDirectories(this.mediaStorageDir);
         } catch (IOException e) {
@@ -138,7 +142,7 @@ public class QuizController {
 
         if (originalName.endsWith(".mp3") || mimeType.contains("audio/mpeg") || mimeType.contains("audio/mp3")) {
             ext = ".mp3";
-        } else if (originalName.endsWith(".wav") || mimeType.contains("audio/wav")) {
+        } else if (originalName.endsWith(".wav") || mimeType.contains("audio/wav") || mimeType.contains("audio/x-wav") || mimeType.contains("audio/wave")) {
             ext = ".wav";
         } else if (originalName.endsWith(".jpg") || originalName.endsWith(".jpeg") || mimeType.contains("image/jpeg")) {
             ext = ".jpg";
