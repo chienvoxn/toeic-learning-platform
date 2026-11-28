@@ -4,6 +4,7 @@ import com.toeic.vocabulary.core.*;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -46,7 +47,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
-            HandlerMethodValidationException.class
+            HandlerMethodValidationException.class,
+            HttpMessageNotReadableException.class
     })
     public ResponseEntity<VocabularyViews.ErrorResponse> handleValidationErrors(Exception ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

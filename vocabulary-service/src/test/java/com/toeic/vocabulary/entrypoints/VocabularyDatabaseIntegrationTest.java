@@ -56,7 +56,10 @@ class VocabularyDatabaseIntegrationTest {
                 .load()
                 .migrate();
 
-        properties.add("spring.datasource.url", () -> url);
+        String urlWithSchema = url.contains("?")
+                ? url + "&currentSchema=" + schema
+                : url + "?currentSchema=" + schema;
+        properties.add("spring.datasource.url", () -> urlWithSchema);
         properties.add("spring.datasource.username", () -> user);
         properties.add("spring.datasource.password", () -> password);
         properties.add("spring.flyway.schemas", () -> schema);

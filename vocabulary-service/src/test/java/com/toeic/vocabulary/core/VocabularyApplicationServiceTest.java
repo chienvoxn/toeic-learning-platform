@@ -248,6 +248,7 @@ class VocabularyApplicationServiceTest {
     void getStudyQueuePrioritization() {
         Deck deck = new Deck(deckId, "business-contracts", "Business & Contracts", "Desc", "BUSINESS", "B1", true, 1, now);
         when(deckStore.findPublishedDeckById(deckId)).thenReturn(Optional.of(deck));
+        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
         when(progressStore.countDueCards(learnerId, deckId, now)).thenReturn(1);
         when(progressStore.countNewCards(learnerId, deckId)).thenReturn(1);
 
