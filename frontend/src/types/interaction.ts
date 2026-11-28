@@ -9,9 +9,9 @@ export interface ContentReview {
 }
 
 export interface LearningActivity {
-  id: string;
+  eventId: string;
   userId: string;
-  activityType: string;
-  details: string;
+  attemptId: string;
+  kind: string;
   recordedAt: string;
 }

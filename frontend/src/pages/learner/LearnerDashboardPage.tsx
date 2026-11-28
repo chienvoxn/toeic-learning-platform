@@ -33,8 +33,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
-function formatActivityLabel(activityType: string): string {
-  switch (activityType.toUpperCase()) {
+function formatActivityLabel(kind?: string | null): string {
+  const normalized = typeof kind === 'string' ? kind.trim() : '';
+  if (!normalized) {
+    return 'Hoạt động học tập';
+  }
+  switch (normalized.toUpperCase()) {
     case 'ATTEMPT_GRADED':
       return 'Hoàn thành & chấm điểm bài thi';
     case 'ATTEMPT_SUBMITTED':
@@ -45,8 +49,22 @@ function formatActivityLabel(activityType: string): string {
     case 'CONTENT_REVIEWED':
       return 'Gửi đánh giá đề thi';
     default:
-      return activityType.replace(/_/g, ' ');
+      return normalized.replace(/_/g, ' ');
   }
+}
+
+function formatActivityTimestamp(recordedAt?: string | null): string {
+  if (typeof recordedAt !== 'string' || !recordedAt.trim()) {
+    return '—';
+  }
+  const parsed = new Date(recordedAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return '—';
+  }
+  return `${parsed.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })} · ${parsed.toLocaleDateString('vi-VN')}`;
 }
 
 export function LearnerDashboardPage() {
@@ -536,21 +554,14 @@ export function LearnerDashboardPage() {
             ) : (
               <div className="divide-y divide-border/20">
                 {activities.slice(0, 6).map((act) => (
-                  <div key={act.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                  <div key={act.eventId} className="py-3 first:pt-0 last:pb-0 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-extrabold text-foreground leading-snug">
-                        {formatActivityLabel(act.activityType)}
+                        {formatActivityLabel(act.kind)}
                       </p>
                     </div>
-                    {act.details && (
-                      <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">{act.details}</p>
-                    )}
                     <span className="font-mono text-[11px] text-ink-muted block pt-0.5">
-                      {new Date(act.recordedAt).toLocaleTimeString('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      · {new Date(act.recordedAt).toLocaleDateString('vi-VN')}
+                      {formatActivityTimestamp(act.recordedAt)}
                     </span>
                   </div>
                 ))}

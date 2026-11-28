@@ -159,8 +159,12 @@ export function AdminQuizzesPage() {
           <span className="font-extrabold text-foreground block break-words" tabIndex={0} title={quiz.title}>
             {quiz.title}
           </span>
-          <span className="font-mono text-[11px] text-ink-muted block break-all select-all" tabIndex={0} title={`Owner UUID: ${quiz.ownerUserId}`}>
-            Tác giả: {quiz.ownerUserId.slice(0, 8)}...
+          <span
+            className="font-mono text-[11px] text-ink-muted block break-all select-all"
+            tabIndex={0}
+            title={quiz.ownerUserId ? `Owner UUID: ${quiz.ownerUserId}` : undefined}
+          >
+            {quiz.ownerUserId ? `Tác giả: ${quiz.ownerUserId.slice(0, 8)}...` : 'Tác giả: Hệ thống'}
           </span>
         </div>
       ),

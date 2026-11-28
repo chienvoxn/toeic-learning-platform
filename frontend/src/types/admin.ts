@@ -27,7 +27,7 @@ export interface AdminQuiz {
   count: number;
   status: 'PUBLISHED' | 'DRAFT';
   version: number;
-  ownerUserId: string;
+  ownerUserId: string | null;
 }
 
 export interface AdminQuizzes {
