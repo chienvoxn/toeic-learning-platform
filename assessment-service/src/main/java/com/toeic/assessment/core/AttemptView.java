@@ -22,6 +22,7 @@ public record AttemptView(
             Map<String, String> choices,
             String selectedChoice,
             Boolean correct,
+            String correctChoice,
             String explanation,
             String passageText,
             String audioUrl,
@@ -35,9 +36,25 @@ public record AttemptView(
                 Map<String, String> choices,
                 String selectedChoice,
                 Boolean correct,
+                String explanation,
+                String passageText,
+                String audioUrl,
+                String imageUrl,
+                UUID groupId
+        ) {
+            this(id, position, prompt, choices, selectedChoice, correct, null, explanation, passageText, audioUrl, imageUrl, groupId);
+        }
+
+        public Question(
+                UUID id,
+                Integer position,
+                String prompt,
+                Map<String, String> choices,
+                String selectedChoice,
+                Boolean correct,
                 String explanation
         ) {
-            this(id, position, prompt, choices, selectedChoice, correct, explanation, null, null, null, null);
+            this(id, position, prompt, choices, selectedChoice, correct, null, explanation, null, null, null, null);
         }
     }
 }

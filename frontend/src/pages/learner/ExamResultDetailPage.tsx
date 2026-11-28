@@ -313,6 +313,12 @@ export function ExamResultDetailPage() {
               const isCorrect = summary.isGraded && q.correct === true;
               const isWrong = summary.isGraded && q.correct === false && !!q.selectedChoice;
               const isUnanswered = !q.selectedChoice;
+              const validCorrectChoice =
+                summary.isGraded &&
+                typeof q.correctChoice === 'string' &&
+                Object.prototype.hasOwnProperty.call(q.choices, q.correctChoice)
+                  ? q.correctChoice
+                  : null;
 
               return (
                 <Card key={q.id} variant="default" className="p-0 overflow-hidden">
@@ -393,12 +399,21 @@ export function ExamResultDetailPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       {Object.entries(q.choices).map(([choiceKey, choiceText]) => {
                         const isSelected = q.selectedChoice === choiceKey;
+                        const isTargetCorrectChoice =
+                          validCorrectChoice !== null && validCorrectChoice === choiceKey;
 
                         let choiceContainerStyle = 'border-border/40 bg-background text-foreground';
-                        if (isSelected && summary.isGraded) {
-                          choiceContainerStyle = isCorrect
-                            ? 'border-2 border-border bg-success/45 text-foreground font-bold shadow-subtle'
-                            : 'border-2 border-border bg-destructive/40 text-foreground font-bold shadow-subtle';
+                        if (summary.isGraded) {
+                          if (isSelected && isCorrect) {
+                            choiceContainerStyle =
+                              'border-2 border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                          } else if (isSelected && !isCorrect) {
+                            choiceContainerStyle =
+                              'border-2 border-border bg-destructive/40 text-foreground font-bold shadow-subtle';
+                          } else if (!isSelected && isTargetCorrectChoice) {
+                            choiceContainerStyle =
+                              'border-2 border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                          }
                         } else if (isSelected) {
                           choiceContainerStyle =
                             'border-2 border-border bg-primary/50 text-foreground font-bold shadow-subtle';
@@ -419,22 +434,38 @@ export function ExamResultDetailPage() {
                               <span className="leading-snug">{choiceText}</span>
                             </div>
 
-                            {isSelected && (
-                              <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-sm border border-border bg-surface">
-                                {summary.isGraded ? (
-                                  isCorrect ? (
-                                    <>
-                                      <CheckCircle2 className="h-3 w-3" /> Bạn chọn · Đúng
-                                    </>
+                            {summary.isGraded && validCorrectChoice !== null ? (
+                              isSelected && (isCorrect || isTargetCorrectChoice) ? (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-sm border border-border bg-surface">
+                                  <CheckCircle2 className="h-3 w-3" /> Bạn đã chọn · Đáp án đúng
+                                </span>
+                              ) : isSelected && !isCorrect ? (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-sm border border-border bg-surface">
+                                  <XCircle className="h-3 w-3" /> Bạn đã chọn
+                                </span>
+                              ) : !isSelected && isTargetCorrectChoice ? (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-sm border border-border bg-surface">
+                                  <CheckCircle2 className="h-3 w-3" /> Đáp án đúng
+                                </span>
+                              ) : null
+                            ) : (
+                              isSelected && (
+                                <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-sm border border-border bg-surface">
+                                  {summary.isGraded ? (
+                                    isCorrect ? (
+                                      <>
+                                        <CheckCircle2 className="h-3 w-3" /> Bạn chọn · Đúng
+                                      </>
+                                    ) : (
+                                      <>
+                                        <XCircle className="h-3 w-3" /> Bạn chọn · Sai
+                                      </>
+                                    )
                                   ) : (
-                                    <>
-                                      <XCircle className="h-3 w-3" /> Bạn chọn · Sai
-                                    </>
-                                  )
-                                ) : (
-                                  'Bạn chọn'
-                                )}
-                              </span>
+                                    'Bạn chọn'
+                                  )}
+                                </span>
+                              )
                             )}
                           </div>
                         );

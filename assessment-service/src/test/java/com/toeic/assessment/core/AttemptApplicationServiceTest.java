@@ -253,4 +253,95 @@ class AttemptApplicationServiceTest {
                 event.actorId.equals(userId) &&
                 "AttemptGraded".equals(event.eventType)));
     }
+
+    @Test
+    void inProgressStartGetMineAndAnswerNeverRevealCorrectChoice() {
+        stubAllowedUser();
+        when(identity.requireUser(BEARER)).thenReturn(userId);
+        var q1 = new QuizClient.QuizQuestion(UUID.randomUUID(), "Prompt 1",
+                Map.of("A", "One", "B", "Two", "C", "Three", "D", "Four"), "C", "Why C");
+        when(quizzes.snapshot(quizId)).thenReturn(new QuizClient.Snapshot(quizId, false, List.of(q1)));
+        when(quizzes.entitlement(userId)).thenReturn(new QuizClient.Entitlement("FREE", 10));
+        var storedAttempt = new ArrayList<Attempt>();
+        when(attempts.save(any())).thenAnswer(inv -> {
+            Attempt a = inv.getArgument(0);
+            storedAttempt.add(a);
+            return a;
+        });
+        var persisted = new ArrayList<AttemptQuestion>();
+        when(questions.save(any())).thenAnswer(inv -> {
+            AttemptQuestion q = inv.getArgument(0);
+            if (!persisted.contains(q)) persisted.add(q);
+            return q;
+        });
+        when(questions.findByAttemptId(any())).thenAnswer(inv -> List.copyOf(persisted));
+
+        AttemptView started = service.start(BEARER, quizId);
+        assertNull(started.questions().getFirst().correctChoice());
+        assertNull(started.questions().getFirst().correct());
+        assertNull(started.questions().getFirst().explanation());
+
+        Attempt attempt = storedAttempt.getFirst();
+        when(attempts.findById(attempt.attemptId)).thenReturn(Optional.of(attempt));
+        when(attempts.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(attempt));
+        when(attempts.lockOwn(attempt.attemptId, userId)).thenReturn(Optional.of(attempt));
+        var key = new AttemptQuestionKey();
+        key.attemptId = attempt.attemptId;
+        key.questionId = q1.id();
+        when(questions.findById(key)).thenReturn(Optional.of(persisted.getFirst()));
+
+        AttemptView fetched = service.get(BEARER, attempt.attemptId);
+        assertNull(fetched.questions().getFirst().correctChoice());
+
+        List<AttemptView> listed = service.mine(BEARER);
+        assertNull(listed.getFirst().questions().getFirst().correctChoice());
+
+        AttemptView answered = service.answer(BEARER, attempt.attemptId, q1.id(), "A");
+        assertNull(answered.questions().getFirst().correctChoice());
+        assertNull(answered.questions().getFirst().correct());
+        assertNull(answered.questions().getFirst().explanation());
+    }
+
+    @Test
+    void gradedAttemptExposesStoredCorrectChoiceForCorrectWrongUnansweredAndPart2() {
+        Attempt attempt = new Attempt(quizId, userId);
+        var qCorrect = new AttemptQuestion(attempt.attemptId, UUID.randomUUID(), 1, "Q1",
+                "A1", "B1", "C1", "D1", "A", "Exp 1");
+        var qWrong = new AttemptQuestion(attempt.attemptId, UUID.randomUUID(), 2, "Q2",
+                "A2", "B2", "C2", "D2", "C", "Exp 2");
+        var qUnanswered = new AttemptQuestion(attempt.attemptId, UUID.randomUUID(), 3, "Q3",
+                "A3", "B3", "C3", "D3", "D", "Exp 3");
+        var qPart2 = new AttemptQuestion(attempt.attemptId, UUID.randomUUID(), 4, "Q4 Part 2",
+                "A4", "B4", "C4", null, "B", "Exp 4", null, "/media/p2.mp3", null, null);
+        attempt.answer(qCorrect, "A");
+        attempt.answer(qWrong, "B");
+
+        when(identity.requireUser(BEARER)).thenReturn(userId);
+        when(attempts.lockOwn(attempt.attemptId, userId)).thenReturn(Optional.of(attempt));
+        when(attempts.findById(attempt.attemptId)).thenReturn(Optional.of(attempt));
+        when(questions.findByAttemptId(attempt.attemptId)).thenReturn(List.of(qCorrect, qWrong, qUnanswered, qPart2));
+
+        AttemptView graded = service.submit(BEARER, attempt.attemptId);
+        assertEquals("GRADED", graded.status());
+        assertEquals("A", graded.questions().get(0).correctChoice());
+        assertEquals(true, graded.questions().get(0).correct());
+        assertEquals("C", graded.questions().get(1).correctChoice());
+        assertEquals(false, graded.questions().get(1).correct());
+        assertEquals("D", graded.questions().get(2).correctChoice());
+        assertEquals(false, graded.questions().get(2).correct());
+        assertEquals("B", graded.questions().get(3).correctChoice());
+        assertFalse(graded.questions().get(3).choices().containsKey("D"));
+
+        // Repeated submit remains idempotent with identical correctChoice and no extra outbox event
+        AttemptView repeated = service.submit(BEARER, attempt.attemptId);
+        assertEquals(graded, repeated);
+        verify(outbox, times(1)).save(any());
+
+        // Cross-user access remains denied even when GRADED
+        UUID otherUser = UUID.randomUUID();
+        when(identity.requireUser("Bearer other-token")).thenReturn(otherUser);
+        var foreignAccess = assertThrows(ResponseStatusException.class,
+                () -> service.get("Bearer other-token", attempt.attemptId));
+        assertStatus(HttpStatus.NOT_FOUND, foreignAccess);
+    }
 }

@@ -54,13 +54,40 @@ def run():
     print("PASS: FREE user denied premium quiz")
     _, attempt = req("POST", "/ms/v1/attempts", {"quizId": free["id"]}, token)
     assert attempt["status"] == "IN_PROGRESS"
-    assert all(q.get("correct") is None and q.get("explanation") is None for q in attempt["questions"])
+    assert all(
+        q.get("correct") is None
+        and q.get("correctChoice") is None
+        and q.get("explanation") is None
+        for q in attempt["questions"]
+    )
+    _, listed = req("GET", "/ms/v1/attempts", token=token)
+    assert any(
+        a["id"] == attempt["id"]
+        and all(q.get("correctChoice") is None for q in a["questions"])
+        for a in listed
+    )
+    _, fetched_in_progress = req("GET", f"/ms/v1/attempts/{attempt['id']}", token=token)
+    assert all(q.get("correctChoice") is None for q in fetched_in_progress["questions"])
     qid = attempt["questions"][0]["id"]
-    req("PUT", f"/ms/v1/attempts/{attempt['id']}/answers/{qid}", {"choice": "A"}, token)
+    _, answered = req("PUT", f"/ms/v1/attempts/{attempt['id']}/answers/{qid}", {"choice": "A"}, token)
+    assert all(
+        q.get("correct") is None
+        and q.get("correctChoice") is None
+        and q.get("explanation") is None
+        for q in answered["questions"]
+    )
     _, grade1 = req("POST", f"/ms/v1/attempts/{attempt['id']}/submit", token=token)
     _, grade2 = req("POST", f"/ms/v1/attempts/{attempt['id']}/submit", token=token)
+    _, fetched_graded = req("GET", f"/ms/v1/attempts/{attempt['id']}", token=token)
     assert grade1["status"] == "GRADED" and grade1["correct"] == grade2["correct"]
-    print("PASS: attempt submission idempotent; explanations returned only after grading")
+    assert all(
+        q.get("correctChoice") in q["choices"]
+        and q.get("explanation") is not None
+        for q in grade1["questions"]
+    )
+    assert [q["correctChoice"] for q in grade1["questions"]] == [q["correctChoice"] for q in grade2["questions"]]
+    assert [q["correctChoice"] for q in grade1["questions"]] == [q["correctChoice"] for q in fetched_graded["questions"]]
+    print("PASS: attempt submission idempotent; correctChoice and explanations returned only after grading")
     _, other = req("POST", "/ms/v1/identity/register", {"email": f"other-{uuid.uuid4().hex[:8]}@example.test", "displayName": "Other User", "password": "ExamDemo123!"})
     req("GET", f"/ms/v1/attempts/{attempt['id']}", token=other["accessToken"], expected=(404,))
     print("PASS: ownership guard")

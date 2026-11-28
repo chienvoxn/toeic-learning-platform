@@ -5,6 +5,7 @@ export interface AttemptQuestion {
   choices: Record<string, string>;
   selectedChoice: string | null;
   correct: boolean | null;       // Null when IN_PROGRESS, boolean when GRADED
+  correctChoice?: string | null; // Null when IN_PROGRESS, stored answer key when GRADED
   explanation: string | null;   // Null when IN_PROGRESS, string when GRADED
   passageText?: string | null;
   audioUrl?: string | null;

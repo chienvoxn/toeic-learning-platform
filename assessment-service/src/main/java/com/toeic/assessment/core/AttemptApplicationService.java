@@ -53,6 +53,7 @@ public class AttemptApplicationService {
                             choices,
                             q.selectedChoice,
                             graded ? q.correctChoice.equals(q.selectedChoice) : null,
+                            graded ? q.correctChoice : null,
                             graded ? q.explanation : null,
                             q.passageText,
                             q.audioUrl,
