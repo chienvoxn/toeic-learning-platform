@@ -1,0 +1,277 @@
+package com.toeic.vocabulary.entrypoints;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.toeic.vocabulary.adapters.security.IdentityClient;
+import com.toeic.vocabulary.adapters.security.TokenService;
+import com.toeic.vocabulary.core.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
+
+@ExtendWith(MockitoExtension.class)
+class VocabularyControllerContractTest {
+
+    @Mock private VocabularyApplicationService service;
+    @Mock private IdentityClient identityClient;
+
+    @InjectMocks private VocabularyController controller;
+
+    private MockMvc mockMvc;
+
+    private final UUID learnerId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private final TokenService.Actor actor = new TokenService.Actor(learnerId, Set.of("LEARNER"), Set.of("content:read"));
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    @DisplayName("Missing Authorization header rejects with 401 UNAUTHORIZED")
+    void missingAuthHeaderRejects401() throws Exception {
+        when(identityClient.requireStudyActor(null))
+                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing bearer"));
+
+        mockMvc.perform(get("/ms/v1/vocabulary/decks"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Missing bearer"));
+    }
+
+    @Test
+    @DisplayName("Forbidden role rejects with 403 FORBIDDEN")
+    void forbiddenRoleRejects403() throws Exception {
+        when(identityClient.requireStudyActor("Bearer invalid-token"))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Forbidden: User must have LEARNER, TEACHER, or ADMIN role"));
+
+        mockMvc.perform(get("/ms/v1/vocabulary/decks")
+                        .header("Authorization", "Bearer invalid-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("GET /decks returns 200 OK with list of deck summaries")
+    void getDecksSuccess() throws Exception {
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        VocabularyViews.DeckSummaryView summary = new VocabularyViews.DeckSummaryView(
+                UUID.randomUUID(), "business-contracts", "Business & Contracts", "Desc",
+                "BUSINESS", "B1-B2", 20, 15, 3, 3, 2, 3, 1, 1
+        );
+        when(service.getDeckSummaries(learnerId, null)).thenReturn(List.of(summary));
+
+        mockMvc.perform(get("/ms/v1/vocabulary/decks")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].slug").value("business-contracts"))
+                .andExpect(jsonPath("$[0].totalCards").value(20))
+                .andExpect(jsonPath("$[0].dueCards").value(3));
+    }
+
+    @Test
+    @DisplayName("GET /decks/{deckId} when missing returns 404 DECK_NOT_FOUND")
+    void getDeckDetailNotFound() throws Exception {
+        UUID deckId = UUID.randomUUID();
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.getDeckDetail(learnerId, deckId))
+                .thenThrow(new DeckNotFoundException("Deck not found: " + deckId));
+
+        mockMvc.perform(get("/ms/v1/vocabulary/decks/" + deckId)
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DECK_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews with missing expectedVersion rejects with 400 VALIDATION_FAILED")
+    void submitReviewMissingExpectedVersionRejects400() throws Exception {
+        String invalidJson = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD"
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews with negative expectedVersion rejects with 400 VALIDATION_FAILED")
+    void submitReviewNegativeExpectedVersionRejects400() throws Exception {
+        String invalidJson = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD",
+              "expectedVersion": -1
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews with invalid rating enum rejects with 400 VALIDATION_FAILED")
+    void submitReviewInvalidRatingRejects400() throws Exception {
+        String invalidJson = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "PERFECT",
+              "expectedVersion": 0
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews on stale version returns 409 STALE_VERSION")
+    void submitReviewStaleVersionReturns409() throws Exception {
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.submitReview(eq(learnerId), any()))
+                .thenThrow(new StaleVersionException("Stale version"));
+
+        String json = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD",
+              "expectedVersion": 0
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews on early rating returns 409 CARD_NOT_DUE")
+    void submitReviewCardNotDueReturns409() throws Exception {
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.submitReview(eq(learnerId), any()))
+                .thenThrow(new CardNotDueException("Card is not due yet"));
+
+        String json = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD",
+              "expectedVersion": 1
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CARD_NOT_DUE"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews on reused requestId with payload mismatch returns 409 REQUEST_ID_PAYLOAD_MISMATCH")
+    void submitReviewPayloadMismatchReturns409() throws Exception {
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.submitReview(eq(learnerId), any()))
+                .thenThrow(new RequestIdPayloadMismatchException("Payload mismatch"));
+
+        String json = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD",
+              "expectedVersion": 0
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_ID_PAYLOAD_MISMATCH"));
+    }
+
+    @Test
+    @DisplayName("POST /reviews success returns 200 OK with complete contract schema")
+    void submitReviewSuccess() throws Exception {
+        UUID reviewId = UUID.randomUUID();
+        UUID cardId = UUID.fromString("c1111111-1111-4111-8111-111111111002");
+        UUID reqId = UUID.fromString("9f8b7c6d-5e4a-4321-8765-1234567890ab");
+        Instant now = Instant.parse("2026-11-29T00:00:00Z");
+
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        VocabularyViews.SubmitReviewResponse response = new VocabularyViews.SubmitReviewResponse(
+                reviewId, reqId, cardId, ReviewRating.GOOD,
+                CardLearningState.NEW, CardLearningState.REVIEW,
+                1, 86400L, "1 ngày", new BigDecimal("2.50"), 1,
+                now.plusSeconds(86400), now, 1L, false
+        );
+        when(service.submitReview(eq(learnerId), any())).thenReturn(response);
+
+        String json = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "c1111111-1111-4111-8111-111111111002",
+              "rating": "GOOD",
+              "expectedVersion": 0
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewId").value(reviewId.toString()))
+                .andExpect(jsonPath("$.rating").value("GOOD"))
+                .andExpect(jsonPath("$.previousState").value("NEW"))
+                .andExpect(jsonPath("$.newState").value("REVIEW"))
+                .andExpect(jsonPath("$.intervalDays").value(1))
+                .andExpect(jsonPath("$.intervalDurationSeconds").value(86400))
+                .andExpect(jsonPath("$.humanIntervalLabel").value("1 ngày"))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.idempotentReplay").value(false));
+    }
+}

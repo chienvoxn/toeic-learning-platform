@@ -22,6 +22,7 @@ services:
         assessment-service,
         interaction-service,
         membership-service,
+        vocabulary-service,
       ]
     restart: unless-stopped
   identity-db:
@@ -71,6 +72,16 @@ services:
     healthcheck:
       {
         test: ["CMD-SHELL", "pg_isready -U toeic -d interaction_db"],
+        interval: 5s,
+        retries: 20,
+      }
+  vocabulary-db:
+    image: postgres:17-alpine
+    environment: { <<: *pg, POSTGRES_DB: vocabulary_db }
+    volumes: [vocabulary_data:/var/lib/postgresql/data]
+    healthcheck:
+      {
+        test: ["CMD-SHELL", "pg_isready -U toeic -d vocabulary_db"],
         interval: 5s,
         retries: 20,
       }
@@ -139,6 +150,12 @@ services:
     depends_on:
       interaction-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+  vocabulary-service:
+    build: ./vocabulary-service
+    environment:
+      <<: *app
+      DB_URL: jdbc:postgresql://vocabulary-db:5432/vocabulary_db
+    depends_on: { vocabulary-db: { condition: service_healthy } }
 volumes:
   identity_data:
   content_data:
@@ -146,4 +163,5 @@ volumes:
   assessment_data:
   membership_data:
   interaction_data:
+  vocabulary_data:
   rabbit_data:

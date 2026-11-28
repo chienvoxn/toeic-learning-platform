@@ -1,0 +1,75 @@
+package com.toeic.vocabulary.entrypoints;
+
+import com.toeic.vocabulary.core.*;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(DeckNotFoundException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleDeckNotFound(DeckNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new VocabularyViews.ErrorResponse("DECK_NOT_FOUND", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(CardNotFoundException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleCardNotFound(CardNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new VocabularyViews.ErrorResponse("CARD_NOT_FOUND", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(StaleVersionException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleStaleVersion(StaleVersionException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new VocabularyViews.ErrorResponse("STALE_VERSION", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(CardNotDueException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleCardNotDue(CardNotDueException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new VocabularyViews.ErrorResponse("CARD_NOT_DUE", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(RequestIdPayloadMismatchException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handlePayloadMismatch(RequestIdPayloadMismatchException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new VocabularyViews.ErrorResponse("REQUEST_ID_PAYLOAD_MISMATCH", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler({
+            MethodArgumentNotValidException.class,
+            ConstraintViolationException.class,
+            HandlerMethodValidationException.class
+    })
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleValidationErrors(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new VocabularyViews.ErrorResponse("VALIDATION_FAILED", "Request validation failed", null));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        String code = switch ((HttpStatus) ex.getStatusCode()) {
+            case UNAUTHORIZED -> "UNAUTHORIZED";
+            case FORBIDDEN -> "FORBIDDEN";
+            case NOT_FOUND -> "NOT_FOUND";
+            case BAD_REQUEST -> "VALIDATION_FAILED";
+            case CONFLICT -> "CONFLICT";
+            default -> "INTERNAL_ERROR";
+        };
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(new VocabularyViews.ErrorResponse(code, ex.getReason() != null ? ex.getReason() : ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleGenericException(Exception ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new VocabularyViews.ErrorResponse("INTERNAL_ERROR", "An unexpected error occurred", null));
+    }
+}
