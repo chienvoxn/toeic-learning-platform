@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getVocabularyDeckDetail } from '@/api/vocabulary';
@@ -26,6 +26,12 @@ export function FlashcardPreviewPage() {
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
+
+  // Reset index and flipped state whenever deckId changes
+  useEffect(() => {
+    setCurrentIndex(0);
+    setIsFlipped(false);
+  }, [deckId]);
 
   const {
     data: detail,
@@ -63,7 +69,9 @@ export function FlashcardPreviewPage() {
   }
 
   const { deck, cards } = detail;
-  const currentCard: FlashcardDetailView = cards[currentIndex];
+  // Ensure safeIndex is strictly bounded within cards array
+  const safeIndex = Math.min(currentIndex, cards.length - 1);
+  const currentCard: FlashcardDetailView = cards[safeIndex];
 
   const handleNext = () => {
     setIsFlipped(false);

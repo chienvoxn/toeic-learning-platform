@@ -904,4 +904,364 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     const postCalls = mockedApiRequest.mock.calls.filter((call) => call[1]?.method === 'POST');
     expect(postCalls.length).toBe(0);
   });
+
+  // Test 15: Restart session does not reuse stale cached queue
+  it('VOCAB-FE-15: restart session invalidates queue and does not reuse stale cards', async () => {
+    let queueFetchCount = 0;
+    mockedApiRequest.mockImplementation((path) => {
+      if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueFetchCount++;
+        if (queueFetchCount === 1) {
+          return Promise.resolve(mockStudyQueue);
+        }
+        // Second fetch returns updated batch
+        return Promise.resolve({
+          ...mockStudyQueue,
+          cards: [
+            {
+              ...mockStudyQueue.cards[0],
+              cardId: 'c1111111-1111-4111-8111-111111111003',
+              englishWord: 'freshWord',
+            },
+          ],
+        });
+      }
+      if (path.includes('/ms/v1/vocabulary/reviews')) {
+        return Promise.resolve({
+          reviewId: 'rev-1',
+          requestId: 'req-1',
+          cardId: 'c1111111-1111-4111-8111-111111111001',
+          rating: 'GOOD',
+          previousState: 'NEW',
+          newState: 'REVIEW',
+          intervalDays: 1,
+          intervalDurationSeconds: 86400,
+          humanIntervalLabel: '1 ngày',
+          easeFactor: 2.5,
+          repetitions: 1,
+          dueAt: '2026-11-30T00:00:00Z',
+          reviewedAt: '2026-11-29T00:00:00Z',
+          version: 1,
+          idempotentReplay: false,
+        });
+      }
+      return Promise.reject(new Error(`Unhandled path: ${path}`));
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/study']}>
+          <FlashcardStudyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('negotiate')).toBeInTheDocument();
+    });
+
+    // Complete all cards in session to reach summary
+    fireEvent.click(screen.getByTestId('reveal-answer-button'));
+    fireEvent.click(screen.getByTestId('rate-good-button'));
+
+    await waitFor(() => {
+      expect(screen.getByText('obligated')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('reveal-answer-button'));
+    fireEvent.click(screen.getByTestId('rate-good-button'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Hoàn thành phiên học!/i)).toBeInTheDocument();
+    });
+
+    // Click restart session button
+    const restartBtn = screen.getByRole('button', { name: /Học tiếp batch 20 thẻ khác/i });
+    fireEvent.click(restartBtn);
+
+    // Verify fresh card from second fetch is rendered
+    await waitFor(() => {
+      expect(screen.getByText('freshWord')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+  });
+
+  // Test 16: Refetch failure handles error without re-freezing stale cards
+  it('VOCAB-FE-16: refetch failure does not re-initialize stale cards', async () => {
+    let queueFetchCount = 0;
+    mockedApiRequest.mockImplementation((path) => {
+      if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueFetchCount++;
+        if (queueFetchCount === 1) {
+          // Return a single card in queue
+          return Promise.resolve({
+            ...mockStudyQueue,
+            cards: [mockStudyQueue.cards[0]],
+          });
+        }
+        return Promise.reject(new Error('Network error on refetch'));
+      }
+      if (path.includes('/ms/v1/vocabulary/reviews')) {
+        return Promise.resolve({
+          reviewId: 'rev-ok',
+          requestId: 'req-ok',
+          cardId: 'c1111111-1111-4111-8111-111111111001',
+          rating: 'GOOD',
+          previousState: 'NEW',
+          newState: 'REVIEW',
+          intervalDays: 1,
+          intervalDurationSeconds: 86400,
+          humanIntervalLabel: '1 ngày',
+          easeFactor: 2.5,
+          repetitions: 1,
+          dueAt: '2026-11-30T00:00:00Z',
+          reviewedAt: '2026-11-29T00:00:00Z',
+          version: 1,
+          idempotentReplay: false,
+        });
+      }
+      return Promise.reject(new Error(`Unhandled path: ${path}`));
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/study']}>
+          <FlashcardStudyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('negotiate')).toBeInTheDocument();
+    });
+
+    // Reach finish with single card
+    fireEvent.click(screen.getByTestId('reveal-answer-button'));
+    fireEvent.click(screen.getByTestId('rate-good-button'));
+    await waitFor(() => expect(screen.getByText(/Hoàn thành phiên học!/i)).toBeInTheDocument());
+
+    // Restart triggers error on second fetch
+    const restartBtn = screen.getByRole('button', { name: /Học tiếp batch 20 thẻ khác/i });
+    fireEvent.click(restartBtn);
+
+    await waitFor(() => {
+      // Must not show old card 'negotiate'
+      expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+    });
+  });
+
+  // Test 17: Network failure locks out alternative ratings and retains exact original payload
+  it('VOCAB-FE-17: network failure locks other ratings and retains exact payload for retry', async () => {
+    let postCount = 0;
+    const capturedPayloads: Array<{
+      requestId: string;
+      cardId: string;
+      rating: string;
+      expectedVersion: number;
+    }> = [];
+
+    mockedApiRequest.mockImplementation((path, options) => {
+      if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return Promise.resolve(mockStudyQueue);
+      }
+      if (path.includes('/ms/v1/vocabulary/reviews')) {
+        postCount++;
+        capturedPayloads.push(JSON.parse(options?.body as string));
+        if (postCount === 1) {
+          return Promise.reject(new ApiError(503, 'Network timeout'));
+        }
+        return Promise.resolve({
+          reviewId: 'rev-success',
+          requestId: capturedPayloads[0].requestId,
+          cardId: capturedPayloads[0].cardId,
+          rating: capturedPayloads[0].rating,
+          previousState: 'NEW',
+          newState: 'REVIEW',
+          intervalDays: 1,
+          intervalDurationSeconds: 86400,
+          humanIntervalLabel: '1 ngày',
+          easeFactor: 2.5,
+          repetitions: 1,
+          dueAt: '2026-11-30T00:00:00Z',
+          reviewedAt: '2026-11-29T00:00:00Z',
+          version: 1,
+          idempotentReplay: false,
+        });
+      }
+      return Promise.reject(new Error(`Unhandled path: ${path}`));
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/study']}>
+          <FlashcardStudyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('negotiate')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('reveal-answer-button'));
+    fireEvent.click(screen.getByTestId('rate-good-button'));
+
+    // Network alert appears
+    await waitFor(() => {
+      expect(screen.getByText(/Mất kết nối hoặc phản hồi chậm/i)).toBeInTheDocument();
+    });
+
+    // Check that other rating buttons are DISABLED
+    const againBtn = screen.getByTestId('rate-again-button');
+    const hardBtn = screen.getByTestId('rate-hard-button');
+    const easyBtn = screen.getByTestId('rate-easy-button');
+    const goodBtn = screen.getByTestId('rate-good-button');
+
+    expect(againBtn).toBeDisabled();
+    expect(hardBtn).toBeDisabled();
+    expect(easyBtn).toBeDisabled();
+    expect(goodBtn).not.toBeDisabled();
+
+    // Clicking alternative rating via keyboard is ignored
+    fireEvent.keyDown(window, { key: '1' });
+    expect(postCount).toBe(1);
+
+    // Clicking Good or Retry retries with EXACT same requestId and payload
+    fireEvent.click(goodBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('obligated')).toBeInTheDocument();
+    });
+
+    expect(postCount).toBe(2);
+    expect(capturedPayloads[1].requestId).toBe(capturedPayloads[0].requestId);
+    expect(capturedPayloads[1].cardId).toBe(capturedPayloads[0].cardId);
+    expect(capturedPayloads[1].rating).toBe(capturedPayloads[0].rating);
+    expect(capturedPayloads[1].expectedVersion).toBe(capturedPayloads[0].expectedVersion);
+  });
+
+  // Test 18: Preview resets index and flipped state on deck switch
+  it('VOCAB-FE-18: FlashcardPreviewPage resets index and flipped face on deck change', async () => {
+    mockedApiRequest.mockImplementation((path) => {
+      if (path.includes('/ms/v1/vocabulary/decks/deck-1')) {
+        return Promise.resolve(mockDeckDetail);
+      }
+      if (path.includes('/ms/v1/vocabulary/decks/deck-2')) {
+        return Promise.resolve({
+          ...mockDeckDetail,
+          deck: {
+            ...mockDeckDetail.deck,
+            deckId: 'deck-2',
+            title: 'Office Operations',
+          },
+          cards: [
+            {
+              cardId: 'c2222222-2222-4222-8222-222222222001',
+              position: 1,
+              englishWord: 'stationary',
+              ipa: 'ˈsteɪ.ʃən.er.i',
+              partOfSpeech: 'n.',
+              vietnameseMeaning: 'văn phòng phẩm',
+              exampleSentenceEn: 'Order more paper.',
+              exampleSentenceVi: 'Đặt thêm giấy.',
+              toeicTip: null,
+              state: 'NEW',
+              intervalDays: 0,
+              repetitions: 0,
+              easeFactor: 2.5,
+              dueAt: null,
+              isDueNow: false,
+              version: 0,
+            },
+          ],
+        });
+      }
+      return Promise.reject(new Error(`Unhandled path: ${path}`));
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/preview/deck-1', '/learner/vocabulary/preview/deck-2']} initialIndex={0}>
+          <Routes>
+            <Route path="/learner/vocabulary/preview/:deckId" element={<FlashcardPreviewPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('negotiate')).toBeInTheDocument();
+    });
+
+    // Advance to card 2 and flip
+    fireEvent.click(screen.getByTestId('preview-next-button'));
+    await waitFor(() => expect(screen.getByText('obligated')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Xem đáp án/i }));
+    expect(screen.getByText('có nghĩa vụ, bắt buộc')).toBeInTheDocument();
+
+    // Render with deck-2 in fresh container
+    const queryClient2 = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient2}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/preview/deck-2']}>
+          <Routes>
+            <Route path="/learner/vocabulary/preview/:deckId" element={<FlashcardPreviewPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    // Must reset to first card and front face (showing English word, answer hidden)
+    await waitFor(() => {
+      expect(screen.getByText('stationary')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('văn phòng phẩm')).not.toBeInTheDocument();
+  });
+
+  // Test 19: Background refetch does not mutate active frozen batch
+  it('VOCAB-FE-19: background query refetch does not mutate active frozen study batch', async () => {
+    let queueCallCount = 0;
+    mockedApiRequest.mockImplementation((path) => {
+      if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueCallCount++;
+        if (queueCallCount === 1) {
+          return Promise.resolve(mockStudyQueue);
+        }
+        // Background refetch returns different cards
+        return Promise.resolve({
+          ...mockStudyQueue,
+          cards: [
+            {
+              ...mockStudyQueue.cards[0],
+              englishWord: 'mutatedCardWord',
+            },
+          ],
+        });
+      }
+      return Promise.reject(new Error(`Unhandled path: ${path}`));
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/study']}>
+          <FlashcardStudyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('negotiate')).toBeInTheDocument();
+    });
+
+    // Trigger manual background invalidation/refetch
+    queryClient.invalidateQueries({ queryKey: ['vocabulary-study-queue'] });
+
+    // Active screen MUST still show 'negotiate' because frozenCards is isolated
+    expect(screen.getByText('negotiate')).toBeInTheDocument();
+    expect(screen.queryByText('mutatedCardWord')).not.toBeInTheDocument();
+  });
 });

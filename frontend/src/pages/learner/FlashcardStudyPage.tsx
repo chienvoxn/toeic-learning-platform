@@ -91,6 +91,7 @@ export function FlashcardStudyPage() {
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isRestartingQueue, setIsRestartingQueue] = useState<boolean>(false);
   const [confirmedReviews, setConfirmedReviews] = useState<ConfirmedReviewRecord[]>([]);
 
   // Network retry stability state
@@ -100,6 +101,7 @@ export function FlashcardStudyPage() {
 
   const isSubmittingRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
+  const sessionGenerationRef = useRef<number>(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -108,12 +110,25 @@ export function FlashcardStudyPage() {
     };
   }, []);
 
+  // Guard against stale state when changing deck or user
+  useEffect(() => {
+    sessionGenerationRef.current += 1;
+    setFrozenCards(null);
+    setCurrentIndex(0);
+    setIsRevealed(false);
+    setConfirmedReviews([]);
+    setPendingSubmission(null);
+    setConflictError(null);
+    setNetworkError(null);
+    setIsRestartingQueue(false);
+  }, [user?.userId, deckId]);
+
   // Initialize frozen cards once queueData is received
   useEffect(() => {
-    if (queueData && frozenCards === null) {
+    if (queueData && frozenCards === null && !isRestartingQueue) {
       setFrozenCards(queueData.cards);
     }
-  }, [queueData, frozenCards]);
+  }, [queueData, frozenCards, isRestartingQueue]);
 
   const currentCard: StudyCardView | undefined = frozenCards ? frozenCards[currentIndex] : undefined;
   const isSessionFinished = Boolean(frozenCards && frozenCards.length > 0 && currentIndex >= frozenCards.length);
@@ -122,6 +137,11 @@ export function FlashcardStudyPage() {
   const handleRate = useCallback(
     async (rating: ReviewRating) => {
       if (!currentCard || !isRevealed || isSubmittingRef.current) {
+        return;
+      }
+
+      // Lock out alternative ratings while an unconfirmed review is pending retry
+      if (pendingSubmission && networkError && pendingSubmission.rating !== rating) {
         return;
       }
 
@@ -216,7 +236,7 @@ export function FlashcardStudyPage() {
         }
       }
     },
-    [currentCard, isRevealed, pendingSubmission, queryClient]
+    [currentCard, isRevealed, pendingSubmission, networkError, queryClient]
   );
 
   // Keyboard shortcut listener
@@ -247,6 +267,18 @@ export function FlashcardStudyPage() {
         return;
       }
 
+      // If network error occurred, only allow retrying the exact pending rating
+      if (pendingSubmission && networkError) {
+        const allowedKey = pendingSubmission.rating === 'AGAIN' ? '1'
+          : pendingSubmission.rating === 'HARD' ? '2'
+          : pendingSubmission.rating === 'GOOD' ? '3' : '4';
+        if (e.key === allowedKey) {
+          e.preventDefault();
+          handleRate(pendingSubmission.rating);
+        }
+        return;
+      }
+
       // 1, 2, 3, 4: Rate card (only active when card is revealed)
       if (isRevealed) {
         if (e.key === '1') {
@@ -269,10 +301,13 @@ export function FlashcardStudyPage() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isRevealed, isSessionFinished, currentCard, handleRate]);
+  }, [isRevealed, isSessionFinished, currentCard, handleRate, pendingSubmission, networkError]);
 
   // Restart new study session
-  const handleRestartSession = () => {
+  const handleRestartSession = async () => {
+    sessionGenerationRef.current += 1;
+    const currentGen = sessionGenerationRef.current;
+    setIsRestartingQueue(true);
     setFrozenCards(null);
     setCurrentIndex(0);
     setIsRevealed(false);
@@ -280,11 +315,28 @@ export function FlashcardStudyPage() {
     setPendingSubmission(null);
     setConflictError(null);
     setNetworkError(null);
-    refetchQueue();
+
+    try {
+      await queryClient.invalidateQueries({ queryKey: ['vocabulary-study-queue', user?.userId, deckId] });
+      await queryClient.invalidateQueries({ queryKey: ['vocabulary-progress'] });
+      await queryClient.invalidateQueries({ queryKey: ['vocabulary-decks'] });
+      await queryClient.invalidateQueries({ queryKey: ['vocabulary-history'] });
+      await queryClient.invalidateQueries({ queryKey: ['vocabulary-deck'] });
+
+      const fresh = await refetchQueue();
+      if (!isMountedRef.current || currentGen !== sessionGenerationRef.current) return;
+      if (fresh.data) {
+        setFrozenCards(fresh.data.cards);
+      }
+    } finally {
+      if (isMountedRef.current && currentGen === sessionGenerationRef.current) {
+        setIsRestartingQueue(false);
+      }
+    }
   };
 
   // 1. Loading State
-  if (isQueueLoading && frozenCards === null) {
+  if ((isQueueLoading || isRestartingQueue) && frozenCards === null) {
     return (
       <div className="max-w-2xl mx-auto py-12 space-y-6" data-testid="flashcard-study-loading">
         <SkeletonLoader className="h-10 w-48" />
@@ -603,7 +655,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="destructive"
                 className="flex flex-col py-3 h-auto text-center"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'AGAIN')}
                 onClick={() => handleRate('AGAIN')}
                 data-testid="rate-again-button"
               >
@@ -615,7 +667,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="outline"
                 className="flex flex-col py-3 h-auto text-center border-amber-400 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 text-foreground"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'HARD')}
                 onClick={() => handleRate('HARD')}
                 data-testid="rate-hard-button"
               >
@@ -627,7 +679,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="primary"
                 className="flex flex-col py-3 h-auto text-center"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'GOOD')}
                 onClick={() => handleRate('GOOD')}
                 data-testid="rate-good-button"
               >
@@ -639,7 +691,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="secondary"
                 className="flex flex-col py-3 h-auto text-center border-emerald-500 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 text-foreground"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'EASY')}
                 onClick={() => handleRate('EASY')}
                 data-testid="rate-easy-button"
               >
