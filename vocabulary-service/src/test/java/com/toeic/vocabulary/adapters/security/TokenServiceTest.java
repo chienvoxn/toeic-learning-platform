@@ -2,6 +2,8 @@ package com.toeic.vocabulary.adapters.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,16 +48,18 @@ class TokenServiceTest {
     void tamperedTokenRejected() {
         String token = tokenService.issue(userId, "LEARNER");
         String[] parts = token.split("\\.");
-        Random random = new Random(42);
 
+        byte[] originalSigBytes = Base64.getUrlDecoder().decode(parts[2]);
         for (int i = 0; i < 50; i++) {
-            char[] sigChars = parts[2].toCharArray();
-            int idx = random.nextInt(sigChars.length);
-            sigChars[idx] = (sigChars[idx] == 'A') ? 'B' : 'A';
-            String tampered = parts[0] + "." + parts[1] + "." + new String(sigChars);
+            byte[] tamperedSigBytes = originalSigBytes.clone();
+            tamperedSigBytes[i % tamperedSigBytes.length] ^= 0x55;
+
+            assertFalse(MessageDigest.isEqual(originalSigBytes, tamperedSigBytes));
+            String altered = parts[0] + "." + parts[1] + "."
+                    + Base64.getUrlEncoder().withoutPadding().encodeToString(tamperedSigBytes);
 
             ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                    () -> tokenService.require("Bearer " + tampered));
+                    () -> tokenService.require("Bearer " + altered));
             assertEquals(401, ex.getStatusCode().value());
         }
     }

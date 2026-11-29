@@ -130,12 +130,27 @@ class VocabularyControllerContractTest {
     }
 
     @Test
-    @DisplayName("GET unknown route returns 404 NOT_FOUND")
-    void unknownEndpointReturns404() throws Exception {
-        mockMvc.perform(get("/ms/v1/vocabulary/unknown-endpoint-404")
-                        .header("Authorization", "Bearer valid-token"))
+    @DisplayName("POST /reviews when card is not found returns 404 CARD_NOT_FOUND")
+    void submitReviewCardNotFoundReturns404() throws Exception {
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.submitReview(any(), any()))
+                .thenThrow(new CardNotFoundException("Card not found: 11111111-1111-1111-1111-111111111111"));
+
+        String payload = """
+            {
+              "requestId": "9f8b7c6d-5e4a-4321-8765-1234567890ab",
+              "cardId": "11111111-1111-1111-1111-111111111111",
+              "rating": "GOOD",
+              "expectedVersion": 0
+            }
+            """;
+
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("CARD_NOT_FOUND"));
     }
 
     @Test
