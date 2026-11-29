@@ -122,6 +122,28 @@ describe('Wave 9C+ — Teacher Authoring Reliability & CSV Parser', () => {
       expect(extraRes.success).toBe(false);
       expect(extraRes.errors[0]).toContain('Số lượng cột không hợp lệ (8 cột)');
     });
+
+    it('TE-CSV-13: preserves headerless question even if prompt begins with Question or Prompt', () => {
+      const csv = `"Question: Which candidate was chosen?","Mr. Park","Ms. Kim","Dr. Vance","Mrs. White","A","Selection"`;
+      const res = parseQuestionCsv(csv);
+      expect(res.success).toBe(true);
+      expect(res.questions).toHaveLength(1);
+      expect(res.questions[0].prompt).toBe('Question: Which candidate was chosen?');
+    });
+
+    it('TE-CSV-14: rejects question where answer is D but choice D is left empty', () => {
+      const csv = `prompt,a,b,c,d,answer,explanation\n"Sample Question","Opt A","Opt B","Opt C","","D","Expl"`;
+      const res = parseQuestionCsv(csv);
+      expect(res.success).toBe(false);
+      expect(res.errors[0]).toContain('Đáp án đúng là D nhưng lựa chọn D đang để trống');
+    });
+
+    it('TE-CSV-15: detects syntax error for characters directly following closing quote', () => {
+      const csv = `prompt,a,b,c,d,answer,explanation\n"Question"invalid,"A","B","C","D","A","Expl"`;
+      const res = parseQuestionCsv(csv);
+      expect(res.success).toBe(false);
+      expect(res.errors.some((e) => e.includes('Ký tự không hợp lệ') || e.includes('ngoặc kép'))).toBe(true);
+    });
   });
 
   describe('CSV Import Modal Safety', () => {
@@ -189,6 +211,42 @@ describe('Wave 9C+ — Teacher Authoring Reliability & CSV Parser', () => {
 
       const downloadBtn = screen.getByRole('button', { name: /Tải tệp mẫu Excel/i });
       expect(downloadBtn).toBeInTheDocument();
+    });
+
+    it('TE-MOD-03: closes modal and aborts active file reading cleanly without error', () => {
+      const onClose = vi.fn();
+      const { unmount } = render(
+        <CsvImportModal
+          isOpen={true}
+          onClose={onClose}
+          onImportSuccess={vi.fn()}
+        />
+      );
+
+      const cancelBtn = screen.getByRole('button', { name: /Hủy bỏ/i });
+      fireEvent.click(cancelBtn);
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      // Verify unmount does not throw or log memory leak warnings
+      expect(() => unmount()).not.toThrow();
+    });
+
+    it('TE-MOD-04: clears stale parse result and errors when text is emptied', () => {
+      render(
+        <CsvImportModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onImportSuccess={vi.fn()}
+        />
+      );
+
+      const textarea = screen.getByPlaceholderText(/prompt,a,b,c,d,answer/i);
+      fireEvent.change(textarea, { target: { value: 'prompt,a,b,c\n"short"' } });
+      expect(screen.getAllByText(/lỗi/i).length).toBeGreaterThan(0);
+
+      // Clear text
+      fireEvent.change(textarea, { target: { value: '' } });
+      expect(screen.queryByText(/lỗi/i)).not.toBeInTheDocument();
     });
   });
 

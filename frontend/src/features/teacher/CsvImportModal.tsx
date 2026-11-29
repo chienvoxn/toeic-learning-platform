@@ -22,11 +22,22 @@ interface CsvImportModalProps {
 export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportModalProps) {
   const [csvText, setCsvText] = useState('');
   const [parseResult, setParseResult] = useState<CsvParseResult | null>(null);
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fileReadVersionRef = useRef(0);
+  const activeReaderRef = useRef<FileReader | null>(null);
 
   const handleClearCsv = () => {
+    if (activeReaderRef.current) {
+      try {
+        activeReaderRef.current.abort();
+      } catch {
+        // ignore
+      }
+      activeReaderRef.current = null;
+    }
     fileReadVersionRef.current++;
+    setIsReadingFile(false);
     setCsvText('');
     setParseResult(null);
     if (fileInputRef.current) {
@@ -34,16 +45,34 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
     }
   };
 
+  const handleModalClose = () => {
+    handleClearCsv();
+    onClose();
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (activeReaderRef.current) {
+      try {
+        activeReaderRef.current.abort();
+      } catch {
+        // ignore
+      }
+      activeReaderRef.current = null;
+    }
+
     const currentVersion = ++fileReadVersionRef.current;
+    setIsReadingFile(true);
     const reader = new FileReader();
+    activeReaderRef.current = reader;
 
     reader.onload = (event) => {
       // Guard against stale asynchronous read
       if (currentVersion !== fileReadVersionRef.current) return;
+      setIsReadingFile(false);
+      activeReaderRef.current = null;
       const content = event.target?.result as string;
       setCsvText(content);
       const parsed = parseQuestionCsv(content);
@@ -52,6 +81,8 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
 
     reader.onerror = () => {
       if (currentVersion !== fileReadVersionRef.current) return;
+      setIsReadingFile(false);
+      activeReaderRef.current = null;
       setParseResult({
         success: false,
         questions: [],
@@ -59,12 +90,27 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
       });
     };
 
+    reader.onabort = () => {
+      if (currentVersion !== fileReadVersionRef.current) return;
+      setIsReadingFile(false);
+      activeReaderRef.current = null;
+    };
+
     reader.readAsText(file, 'utf-8');
     e.target.value = '';
   };
 
   const handleTextChange = (text: string) => {
+    if (activeReaderRef.current) {
+      try {
+        activeReaderRef.current.abort();
+      } catch {
+        // ignore
+      }
+      activeReaderRef.current = null;
+    }
     fileReadVersionRef.current++;
+    setIsReadingFile(false);
     setCsvText(text);
     if (text.trim().length > 0) {
       const parsed = parseQuestionCsv(text);
@@ -76,7 +122,13 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
 
   const handleConfirm = () => {
     // Strict all-or-nothing: only import when 0 errors and at least 1 question
-    if (parseResult && parseResult.success && parseResult.errors.length === 0 && parseResult.questions.length > 0) {
+    if (
+      !isReadingFile &&
+      parseResult &&
+      parseResult.success &&
+      parseResult.errors.length === 0 &&
+      parseResult.questions.length > 0
+    ) {
       onImportSuccess(parseResult.questions);
       handleClearCsv();
       onClose();
@@ -99,6 +151,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
   };
 
   const canImport = Boolean(
+    !isReadingFile &&
     parseResult &&
     parseResult.success &&
     parseResult.errors.length === 0 &&
@@ -106,7 +159,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
   );
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -262,7 +315,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2 pt-3 border-t border-border/20">
-          <Button variant="outline" size="sm" onClick={onClose}>
+          <Button variant="outline" size="sm" onClick={handleModalClose}>
             Hủy bỏ
           </Button>
           <Button

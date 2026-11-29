@@ -53,6 +53,7 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
   let currentRow: string[] = [];
   let currentCell = '';
   let inQuotes = false;
+  let quoteClosed = false;
   let currentLine = 1;
   let recordStartLine = 1;
 
@@ -60,21 +61,32 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
     const char = content[i];
 
     if (char === '"') {
-      if (inQuotes && content[i + 1] === '"') {
-        currentCell += '"';
-        i++; // consume escaped quote
+      if (inQuotes) {
+        if (content[i + 1] === '"') {
+          currentCell += '"';
+          i++; // consume escaped quote
+        } else {
+          inQuotes = false;
+          quoteClosed = true;
+        }
       } else {
-        inQuotes = !inQuotes;
+        if (currentCell.trim().length > 0) {
+          errors.push(`Dòng ${currentLine}: Ký tự ngoặc kép không hợp lệ bên trong trường chưa được bao bọc ngoặc kép.`);
+        }
+        inQuotes = true;
+        quoteClosed = false;
       }
     } else if (char === delimiter && !inQuotes) {
       currentRow.push(currentCell.trim());
       currentCell = '';
+      quoteClosed = false;
     } else if ((char === '\r' || char === '\n') && !inQuotes) {
       if (char === '\r' && content[i + 1] === '\n') {
         i++; // handle CRLF
       }
       currentRow.push(currentCell.trim());
       currentCell = '';
+      quoteClosed = false;
 
       // Only push non-empty rows
       const hasContent = currentRow.some((c) => c.length > 0);
@@ -88,6 +100,10 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
     } else {
       if (char === '\n') {
         currentLine++;
+      }
+      if (quoteClosed && char.trim().length > 0) {
+        errors.push(`Dòng ${currentLine}: Ký tự không hợp lệ '${char}' ngay sau dấu ngoặc kép đóng.`);
+        quoteClosed = false;
       }
       currentCell += char;
     }
@@ -109,6 +125,8 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
 
 /**
  * Checks whether the first record represents a header row.
+ * Requires prompt header together with choices/answer, or choice + answer headers,
+ * preventing a real question that begins with "Question" or "Prompt" from being lost as a header.
  */
 function isHeaderRow(cols: string[]): boolean {
   if (cols.length === 0) return false;
@@ -123,7 +141,7 @@ function isHeaderRow(cols: string[]): boolean {
     ['answer', 'đáp án', 'dap an', 'correct answer', 'key'].includes(c)
   );
 
-  return isExplicitPromptHeader || (hasChoiceHeaders && hasAnswerHeader);
+  return (isExplicitPromptHeader && (hasChoiceHeaders || hasAnswerHeader)) || (hasChoiceHeaders && hasAnswerHeader);
 }
 
 /**
@@ -215,6 +233,11 @@ export function parseQuestionCsv(csvContent: string): CsvParseResult {
     }
     if (!a || !a.trim() || !b || !b.trim() || !c || !c.trim()) {
       errors.push(`Dòng ${lineNum}: Các lựa chọn A, B, C không được để trống.`);
+      continue;
+    }
+
+    if (answer === 'D' && (!d || !d.trim())) {
+      errors.push(`Dòng ${lineNum}: Đáp án đúng là D nhưng lựa chọn D đang để trống.`);
       continue;
     }
 
