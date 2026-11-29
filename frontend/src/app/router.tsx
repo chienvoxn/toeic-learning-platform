@@ -22,6 +22,10 @@ const ForbiddenPage = lazy(() => import('@/pages/public/ForbiddenPage').then(m =
 const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 const LearnerDashboardPage = lazy(() => import('@/pages/learner/LearnerDashboardPage').then(m => ({ default: m.LearnerDashboardPage })));
+const VocabularyLibraryPage = lazy(() => import('@/pages/learner/VocabularyLibraryPage').then(m => ({ default: m.VocabularyLibraryPage })));
+const VocabularyDeckDetailPage = lazy(() => import('@/pages/learner/VocabularyDeckDetailPage').then(m => ({ default: m.VocabularyDeckDetailPage })));
+const FlashcardStudyPage = lazy(() => import('@/pages/learner/FlashcardStudyPage').then(m => ({ default: m.FlashcardStudyPage })));
+const FlashcardPreviewPage = lazy(() => import('@/pages/learner/FlashcardPreviewPage').then(m => ({ default: m.FlashcardPreviewPage })));
 const ExamHistoryPage = lazy(() => import('@/pages/learner/ExamHistoryPage').then(m => ({ default: m.ExamHistoryPage })));
 const ExamResultDetailPage = lazy(() => import('@/pages/learner/ExamResultDetailPage').then(m => ({ default: m.ExamResultDetailPage })));
 const ProfilePage = lazy(() => import('@/pages/learner/ProfilePage').then(m => ({ default: m.ProfilePage })));
@@ -76,6 +80,10 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/learner/dashboard" replace /> },
       { path: 'dashboard', element: <LearnerDashboardPage /> },
+      { path: 'vocabulary', element: <VocabularyLibraryPage /> },
+      { path: 'vocabulary/decks/:deckId', element: <VocabularyDeckDetailPage /> },
+      { path: 'vocabulary/study', element: <FlashcardStudyPage /> },
+      { path: 'vocabulary/preview/:deckId', element: <FlashcardPreviewPage /> },
       { path: 'quizzes', element: <CatalogPage /> },
       { path: 'history', element: <ExamHistoryPage /> },
       { path: 'results/:attemptId', element: <ExamResultDetailPage /> },

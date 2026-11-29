@@ -31,6 +31,7 @@ import {
   FileText,
   Play,
   RefreshCw,
+  Layers,
 } from 'lucide-react';
 
 function formatActivityLabel(kind?: string | null): string {
@@ -189,6 +190,11 @@ export function LearnerDashboardPage() {
                   <Play className="h-4 w-4 fill-current" /> Tiếp tục bài đang làm
                 </Button>
               </Link>
+              <Link to="/learner/vocabulary">
+                <Button variant="secondary" size="lg" className="gap-2">
+                  <Layers className="h-4 w-4" /> Từ vựng Flashcards
+                </Button>
+              </Link>
               <Link to="/learner/quizzes">
                 <Button variant="outline" size="lg" className="gap-2">
                   <BookOpen className="h-4 w-4" /> Kho đề thi
@@ -196,11 +202,18 @@ export function LearnerDashboardPage() {
               </Link>
             </div>
           ) : (
-            <Link to="/learner/quizzes" className="shrink-0">
-              <Button variant="primary" size="lg" className="gap-2">
-                <BookOpen className="h-4 w-4" /> Vào luyện đề ngay
-              </Button>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link to="/learner/quizzes" className="shrink-0">
+                <Button variant="primary" size="lg" className="gap-2">
+                  <BookOpen className="h-4 w-4" /> Vào luyện đề ngay
+                </Button>
+              </Link>
+              <Link to="/learner/vocabulary" className="shrink-0">
+                <Button variant="secondary" size="lg" className="gap-2">
+                  <Layers className="h-4 w-4" /> Từ vựng Flashcards
+                </Button>
+              </Link>
+            </div>
           )
         }
       />

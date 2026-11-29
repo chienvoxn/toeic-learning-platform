@@ -7,6 +7,7 @@ import { DashboardLayout } from './DashboardLayout';
 import { Badge } from '@/components/atoms/Badge';
 import {
   LayoutDashboard,
+  Layers,
   BookOpen,
   History,
   Award,
@@ -28,6 +29,7 @@ export function LearnerLayout() {
 
   const navItems = [
     { label: 'Tổng quan học tập', path: '/learner/dashboard', icon: LayoutDashboard },
+    { label: 'Từ vựng Flashcards', path: '/learner/vocabulary', icon: Layers },
     { label: 'Kho đề thi TOEIC', path: '/learner/quizzes', icon: BookOpen },
     { label: 'Lịch sử luyện đề', path: '/learner/history', icon: History },
     { label: 'Gói hội viên', path: '/learner/membership', icon: Award },
@@ -35,6 +37,7 @@ export function LearnerLayout() {
   ];
 
   const getPageTitle = () => {
+    if (location.pathname.startsWith('/learner/vocabulary')) return 'Từ vựng Flashcards TOEIC';
     if (location.pathname.startsWith('/learner/results')) return 'Kết quả bài thi & lời giải';
     if (location.pathname === '/learner/quizzes') return 'Kho đề thi TOEIC';
     if (location.pathname === '/learner/history') return 'Lịch sử luyện đề';
