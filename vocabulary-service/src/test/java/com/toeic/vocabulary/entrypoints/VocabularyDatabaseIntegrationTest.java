@@ -181,7 +181,7 @@ class VocabularyDatabaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("Concurrency Case 3: Same learner/requestId with different ratings returns one 200, one REQUEST_ID_PAYLOAD_MISMATCH 409")
+    @DisplayName("Concurrency Case 3: Concurrent same requestId, different payload: exactly one 200, one REQUEST_ID_PAYLOAD_MISMATCH 409")
     void concurrencyCase3_PayloadMismatchRejected() throws Exception {
         UUID learner = UUID.randomUUID();
         String token = tokens.issue(learner, "LEARNER");
@@ -190,17 +190,36 @@ class VocabularyDatabaseIntegrationTest {
         String bodyOriginal = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":0}", req, CARD_1);
         String bodyMismatched = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"EASY\",\"expectedVersion\":0}", req, CARD_1);
 
-        HttpResponse<String> r1 = sendPost(token, bodyOriginal);
-        assertEquals(200, r1.statusCode());
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
 
-        HttpResponse<String> r2 = sendPost(token, bodyMismatched);
-        assertEquals(409, r2.statusCode());
-        JsonNode err = json.readTree(r2.body());
+        Callable<HttpResponse<String>> task1 = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return sendPost(token, bodyOriginal);
+        };
+        Callable<HttpResponse<String>> task2 = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return sendPost(token, bodyMismatched);
+        };
+
+        Future<HttpResponse<String>> f1 = pool.submit(task1);
+        Future<HttpResponse<String>> f2 = pool.submit(task2);
+
+        HttpResponse<String> r1 = f1.get(10, TimeUnit.SECONDS);
+        HttpResponse<String> r2 = f2.get(10, TimeUnit.SECONDS);
+        pool.shutdown();
+
+        List<Integer> statuses = List.of(r1.statusCode(), r2.statusCode());
+        assertTrue(statuses.contains(200), "One request must succeed with 200 OK");
+        assertTrue(statuses.contains(409), "Conflicting payload on same requestId must reject with 409 Conflict");
+
+        HttpResponse<String> conflictResp = (r1.statusCode() == 409) ? r1 : r2;
+        JsonNode err = json.readTree(conflictResp.body());
         assertEquals("REQUEST_ID_PAYLOAD_MISMATCH", err.path("code").asText());
     }
 
     @Test
-    @DisplayName("Concurrency Case 4: Different learners use identical cardId and requestId; both succeed with isolated progress")
+    @DisplayName("Concurrency Case 4: Different learners concurrent on identical cardId and requestId with barrier")
     void concurrencyCase4_MultiLearnerIsolation() throws Exception {
         UUID learnerA = UUID.randomUUID();
         UUID learnerB = UUID.randomUUID();
@@ -210,11 +229,27 @@ class VocabularyDatabaseIntegrationTest {
 
         String body = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":0}", commonReqId, CARD_1);
 
-        HttpResponse<String> rA = sendPost(tokenA, body);
-        HttpResponse<String> rB = sendPost(tokenB, body);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
 
-        assertEquals(200, rA.statusCode(), "Learner A must succeed");
-        assertEquals(200, rB.statusCode(), "Learner B must succeed");
+        Callable<HttpResponse<String>> taskA = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return sendPost(tokenA, body);
+        };
+        Callable<HttpResponse<String>> taskB = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return sendPost(tokenB, body);
+        };
+
+        Future<HttpResponse<String>> fA = pool.submit(taskA);
+        Future<HttpResponse<String>> fB = pool.submit(taskB);
+
+        HttpResponse<String> rA = fA.get(10, TimeUnit.SECONDS);
+        HttpResponse<String> rB = fB.get(10, TimeUnit.SECONDS);
+        pool.shutdown();
+
+        assertEquals(200, rA.statusCode(), "Learner A must succeed with 200");
+        assertEquals(200, rB.statusCode(), "Learner B must succeed with 200");
 
         Integer countA = jdbc.queryForObject(
                 "SELECT count(*) FROM " + testSchema + ".learner_card_progress WHERE learner_id = ? AND card_id = ?",
@@ -226,5 +261,112 @@ class VocabularyDatabaseIntegrationTest {
         );
         assertEquals(1, countA);
         assertEquals(1, countB);
+    }
+
+    @Test
+    @DisplayName("Early Review Rejection: Immediate re-review before card due returns 409 CARD_NOT_DUE")
+    void testEarlyReviewRejection() throws Exception {
+        UUID learner = UUID.randomUUID();
+        String token = tokens.issue(learner, "LEARNER");
+        UUID reqInitial = UUID.randomUUID();
+
+        // 1. First valid review (version 0 -> 1)
+        String body1 = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":0}", reqInitial, CARD_1);
+        HttpResponse<String> r1 = sendPost(token, body1);
+        assertEquals(200, r1.statusCode());
+
+        // 2. Immediate second review on same card (card is not due yet, due in 1 day)
+        UUID reqSecond = UUID.randomUUID();
+        String bodyNotDue = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":1}", reqSecond, CARD_1);
+        HttpResponse<String> r2 = sendPost(token, bodyNotDue);
+        assertEquals(409, r2.statusCode(), "Immediate re-review must fail with 409 CARD_NOT_DUE");
+
+        JsonNode err = json.readTree(r2.body());
+        assertEquals("CARD_NOT_DUE", err.path("code").asText());
+    }
+
+    @Test
+    @DisplayName("Concurrency Case 5: Controlled review_log failure rolls back progress in disposable PostgreSQL schema")
+    void concurrencyCase5_AtomicRollbackOnLogFailure() throws Exception {
+        UUID learner = UUID.randomUUID();
+        String token = tokens.issue(learner, "LEARNER");
+        UUID req = UUID.randomUUID();
+
+        // Install a restrictive CHECK constraint or trigger on disposable test schema review_logs to force insertion failure
+        // in a separate connection without affecting other tests
+        String constraintName = "check_fail_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        jdbc.execute("ALTER TABLE " + testSchema + ".review_logs ADD CONSTRAINT " + constraintName + " CHECK (rating != 'AGAIN')");
+
+        try {
+            // Attempt submitting AGAIN which violates the constraint at step 12 (reviewLogStore.save)
+            String body = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"AGAIN\",\"expectedVersion\":0}", req, CARD_1);
+            HttpResponse<String> resp = sendPost(token, body);
+
+            // Expect HTTP 500 INTERNAL_ERROR due to database constraint violation on log insertion
+            assertEquals(500, resp.statusCode());
+
+            // VERIFY ATOMIC ROLLBACK:
+            // learner_card_progress must NOT have any row inserted or updated for this learner+card
+            Integer progressCount = jdbc.queryForObject(
+                    "SELECT count(*) FROM " + testSchema + ".learner_card_progress WHERE learner_id = ? AND card_id = ?",
+                    Integer.class, learner, CARD_1
+            );
+            assertEquals(0, progressCount, "Progress must be rolled back completely upon review_log failure");
+
+            Integer logCount = jdbc.queryForObject(
+                    "SELECT count(*) FROM " + testSchema + ".review_logs WHERE learner_id = ? AND card_id = ?",
+                    Integer.class, learner, CARD_1
+            );
+            assertEquals(0, logCount, "Review log must not be inserted");
+        } finally {
+            jdbc.execute("ALTER TABLE " + testSchema + ".review_logs DROP CONSTRAINT " + constraintName);
+        }
+    }
+
+    @Test
+    @DisplayName("Concurrency Case 6: Submit review, advance dueAt fixture, submit second review, replay first request")
+    void concurrencyCase6_IdempotentReplayPreservesOriginalResult() throws Exception {
+        UUID learner = UUID.randomUUID();
+        String token = tokens.issue(learner, "LEARNER");
+        UUID req1 = UUID.randomUUID();
+
+        // 1. Initial review on CARD_1 (version 0 -> 1)
+        String body1 = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":0}", req1, CARD_1);
+        HttpResponse<String> r1 = sendPost(token, body1);
+        assertEquals(200, r1.statusCode());
+        JsonNode resp1 = json.readTree(r1.body());
+        assertFalse(resp1.path("idempotentReplay").asBoolean());
+        assertEquals(1, resp1.path("version").asInt());
+        String originalReviewId = resp1.path("reviewId").asText();
+        String originalDueAt = resp1.path("dueAt").asText();
+
+        // 2. Make CARD_1 due by updating due_at in the past via direct SQL fixture
+        jdbc.update("UPDATE " + testSchema + ".learner_card_progress SET due_at = now() - interval '1 hour' WHERE learner_id = ? AND card_id = ?",
+                learner, CARD_1);
+
+        // 3. Submit second review for CARD_1 (version 1 -> 2)
+        UUID req2 = UUID.randomUUID();
+        String body2 = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"EASY\",\"expectedVersion\":1}", req2, CARD_1);
+        HttpResponse<String> r2 = sendPost(token, body2);
+        assertEquals(200, r2.statusCode());
+        JsonNode resp2 = json.readTree(r2.body());
+        assertEquals(2, resp2.path("version").asInt());
+
+        // 4. Replay initial req1 for CARD_1 with original payload
+        HttpResponse<String> r1Replay = sendPost(token, body1);
+        assertEquals(200, r1Replay.statusCode(), "Replay of original review must return 200 OK");
+        JsonNode resp1Replay = json.readTree(r1Replay.body());
+        assertTrue(resp1Replay.path("idempotentReplay").asBoolean(), "idempotentReplay must be true");
+        assertEquals(1, resp1Replay.path("version").asInt(), "Returned version must match original submission version");
+        assertEquals(originalReviewId, resp1Replay.path("reviewId").asText(), "reviewId must match original");
+        assertEquals(originalDueAt, resp1Replay.path("dueAt").asText(), "dueAt must match original");
+        assertEquals("GOOD", resp1Replay.path("rating").asText(), "rating must match original");
+
+        // Verify version in database remains 2 (no extra mutation from replay)
+        Integer currentVersion = jdbc.queryForObject(
+                "SELECT version FROM " + testSchema + ".learner_card_progress WHERE learner_id = ? AND card_id = ?",
+                Integer.class, learner, CARD_1
+        );
+        assertEquals(2, currentVersion, "Progress version in database must remain 2");
     }
 }

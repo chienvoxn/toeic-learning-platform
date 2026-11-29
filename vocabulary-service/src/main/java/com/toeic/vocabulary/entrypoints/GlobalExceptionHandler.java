@@ -6,10 +6,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -24,6 +27,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<VocabularyViews.ErrorResponse> handleCardNotFound(CardNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new VocabularyViews.ErrorResponse("CARD_NOT_FOUND", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new VocabularyViews.ErrorResponse("NOT_FOUND", ex.getMessage(), null));
     }
 
     @ExceptionHandler(StaleVersionException.class)
@@ -48,11 +57,14 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
             HandlerMethodValidationException.class,
-            HttpMessageNotReadableException.class
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            IllegalArgumentException.class
     })
     public ResponseEntity<VocabularyViews.ErrorResponse> handleValidationErrors(Exception ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new VocabularyViews.ErrorResponse("VALIDATION_FAILED", "Request validation failed", null));
+                .body(new VocabularyViews.ErrorResponse("VALIDATION_FAILED", "Request validation failed: " + ex.getMessage(), null));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -130,7 +130,7 @@ jobs:
           TOEIC_VOCAB_TEST_DB_PASSWORD: test
         run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest
 
-      - name: Verify Surefire report executed all 5 integration tests without skips
+      - name: Verify Surefire report executed all 8 integration tests without skips
         run: |
           REPORT="target/surefire-reports/com.toeic.vocabulary.entrypoints.VocabularyDatabaseIntegrationTest.txt"
           if [ ! -f "$REPORT" ]; then
@@ -138,8 +138,8 @@ jobs:
             exit 1
           fi
           cat "$REPORT"
-          if ! grep -q "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
-            echo "ERROR: Expected exactly 5 integration tests run with 0 failures, 0 errors, and 0 skipped."
+          if ! grep -q "Tests run: 8, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
+            echo "ERROR: Expected exactly 8 integration tests run with 0 failures, 0 errors, and 0 skipped."
             exit 1
           fi
 

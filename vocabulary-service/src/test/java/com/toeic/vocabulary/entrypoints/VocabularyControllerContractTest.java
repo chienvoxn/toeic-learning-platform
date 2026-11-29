@@ -103,6 +103,42 @@ class VocabularyControllerContractTest {
     }
 
     @Test
+    @DisplayName("GET /decks/{deckId} with malformed UUID returns 400 VALIDATION_FAILED")
+    void getDeckDetailMalformedUuidRejects400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/decks/not-a-valid-uuid")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("GET /reviews/queue with non-numeric limit returns 400 VALIDATION_FAILED")
+    void getStudyQueueNonNumericLimitRejects400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/queue?limit=abc")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("GET /reviews/queue with malformed deckId query parameter returns 400 VALIDATION_FAILED")
+    void getStudyQueueMalformedDeckIdQueryRejects400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/queue?deckId=not-a-valid-uuid")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("GET unknown route returns 404 NOT_FOUND")
+    void unknownEndpointReturns404() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/unknown-endpoint-404")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
     @DisplayName("POST /reviews with missing expectedVersion rejects with 400 VALIDATION_FAILED")
     void submitReviewMissingExpectedVersionRejects400() throws Exception {
         String invalidJson = """

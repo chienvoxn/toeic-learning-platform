@@ -326,6 +326,8 @@ public class VocabularyApplicationService {
         LearnerCardProgress progress = progressStore.lockByLearnerAndCard(learnerId, request.cardId())
                 .orElseThrow(() -> new IllegalStateException("Failed to lock progress for card: " + request.cardId()));
 
+        Instant effectiveNow = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+
         // Step 9: Version guard
         if (!request.expectedVersion().equals(progress.getVersion())) {
             throw new StaleVersionException(
@@ -334,7 +336,7 @@ public class VocabularyApplicationService {
         }
 
         // Step 10: Due eligibility guard for existing cards
-        if (progress.getVersion() > 0 && progress.getDueAt().isAfter(now)) {
+        if (progress.getVersion() > 0 && progress.getDueAt().isAfter(effectiveNow)) {
             throw new CardNotDueException(
                     "Card " + request.cardId() + " is not due yet until " + progress.getDueAt()
             );
@@ -345,8 +347,8 @@ public class VocabularyApplicationService {
         int prevInterval = progress.getIntervalDays();
         BigDecimal prevEf = progress.getEaseFactor();
 
-        SrsScheduleResult result = srsEngine.schedule(progress.toSnapshot(), request.rating(), clock);
-        progress.applyScheduleResult(result, request.rating(), now);
+        SrsScheduleResult result = srsEngine.schedule(progress.toSnapshot(), request.rating(), effectiveNow);
+        progress.applyScheduleResult(result, request.rating(), effectiveNow);
         progressStore.save(progress);
 
         // Step 12: Insert immutable review log snapshot
@@ -370,7 +372,7 @@ public class VocabularyApplicationService {
                 result.nextLearningStep(),
                 result.nextLapseCount(),
                 result.dueAt(),
-                now,
+                effectiveNow,
                 progress.getVersion(),
                 SpacedRepetitionEngine.ALGORITHM_VERSION
         );

@@ -17,8 +17,7 @@ public final class SpacedRepetitionEngine {
     public static final long RELEARN_SECONDS = 600L;
     public static final long SECONDS_PER_DAY = 86400L;
 
-    public SrsScheduleResult schedule(SrsSnapshot current, ReviewRating rating, Clock clock) {
-        Instant now = Instant.now(clock);
+    public SrsScheduleResult schedule(SrsSnapshot current, ReviewRating rating, Instant now) {
         BigDecimal ef = current.easeFactor();
         int n = current.repetitions();
         int interval = current.intervalDays();
@@ -96,6 +95,10 @@ public final class SpacedRepetitionEngine {
                 );
             }
         };
+    }
+
+    public SrsScheduleResult schedule(SrsSnapshot current, ReviewRating rating, Clock clock) {
+        return schedule(current, rating, Instant.now(clock));
     }
 
     private static BigDecimal clampEase(BigDecimal val) {
