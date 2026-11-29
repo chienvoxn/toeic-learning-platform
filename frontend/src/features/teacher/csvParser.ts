@@ -7,11 +7,133 @@ export interface CsvParseResult {
 }
 
 /**
+ * Auto-detect delimiter (, or ;) outside quoted regions in the first non-empty line.
+ */
+function detectDelimiter(content: string): string {
+  let inQuotes = false;
+  let commas = 0;
+  let semicolons = 0;
+
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+    if (char === '"') {
+      if (inQuotes && content[i + 1] === '"') {
+        i++; // skip escaped quote
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (!inQuotes) {
+      if (char === ',') commas++;
+      else if (char === ';') semicolons++;
+      else if (char === '\n' || char === '\r') {
+        if (commas > 0 || semicolons > 0) break;
+      }
+    }
+  }
+
+  return semicolons > commas ? ';' : ',';
+}
+
+interface ParsedRecord {
+  lineNum: number;
+  cols: string[];
+}
+
+/**
+ * Tokenize CSV into rows and columns using a character-by-character state machine.
+ * Correctly handles:
+ * - Leading UTF-8 BOM
+ * - Comma and Semicolon delimiters
+ * - Quoted fields containing delimiters, newlines (multiline), and escaped quotes ("")
+ * - CRLF and LF line endings
+ * - Accurate 1-based start line numbers for records
+ */
+function tokenizeCsv(content: string, delimiter: string, errors: string[]): ParsedRecord[] {
+  const records: ParsedRecord[] = [];
+  let currentRow: string[] = [];
+  let currentCell = '';
+  let inQuotes = false;
+  let currentLine = 1;
+  let recordStartLine = 1;
+
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+
+    if (char === '"') {
+      if (inQuotes && content[i + 1] === '"') {
+        currentCell += '"';
+        i++; // consume escaped quote
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === delimiter && !inQuotes) {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+    } else if ((char === '\r' || char === '\n') && !inQuotes) {
+      if (char === '\r' && content[i + 1] === '\n') {
+        i++; // handle CRLF
+      }
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+
+      // Only push non-empty rows
+      const hasContent = currentRow.some((c) => c.length > 0);
+      if (hasContent) {
+        records.push({ lineNum: recordStartLine, cols: currentRow });
+      }
+
+      currentRow = [];
+      currentLine++;
+      recordStartLine = currentLine;
+    } else {
+      if (char === '\n') {
+        currentLine++;
+      }
+      currentCell += char;
+    }
+  }
+
+  if (inQuotes) {
+    errors.push(`Dòng ${recordStartLine}: Dấu ngoặc kép (quote) chưa được đóng.`);
+  }
+
+  // Push final cell/row if remaining
+  currentRow.push(currentCell.trim());
+  const hasContent = currentRow.some((c) => c.length > 0);
+  if (hasContent) {
+    records.push({ lineNum: recordStartLine, cols: currentRow });
+  }
+
+  return records;
+}
+
+/**
+ * Checks whether the first record represents a header row.
+ */
+function isHeaderRow(cols: string[]): boolean {
+  if (cols.length === 0) return false;
+  const normalized = cols.map((c) => c.toLowerCase().trim());
+  const firstCol = normalized[0];
+
+  const isExplicitPromptHeader = ['prompt', 'câu hỏi', 'question', 'noi dung', 'nội dung'].includes(firstCol);
+  const hasChoiceHeaders =
+    (normalized[1] === 'a' || normalized[1] === 'lựa chọn a') &&
+    (normalized[2] === 'b' || normalized[2] === 'lựa chọn b');
+  const hasAnswerHeader = normalized.some((c) =>
+    ['answer', 'đáp án', 'dap an', 'correct answer', 'key'].includes(c)
+  );
+
+  return isExplicitPromptHeader || (hasChoiceHeaders && hasAnswerHeader);
+}
+
+/**
  * Parses CSV text for TOEIC Question import.
  * Expected columns:
- * prompt, a, b, c, d, answer, explanation
+ * - 6 columns (Part 2): prompt, a, b, c, answer, explanation
+ * - 7 columns (Standard): prompt, a, b, c, d, answer, explanation
  *
- * Supports header detection, quoted multiline strings, trimming, and validation.
+ * Supports header auto-detection, auto delimiter detection, UTF-8 BOM, multiline quoted fields,
+ * escaped quotes, draft answers (blank allowed), and strict structural validation.
  */
 export function parseQuestionCsv(csvContent: string): CsvParseResult {
   const errors: string[] = [];
@@ -21,58 +143,50 @@ export function parseQuestionCsv(csvContent: string): CsvParseResult {
     return { success: false, questions: [], errors: ['Tệp CSV không có nội dung.'] };
   }
 
-  // Regex-based robust CSV line parser handling quotes
-  const lines = csvContent.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-  const validLines = lines.filter((l) => l.trim().length > 0);
-
-  if (validLines.length === 0) {
+  // 1. Strip leading UTF-8 BOM if present
+  const cleanedContent = csvContent.replace(/^\uFEFF/, '');
+  if (cleanedContent.trim().length === 0) {
     return { success: false, questions: [], errors: ['Tệp CSV trống.'] };
   }
 
-  // Helper to split a CSV line considering quotes
-  const parseLine = (line: string): string[] => {
-    const result: string[] = [];
-    let cur = '';
-    let inQuotes = false;
+  // 2. Detect delimiter (, or ;)
+  const delimiter = detectDelimiter(cleanedContent);
 
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === ',' && !inQuotes) {
-        result.push(cur.trim());
-        cur = '';
-      } else {
-        cur += char;
-      }
+  // 3. Tokenize via State Machine
+  const records = tokenizeCsv(cleanedContent, delimiter, errors);
+
+  if (records.length === 0) {
+    if (errors.length === 0) {
+      errors.push('Tệp CSV trống hoặc không có dòng dữ liệu hợp lệ.');
     }
-    result.push(cur.trim());
-    return result;
-  };
+    return { success: false, questions: [], errors };
+  }
 
+  // 4. Header detection
   let startIndex = 0;
-  const firstRow = parseLine(validLines[0]).map((h) => h.toLowerCase());
-  // Detect if first row is a header
-  if (
-    firstRow.includes('prompt') ||
-    firstRow.includes('câu hỏi') ||
-    firstRow.includes('answer') ||
-    firstRow.includes('đáp án')
-  ) {
+  if (isHeaderRow(records[0].cols)) {
     startIndex = 1;
   }
 
-  for (let i = startIndex; i < validLines.length; i++) {
-    const rowNum = i + 1;
-    const cols = parseLine(validLines[i]);
+  if (startIndex >= records.length) {
+    return { success: false, questions: [], errors: ['Tệp CSV chỉ chứa dòng tiêu đề (header) mà không có dữ liệu câu hỏi.'] };
+  }
+
+  // 5. Row-by-row validation & model mapping
+  for (let i = startIndex; i < records.length; i++) {
+    const { lineNum, cols } = records[i];
 
     if (cols.length < 6) {
-      errors.push(`Dòng ${rowNum}: Cần tối thiểu 6 cột (prompt, a, b, c, [d], answer, explanation). Hiện có ${cols.length} cột.`);
+      errors.push(
+        `Dòng ${lineNum}: Cần tối thiểu 6 cột (prompt, a, b, c, [d], answer, explanation). Hiện có ${cols.length} cột.`
+      );
+      continue;
+    }
+
+    if (cols.length > 7) {
+      errors.push(
+        `Dòng ${lineNum}: Số lượng cột không hợp lệ (${cols.length} cột). Định dạng yêu cầu là 6 cột (Part 2: A-C) hoặc 7 cột (A-D).`
+      );
       continue;
     }
 
@@ -88,34 +202,38 @@ export function parseQuestionCsv(csvContent: string): CsvParseResult {
       // 3 choices (Part 2): prompt, a, b, c, answer, explanation
       [prompt, a, b, c, rawAnswer, explanation] = cols;
     } else {
+      // 4 choices (7 cols): prompt, a, b, c, d, answer, explanation
       [prompt, a, b, c, d, rawAnswer, explanation] = cols;
       if (d && !d.trim()) d = null;
     }
 
     const answer = rawAnswer ? rawAnswer.trim().toUpperCase() : '';
 
-    if (!prompt) {
-      errors.push(`Dòng ${rowNum}: Nội dung câu hỏi (prompt) không được để trống.`);
+    if (!prompt || !prompt.trim()) {
+      errors.push(`Dòng ${lineNum}: Nội dung câu hỏi (prompt) không được để trống.`);
       continue;
     }
-    if (!a || !b || !c) {
-      errors.push(`Dòng ${rowNum}: Các lựa chọn A, B, C không được để trống.`);
+    if (!a || !a.trim() || !b || !b.trim() || !c || !c.trim()) {
+      errors.push(`Dòng ${lineNum}: Các lựa chọn A, B, C không được để trống.`);
       continue;
     }
-    const validLetters = d ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'];
+
+    const validLetters = d !== null ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'];
     if (answer && !validLetters.includes(answer)) {
-      errors.push(`Dòng ${rowNum}: Đáp án đúng phải là một trong [${validLetters.join(', ')}] hoặc để trống (nếu là nháp). Nhận được: '${answer}'`);
+      errors.push(
+        `Dòng ${lineNum}: Đáp án đúng phải là một trong [${validLetters.join(', ')}] hoặc để trống (nếu là nháp). Nhận được: '${answer}'`
+      );
       continue;
     }
 
     questions.push({
-      prompt,
-      a,
-      b,
-      c,
-      d: d || '',
+      prompt: prompt.trim(),
+      a: a.trim(),
+      b: b.trim(),
+      c: c.trim(),
+      d: d ? d.trim() : '',
       answer,
-      explanation: explanation || '',
+      explanation: explanation ? explanation.trim() : '',
     });
   }
 

@@ -37,11 +37,46 @@ import {
   Headphones,
   Image as ImageIcon,
   RefreshCw,
+  ListChecks,
+  Check,
+  X,
 } from 'lucide-react';
 
 interface QuestionItem {
   clientId: string;
   data: QuestionInput;
+}
+
+export interface QuestionDefects {
+  missingPrompt: boolean;
+  missingChoices: boolean;
+  missingAnswer: boolean;
+  missingExplanation: boolean;
+  missingAudio: boolean;
+  missingImage: boolean;
+  isComplete: boolean;
+}
+
+export function getQuestionDefects(q: QuestionInput, part: number): QuestionDefects {
+  const isPart2 = part === 2;
+  const missingPrompt = !q.prompt.trim();
+  const missingChoices = !q.a.trim() || !q.b.trim() || !q.c.trim() || (!isPart2 && !q.d?.trim());
+  const missingAnswer = !q.answer || (isPart2 ? !['A', 'B', 'C'].includes(q.answer) : !['A', 'B', 'C', 'D'].includes(q.answer));
+  const missingExplanation = !q.explanation.trim();
+  const missingAudio = part >= 1 && part <= 4 && !q.audioUrl?.trim();
+  const missingImage = part === 1 && !q.imageUrl?.trim();
+
+  const isComplete = !missingPrompt && !missingChoices && !missingAnswer && !missingExplanation && !missingAudio && !missingImage;
+
+  return {
+    missingPrompt,
+    missingChoices,
+    missingAnswer,
+    missingExplanation,
+    missingAudio,
+    missingImage,
+    isComplete,
+  };
 }
 
 type MediaField = 'audioUrl' | 'imageUrl';
@@ -754,15 +789,38 @@ export function QuizEditPage() {
 
   const completedQuestionsCount = useMemo(() => {
     return questions.filter((q) => {
-      const hasChoices =
-        q.prompt.trim() && q.a.trim() && q.b.trim() && q.c.trim() && (part === 2 || Boolean(q.d?.trim()));
-      const hasAnswer = part === 2 ? ['A', 'B', 'C'].includes(q.answer) : ['A', 'B', 'C', 'D'].includes(q.answer);
-      const hasExplanation = Boolean(q.explanation.trim());
-      const hasAudio = part >= 1 && part <= 4 ? Boolean(q.audioUrl?.trim()) : true;
-      const hasImage = part === 1 ? Boolean(q.imageUrl?.trim()) : true;
-      return Boolean(hasChoices && hasAnswer && hasExplanation && hasAudio && hasImage);
+      const defects = getQuestionDefects(q, part);
+      return defects.isComplete;
     }).length;
   }, [questions, part]);
+
+  const questionDefectsList = useMemo(() => {
+    return questions.map((q) => getQuestionDefects(q, part));
+  }, [questions, part]);
+
+  const missingAudioIndices = useMemo(() => {
+    if (part < 1 || part > 4) return [];
+    return questions
+      .map((q, idx) => (!q.audioUrl?.trim() ? idx : -1))
+      .filter((idx) => idx !== -1);
+  }, [questions, part]);
+
+  const missingImageIndices = useMemo(() => {
+    if (part !== 1) return [];
+    return questions
+      .map((q, idx) => (!q.imageUrl?.trim() ? idx : -1))
+      .filter((idx) => idx !== -1);
+  }, [questions, part]);
+
+  const missingAnswerIndices = useMemo(() => {
+    const isPart2 = part === 2;
+    const validLetters = isPart2 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+    return questions
+      .map((q, idx) => (!q.answer || !validLetters.includes(q.answer) ? idx : -1))
+      .filter((idx) => idx !== -1);
+  }, [questions, part]);
+
+  const [isChecklistOpen, setIsChecklistOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -871,16 +929,39 @@ export function QuizEditPage() {
             </Button>
 
             <Button
-              variant="secondary"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsChecklistOpen((prev) => !prev)}
+              className={cn(
+                'text-xs',
+                Boolean(publishValidation) || hasUnsavedChanges
+                  ? 'border-warning text-foreground'
+                  : 'text-ink-muted'
+              )}
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              Điều kiện xuất bản ({completedQuestionsCount}/{questions.length})
+            </Button>
+
+            <Button
+              variant={hasUnsavedChanges ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => {
                 if (!isMutating && !isAnyMediaUploading) saveMutation.mutate();
               }}
               isLoading={saveMutation.isPending}
               disabled={isMutating || isAnyMediaUploading}
+              className={cn(
+                hasUnsavedChanges &&
+                  'font-bold border-2 border-foreground shadow-subtle ring-2 ring-primary/40'
+              )}
             >
               <Save className="h-3.5 w-3.5" />
-              {saveMutation.isPending ? 'Đang lưu...' : 'Lưu nháp'}
+              {saveMutation.isPending
+                ? 'Đang lưu...'
+                : hasUnsavedChanges
+                  ? 'Lưu nháp (Có thay đổi)'
+                  : 'Lưu nháp'}
             </Button>
 
             <Button
@@ -910,15 +991,195 @@ export function QuizEditPage() {
           </div>
         </div>
 
-        {/* Publish Readiness Hint */}
-        {(hasUnsavedChanges || publishValidation) && (
-          <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs text-ink-muted">
-            <AlertTriangle className="h-4 w-4 text-foreground shrink-0" />
-            <span>
-              {hasUnsavedChanges
-                ? 'Bạn có thay đổi chưa lưu. Vui lòng bấm "Lưu nháp" trước khi xuất bản đề thi.'
-                : `Điều kiện xuất bản: ${publishValidation}`}
-            </span>
+        {/* Publish Readiness Bar & Detailed Checklist */}
+        {(hasUnsavedChanges || publishValidation || isChecklistOpen) && (
+          <div className="space-y-3 pt-2 border-t border-border/20">
+            {/* Summary Banner */}
+            {(hasUnsavedChanges || publishValidation) && (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2 text-xs">
+                <div className="flex items-center gap-2 text-foreground font-semibold">
+                  <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
+                  <span>
+                    {hasUnsavedChanges
+                      ? 'Bạn có thay đổi chưa lưu. Vui lòng bấm "Lưu nháp" trước khi xuất bản đề thi.'
+                      : `Điều kiện xuất bản: ${publishValidation}`}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsChecklistOpen((prev) => !prev)}
+                  className="text-[11px] h-7 px-2 shrink-0 font-bold"
+                >
+                  {isChecklistOpen ? 'Thu gọn' : 'Xem chi tiết'}
+                </Button>
+              </div>
+            )}
+
+            {/* Detailed Checklist Card */}
+            {isChecklistOpen && (
+              <div className="rounded-md border-[1.5px] border-border bg-surface p-3.5 text-xs space-y-2.5">
+                <div className="flex items-center justify-between border-b border-border/20 pb-1.5">
+                  <span className="font-extrabold text-foreground uppercase tracking-wider text-[11px]">
+                    Checklist kiểm tra trước khi xuất bản
+                  </span>
+                  <Badge variant={!publishValidation && !hasUnsavedChanges ? 'success' : 'outline'} className="text-[10px]">
+                    {!publishValidation && !hasUnsavedChanges ? 'Sẵn sàng xuất bản' : 'Chưa hoàn tất'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                  {/* Item 1: Draft saved */}
+                  <div className="flex items-start gap-2">
+                    {!hasUnsavedChanges ? (
+                      <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                    )}
+                    <span className={hasUnsavedChanges ? 'font-bold text-destructive' : 'text-foreground'}>
+                      {hasUnsavedChanges
+                        ? 'Chưa lưu nháp: Hãy bấm "Lưu nháp (Có thay đổi)"'
+                        : 'Bản nháp đã đồng bộ trên máy chủ'}
+                    </span>
+                  </div>
+
+                  {/* Item 2: Minimum questions */}
+                  <div className="flex items-start gap-2">
+                    {questions.length > 0 ? (
+                      <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                    )}
+                    <span className={questions.length === 0 ? 'font-bold text-destructive' : 'text-foreground'}>
+                      {questions.length > 0
+                        ? `Số lượng câu hỏi: ${questions.length} câu (Tối thiểu 1)`
+                        : 'Cần có ít nhất 1 câu hỏi'}
+                    </span>
+                  </div>
+
+                  {/* Item 3: Title */}
+                  <div className="flex items-start gap-2">
+                    {title.trim().length > 0 ? (
+                      <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                    )}
+                    <span className={!title.trim() ? 'font-bold text-destructive' : 'text-foreground'}>
+                      {title.trim().length > 0 ? 'Tiêu đề đề thi đã nhập' : 'Tiêu đề đề thi đang để trống'}
+                    </span>
+                  </div>
+
+                  {/* Item 4: Answers */}
+                  <div className="flex items-start gap-2">
+                    {missingAnswerIndices.length === 0 ? (
+                      <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      {missingAnswerIndices.length === 0 ? (
+                        <span className="text-foreground">Tất cả các câu đã có đáp án hợp lệ</span>
+                      ) : (
+                        <span className="font-bold text-destructive">
+                          Chưa chọn đáp án cho {missingAnswerIndices.length} câu:{' '}
+                          {missingAnswerIndices.map((i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => setActiveQuestionIdx(i)}
+                              className="inline-block px-1 py-0.5 mx-0.5 bg-destructive/15 rounded text-[11px] underline hover:bg-destructive/30"
+                            >
+                              #{i + 1}
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Item 5: Listening Audio */}
+                  {part >= 1 && part <= 4 && (
+                    <div className="flex items-start gap-2">
+                      {missingAudioIndices.length === 0 ? (
+                        <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                      ) : (
+                        <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        {missingAudioIndices.length === 0 ? (
+                          <span className="text-foreground">Đầy đủ file Audio (Listening Part {part})</span>
+                        ) : (
+                          <span className="font-bold text-destructive">
+                            Thiếu Audio cho {missingAudioIndices.length} câu:{' '}
+                            {missingAudioIndices.map((i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => setActiveQuestionIdx(i)}
+                                className="inline-block px-1 py-0.5 mx-0.5 bg-destructive/15 rounded text-[11px] underline hover:bg-destructive/30"
+                              >
+                                #{i + 1}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Item 6: Part 1 Image */}
+                  {part === 1 && (
+                    <div className="flex items-start gap-2">
+                      {missingImageIndices.length === 0 ? (
+                        <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                      ) : (
+                        <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        {missingImageIndices.length === 0 ? (
+                          <span className="text-foreground">Đầy đủ hình ảnh minh họa (Part 1)</span>
+                        ) : (
+                          <span className="font-bold text-destructive">
+                            Thiếu hình ảnh cho {missingImageIndices.length} câu:{' '}
+                            {missingImageIndices.map((i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => setActiveQuestionIdx(i)}
+                                className="inline-block px-1 py-0.5 mx-0.5 bg-destructive/15 rounded text-[11px] underline hover:bg-destructive/30"
+                              >
+                                #{i + 1}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Item 7: Explanations */}
+                  <div className="flex items-start gap-2">
+                    {questions.length > 0 && questions.every((q) => q.explanation.trim()) ? (
+                      <Check className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                    )}
+                    <span
+                      className={
+                        questions.length > 0 && !questions.every((q) => q.explanation.trim())
+                          ? 'font-bold text-destructive'
+                          : 'text-foreground'
+                      }
+                    >
+                      {questions.length > 0 && questions.every((q) => q.explanation.trim())
+                        ? 'Tất cả các câu đã có lời giải thích'
+                        : 'Còn câu hỏi chưa có lời giải thích'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Card>
@@ -1034,16 +1295,7 @@ export function QuizEditPage() {
                 {questionItems.map((item, idx) => {
                   const q = item.data;
                   const isActive = idx === activeQuestionIdx;
-                  const isComplete =
-                    q.prompt.trim() &&
-                    q.a.trim() &&
-                    q.b.trim() &&
-                    q.c.trim() &&
-                    (part === 2 || Boolean(q.d?.trim())) &&
-                    Boolean(q.answer) &&
-                    Boolean(q.explanation.trim()) &&
-                    (part >= 1 && part <= 4 ? Boolean(q.audioUrl?.trim()) : true) &&
-                    (part === 1 ? Boolean(q.imageUrl?.trim()) : true);
+                  const defects = questionDefectsList[idx] || getQuestionDefects(q, part);
 
                   return (
                     <button
@@ -1072,12 +1324,41 @@ export function QuizEditPage() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {isComplete ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-foreground" aria-label="Câu hỏi đã hoàn chỉnh" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5 text-ink-muted" aria-label="Câu hỏi còn thiếu thông tin" />
+                        {defects.missingAudio && (
+                          <span
+                            className="p-1 rounded bg-destructive/15 text-destructive"
+                            title={`Part ${part} cần file Audio`}
+                          >
+                            <Headphones className="h-3 w-3" />
+                          </span>
                         )}
-                        <span className="text-[11px] font-mono font-bold bg-surface border border-border px-1.5 py-0.5 rounded-sm text-foreground">
+                        {defects.missingImage && (
+                          <span
+                            className="p-1 rounded bg-destructive/15 text-destructive"
+                            title="Part 1 cần hình ảnh minh họa"
+                          >
+                            <ImageIcon className="h-3 w-3" />
+                          </span>
+                        )}
+                        {defects.isComplete ? (
+                          <CheckCircle2
+                            className="h-3.5 w-3.5 text-success"
+                            aria-label="Câu hỏi đã hoàn chỉnh"
+                          />
+                        ) : (
+                          <AlertTriangle
+                            className="h-3.5 w-3.5 text-warning"
+                            aria-label="Câu hỏi còn thiếu thông tin"
+                          />
+                        )}
+                        <span
+                          className={cn(
+                            'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-sm border',
+                            q.answer
+                              ? 'bg-surface border-border text-foreground'
+                              : 'bg-destructive/15 border-destructive/40 text-destructive'
+                          )}
+                        >
                           {q.answer || '?'}
                         </span>
                       </div>
@@ -1138,6 +1419,52 @@ export function QuizEditPage() {
                   </Button>
                 </div>
               </div>
+
+              {/* Active Question Defects Notice */}
+              {(() => {
+                const activeDefects = getQuestionDefects(activeQuestion, part);
+                if (activeDefects.isComplete) return null;
+                return (
+                  <div className="bg-warning/15 border-[1.5px] border-border rounded-md p-3 text-xs space-y-1.5">
+                    <div className="font-bold flex items-center gap-1.5 text-foreground">
+                      <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
+                      <span>Câu #{activeQuestionIdx + 1} chưa đủ điều kiện xuất bản do thiếu:</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {activeDefects.missingPrompt && (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Nội dung câu hỏi
+                        </Badge>
+                      )}
+                      {activeDefects.missingChoices && (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Lựa chọn {part === 2 ? 'A–C' : 'A–D'}
+                        </Badge>
+                      )}
+                      {activeDefects.missingAnswer && (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Chưa chọn đáp án đúng
+                        </Badge>
+                      )}
+                      {activeDefects.missingExplanation && (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Lời giải thích
+                        </Badge>
+                      )}
+                      {activeDefects.missingAudio && (
+                        <Badge variant="destructive" className="text-[10px] flex items-center gap-1">
+                          <Headphones className="h-2.5 w-2.5" /> File Audio (Part {part})
+                        </Badge>
+                      )}
+                      {activeDefects.missingImage && (
+                        <Badge variant="destructive" className="text-[10px] flex items-center gap-1">
+                          <ImageIcon className="h-2.5 w-2.5" /> Hình ảnh (Part 1)
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* TOEIC Media & Passage Fields */}
               <div className="space-y-4 p-4 rounded-md bg-background border-[1.5px] border-border">

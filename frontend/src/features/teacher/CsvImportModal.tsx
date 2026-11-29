@@ -11,7 +11,7 @@ import {
 } from '@/components/atoms/Dialog';
 import { parseQuestionCsv, CsvParseResult } from './csvParser';
 import { QuestionInput } from '@/types/quiz';
-import { UploadCloud, FileText, CheckCircle2, AlertTriangle, Download, RotateCcw } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle2, AlertTriangle, Download, RotateCcw, AlertCircle } from 'lucide-react';
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -23,8 +23,10 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
   const [csvText, setCsvText] = useState('');
   const [parseResult, setParseResult] = useState<CsvParseResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fileReadVersionRef = useRef(0);
 
   const handleClearCsv = () => {
+    fileReadVersionRef.current++;
     setCsvText('');
     setParseResult(null);
     if (fileInputRef.current) {
@@ -36,18 +38,33 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const currentVersion = ++fileReadVersionRef.current;
     const reader = new FileReader();
+
     reader.onload = (event) => {
+      // Guard against stale asynchronous read
+      if (currentVersion !== fileReadVersionRef.current) return;
       const content = event.target?.result as string;
       setCsvText(content);
       const parsed = parseQuestionCsv(content);
       setParseResult(parsed);
     };
-    reader.readAsText(file);
+
+    reader.onerror = () => {
+      if (currentVersion !== fileReadVersionRef.current) return;
+      setParseResult({
+        success: false,
+        questions: [],
+        errors: ['Lỗi khi đọc tệp từ thiết bị. Vui lòng kiểm tra quyền truy cập tệp và thử lại.'],
+      });
+    };
+
+    reader.readAsText(file, 'utf-8');
     e.target.value = '';
   };
 
   const handleTextChange = (text: string) => {
+    fileReadVersionRef.current++;
     setCsvText(text);
     if (text.trim().length > 0) {
       const parsed = parseQuestionCsv(text);
@@ -58,26 +75,35 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
   };
 
   const handleConfirm = () => {
-    if (parseResult && parseResult.questions.length > 0) {
+    // Strict all-or-nothing: only import when 0 errors and at least 1 question
+    if (parseResult && parseResult.success && parseResult.errors.length === 0 && parseResult.questions.length > 0) {
       onImportSuccess(parseResult.questions);
       handleClearCsv();
       onClose();
     }
   };
 
-  const sampleCsv = `prompt,a,b,c,d,answer,explanation
+  const sampleCsv = `\uFEFFprompt,a,b,c,d,answer,explanation
 "Ms. Tanaka requested that all department managers _______ their quarterly budgets before Friday.","submit","submitting","submitted","submits","A","Sau cấu trúc yêu cầu request that + S + (should) + V nguyên mẫu nên chọn submit."
-"Due to heavy traffic on Highway 10, the morning delivery was delayed by _______ thirty minutes.","nearly","near","nearest","nearing","A","Phó từ nearly đứng trước cụm số lượng để chỉ sự xấp xỉ gần đúng."`;
+"Due to heavy traffic on Highway 10, the morning delivery was delayed by _______ thirty minutes.","nearly","near","nearest","nearing","A","Phó từ nearly đứng trước cụm số lượng để chỉ sự xấp xỉ gần đúng."
+"The conference attendees were asked to wear their name tags at all times.","Wear name tags","Bring laptops","Show passports","","A","Đề thi Part 2 hỗ trợ 3 lựa chọn A, B, C."`;
 
   const downloadSample = () => {
     const blob = new Blob([sampleCsv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'mau_cau_hoi_toeic.csv';
+    a.download = 'mau_cau_hoi_toeic_excel.csv';
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const canImport = Boolean(
+    parseResult &&
+    parseResult.success &&
+    parseResult.errors.length === 0 &&
+    parseResult.questions.length > 0
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -90,7 +116,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
             <div>
               <DialogTitle>Nhập câu hỏi hàng loạt từ tệp CSV</DialogTitle>
               <DialogDescription>
-                Hỗ trợ định dạng chuẩn: prompt, a, b, c, [d], answer, explanation
+                Hỗ trợ CSV UTF-8 từ Excel (dấu phẩy <code>,</code> hoặc chấm phẩy <code>;</code>). Định dạng: prompt, a, b, c, [d], answer, explanation
               </DialogDescription>
             </div>
           </div>
@@ -138,7 +164,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
               onClick={downloadSample}
               className="text-xs font-bold"
             >
-              <Download className="h-3.5 w-3.5" /> Tải tệp mẫu (.csv)
+              <Download className="h-3.5 w-3.5" /> Tải tệp mẫu Excel (.csv)
             </Button>
           </div>
 
@@ -163,22 +189,28 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs font-extrabold text-foreground">Kết quả phân tích:</span>
                 <div className="flex gap-2">
-                  <Badge variant={parseResult.questions.length > 0 ? 'success' : 'destructive'} className="text-[11px]">
+                  <Badge variant={canImport ? 'success' : 'destructive'} className="text-[11px]">
                     <CheckCircle2 className="h-3 w-3 mr-1" /> {parseResult.questions.length} câu hợp lệ
                   </Badge>
                   {parseResult.errors.length > 0 && (
-                    <Badge variant="warning" className="text-[11px]">
-                      <AlertTriangle className="h-3 w-3 mr-1" /> {parseResult.errors.length} cảnh báo
+                    <Badge variant="destructive" className="text-[11px]">
+                      <AlertTriangle className="h-3 w-3 mr-1" /> {parseResult.errors.length} lỗi
                     </Badge>
                   )}
                 </div>
               </div>
 
               {parseResult.errors.length > 0 && (
-                <div className="bg-warning/40 p-3 rounded-md border-[1.5px] border-border text-xs text-foreground space-y-1 max-h-28 overflow-y-auto">
-                  {parseResult.errors.map((err, i) => (
-                    <div key={i}>• {err}</div>
-                  ))}
+                <div className="bg-destructive/10 border-[1.5px] border-destructive/40 p-3 rounded-md text-xs space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-destructive">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>Tệp CSV có lỗi cấu trúc. Vui lòng sửa toàn bộ lỗi để có thể nhập vào đề:</span>
+                  </div>
+                  <div className="max-h-32 overflow-y-auto space-y-1 text-foreground pl-5 list-disc">
+                    {parseResult.errors.map((err, i) => (
+                      <div key={i}>• {err}</div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -193,10 +225,10 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
                     </Badge>
                   </div>
 
-                  <div className="max-h-48 overflow-y-auto space-y-2 border-[1.5px] border-border rounded-md p-2.5 bg-background">
+                  <div className="max-h-52 overflow-y-auto space-y-2 border-[1.5px] border-border rounded-md p-2.5 bg-background">
                     {parseResult.questions.slice(0, 3).map((q, idx) => (
                       <div key={idx} className="p-2.5 bg-surface rounded-sm border border-border text-xs space-y-1.5">
-                        <p className="font-bold text-foreground truncate">
+                        <p className="font-bold text-foreground">
                           #{idx + 1}: {q.prompt}
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] text-ink-muted">
@@ -215,6 +247,11 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
                             </span>
                           ) : null}
                         </div>
+                        {q.explanation && (
+                          <p className="text-[11px] text-ink-muted italic border-t border-border/20 pt-1">
+                            Giải thích: {q.explanation}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -232,9 +269,14 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
             variant="primary"
             size="sm"
             onClick={handleConfirm}
-            disabled={!parseResult || parseResult.questions.length === 0}
+            disabled={!canImport}
+            title={
+              !canImport && parseResult && parseResult.errors.length > 0
+                ? 'Không thể nhập do có lỗi trong tệp CSV'
+                : undefined
+            }
           >
-            Nhập {parseResult?.questions.length || 0} câu hỏi vào đề
+            Nhập {parseResult && canImport ? parseResult.questions.length : 0} câu hỏi vào đề
           </Button>
         </DialogFooter>
       </DialogContent>
