@@ -2,19 +2,25 @@ package com.toeic.content.listening;
 
 import static com.toeic.content.listening.ListeningTestFixtures.signingKey;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.toeic.content.listening.adapters.PlaybackToken;
 import com.toeic.content.listening.core.LessonAccessPort;
 import com.toeic.content.listening.core.MediaService;
 import com.toeic.content.listening.core.MediaStorage;
 import com.toeic.content.listening.entrypoints.ListeningController;
+import com.toeic.content.listening.entrypoints.ListeningUploadFilter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
@@ -25,7 +31,7 @@ class ListeningConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withUserConfiguration(ListeningConfiguration.class, ListeningController.class)
+            .withUserConfiguration(ListeningConfiguration.class, ListeningController.class, ListeningUploadFilter.class)
             .withBean(ObjectMapper.class, () -> JsonMapper.builder().build())
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class));
@@ -35,6 +41,7 @@ class ListeningConfigurationTest {
         runner.withPropertyValues("listening.enabled=false", "listening.media-signing-key=",
                 "listening.media-dir=" + directory.resolve("absent")).run(context -> {
             assertThat(context).hasNotFailed().doesNotHaveBean(ListeningController.class)
+                    .doesNotHaveBean(ListeningUploadFilter.class)
                     .doesNotHaveBean(MediaStorage.class).doesNotHaveBean(MediaService.class)
                     .doesNotHaveBean(PlaybackToken.class).doesNotHaveBean(MediaSweeper.class)
                     .doesNotHaveBean(LessonAccessPort.class);
@@ -64,6 +71,17 @@ class ListeningConfigurationTest {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("LISTENING_MEDIA_DIR");
         });
+    }
+
+    @Test
+    void startupSweepFailureDoesNotEscapeAndScheduledSweepRetries() {
+        var media = mock(MediaService.class);
+        doThrow(new DataAccessResourceFailureException("Fixture database unavailable")).doNothing().when(media).sweep();
+        var sweeper = new MediaSweeper(media);
+
+        assertThatCode(sweeper::recoverOnStartup).doesNotThrowAnyException();
+        assertThatCode(sweeper::sweep).doesNotThrowAnyException();
+        verify(media, times(2)).sweep();
     }
 
     private ApplicationContextRunner enabled() {

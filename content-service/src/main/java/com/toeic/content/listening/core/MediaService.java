@@ -143,7 +143,24 @@ public final class MediaService {
             throw claim.failure();
         }
 
+        try {
+            return completeUpload(claim, body);
+        } catch (ListeningException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.warn("Listening media upload failed for media {}", id);
+            try {
+                recover(claim.media());
+            } catch (RuntimeException recoveryFailure) {
+                LOG.warn("Listening media upload recovery failed for media {}", id);
+            }
+            throw new ListeningException(500, "INTERNAL_ERROR", "Unable to complete upload");
+        }
+    }
+
+    private UploadResult completeUpload(UploadClaim claim, UploadBody body) {
         MediaRecord media = claim.media();
+        UUID id = media.id();
         MessageDigest digest = sha256();
         long bytes;
         boolean faststart;
@@ -194,6 +211,9 @@ public final class MediaService {
             release(media, Status.EXPIRED, null, now, now);
             return new UploadClaim(media, null, expired(), true);
         }
+        if (contentLength < 0) {
+            throw new ListeningException(411, "LENGTH_REQUIRED", "Content-Length is required");
+        }
         if (contentLength != media.declaredBytes()) {
             release(media, Status.REJECTED, "SIZE_MISMATCH", now, null);
             return new UploadClaim(media, null, mismatch(), true);
@@ -204,7 +224,7 @@ public final class MediaService {
         try {
             return new UploadClaim(media, storage.openUpload(media.storageKey()), null, false);
         } catch (IOException e) {
-            discardPartialAndReset(media, now);
+            discardUploadAndReset(media, now);
             return new UploadClaim(media, null, storageUnavailable(), false);
         }
     }
@@ -264,18 +284,18 @@ public final class MediaService {
             if (current.isEmpty() || current.get().status() != Status.UPLOADING) {
                 return false;
             }
-            // Keep the row locked until the old part is gone so a retry cannot lose its new part.
-            discardPartialAndReset(media, clock.instant());
+            // A failed finalization can leave a promoted file. Keep the row locked through cleanup.
+            discardUploadAndReset(media, clock.instant());
             return true;
         }));
         return reset ? storageUnavailable() : expired();
     }
 
-    private void discardPartialAndReset(MediaRecord media, Instant now) {
+    private void discardUploadAndReset(MediaRecord media, Instant now) {
         try {
-            storage.deleteTemporary(media.storageKey());
+            storage.purge(media.storageKey());
         } catch (IOException e) {
-            LOG.warn("Listening upload temporary file cleanup failed");
+            LOG.warn("Listening upload file cleanup failed");
         }
         repository.reset(media.id(), now);
     }
@@ -312,20 +332,30 @@ public final class MediaService {
         Instant staleBefore = now.minus(settings.uploadStale());
         Instant readyBefore = now.minus(UNATTACHED_LIFETIME);
         for (UUID id : repository.sweepCandidates(now, staleBefore, readyBefore)) {
-            transactions.executeWithoutResult(transaction -> repository.find(id, true).ifPresent(media -> {
-                switch (media.status()) {
-                    case RESERVED -> release(media, Status.EXPIRED, null, now, now);
-                    case UPLOADING -> release(media, Status.EXPIRED, null, now, staleBefore);
-                    case READY -> {
-                        if (lessons.findLiveLessonByMedia(id).isEmpty()) {
-                            release(media, Status.DELETED, null, now, readyBefore);
+            try {
+                transactions.executeWithoutResult(transaction -> repository.find(id, true).ifPresent(media -> {
+                    switch (media.status()) {
+                        case RESERVED -> release(media, Status.EXPIRED, null, now, now);
+                        case UPLOADING -> release(media, Status.EXPIRED, null, now, staleBefore);
+                        case READY -> {
+                            if (lessons.findLiveLessonByMedia(id).isEmpty()) {
+                                release(media, Status.DELETED, null, now, readyBefore);
+                            }
                         }
+                        default -> { }
                     }
-                    default -> { }
-                }
-            }));
+                }));
+            } catch (RuntimeException e) {
+                LOG.warn("Listening media sweep could not transition media {}", id);
+            }
         }
-        repository.purgeCandidates().forEach(this::purge);
+        for (UUID id : repository.purgeCandidates()) {
+            try {
+                purge(id);
+            } catch (RuntimeException e) {
+                LOG.warn("Listening media sweep could not purge media {}", id);
+            }
+        }
         try {
             storage.visitOldTemporaryKeys(readyBefore, key -> {
                 if (!repository.hasStorageKey(key)) {

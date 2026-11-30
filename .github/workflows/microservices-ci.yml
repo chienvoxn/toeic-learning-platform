@@ -131,10 +131,10 @@ jobs:
           LISTENING_REQUIRE_DB_TESTS: 'true'
         run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest
 
-      - name: Verify Surefire executed at least 26 tests without failures or skips
+      - name: Verify Surefire executed at least 31 tests without failures or skips
         run: |
           report="target/surefire-reports/com.toeic.content.listening.ListeningMediaDatabaseIntegrationTest.txt"
-          minimum=26
+          minimum=31
           test -f "$report"
           awk -v min="$minimum" '
             /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {

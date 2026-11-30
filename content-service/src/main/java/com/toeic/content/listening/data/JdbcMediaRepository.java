@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class JdbcMediaRepository implements MediaRepository {
     private static final long CAPACITY_LOCK = 0x544f4549434c4dL;
     private static final String CHARGED = "('RESERVED', 'UPLOADING', 'READY')";
+    private static final String OWNED_CHARGED = " FROM listening_media WHERE owner_user_id = ? AND status IN " + CHARGED;
     private static final String USAGE_SELECT = "SELECT * FROM listening_user_usage WHERE user_id = ?";
     private final JdbcTemplate jdbc;
 
@@ -91,15 +92,13 @@ public final class JdbcMediaRepository implements MediaRepository {
 
     @Override
     public List<MediaRecord> findOwned(UUID owner, long offset, int size) {
-        return jdbc.query("""
-                SELECT * FROM listening_media WHERE owner_user_id = ?
-                ORDER BY created_at DESC, media_id DESC LIMIT ? OFFSET ?
-                """, JdbcMediaRepository::media, owner, size, offset);
+        return jdbc.query("SELECT *" + OWNED_CHARGED + " ORDER BY created_at DESC, media_id DESC LIMIT ? OFFSET ?",
+                JdbcMediaRepository::media, owner, size, offset);
     }
 
     @Override
     public long countOwned(UUID owner) {
-        return jdbc.queryForObject("SELECT count(*) FROM listening_media WHERE owner_user_id = ?", Long.class, owner);
+        return jdbc.queryForObject("SELECT count(*)" + OWNED_CHARGED, Long.class, owner);
     }
 
     @Override
