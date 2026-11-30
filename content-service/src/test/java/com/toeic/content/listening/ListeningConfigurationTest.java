@@ -12,6 +12,8 @@ import com.toeic.content.listening.adapters.PlaybackToken;
 import com.toeic.content.listening.core.LessonAccessPort;
 import com.toeic.content.listening.core.MediaService;
 import com.toeic.content.listening.core.MediaStorage;
+import com.toeic.content.listening.data.JdbcLessonRepository;
+import com.toeic.content.listening.entrypoints.LessonController;
 import com.toeic.content.listening.entrypoints.ListeningController;
 import com.toeic.content.listening.entrypoints.ListeningUploadFilter;
 import java.nio.file.Files;
@@ -31,7 +33,8 @@ class ListeningConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withUserConfiguration(ListeningConfiguration.class, ListeningController.class, ListeningUploadFilter.class)
+            .withUserConfiguration(ListeningConfiguration.class, ListeningController.class, LessonController.class,
+                    ListeningUploadFilter.class)
             .withBean(ObjectMapper.class, () -> JsonMapper.builder().build())
             .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class));
@@ -39,12 +42,31 @@ class ListeningConfigurationTest {
     @Test
     void disabledDoesNotRequireSigningKeyOrDirectory() {
         runner.withPropertyValues("listening.enabled=false", "listening.media-signing-key=",
+                "listening.youtube-enabled=true", "listening.youtube-api-key=",
                 "listening.media-dir=" + directory.resolve("absent")).run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean(ListeningController.class)
+            assertThat(context).hasNotFailed().doesNotHaveBean(ListeningController.class).doesNotHaveBean(LessonController.class)
                     .doesNotHaveBean(ListeningUploadFilter.class)
                     .doesNotHaveBean(MediaStorage.class).doesNotHaveBean(MediaService.class)
                     .doesNotHaveBean(PlaybackToken.class).doesNotHaveBean(MediaSweeper.class)
                     .doesNotHaveBean(LessonAccessPort.class);
+        });
+    }
+
+    @Test
+    void enabledYoutubeRequiresKey() {
+        enabled().withPropertyValues("listening.media-signing-key=" + signingKey(),
+                "listening.youtube-enabled=true", "listening.youtube-api-key=").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("YOUTUBE_API_KEY is required");
+        });
+    }
+
+    @Test
+    void enabledListeningHasOneRealLessonAccessBean() {
+        enabled().withPropertyValues("listening.media-signing-key=" + signingKey(), "listening.youtube-enabled=false",
+                "services.internal-key=" + signingKey()).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(LessonAccessPort.class).hasSingleBean(LessonController.class);
+            assertThat(context.getBean(LessonAccessPort.class)).isInstanceOf(JdbcLessonRepository.class);
         });
     }
 

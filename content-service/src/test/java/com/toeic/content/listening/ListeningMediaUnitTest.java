@@ -88,7 +88,7 @@ class ListeningMediaUnitTest {
         UUID id = UUID.randomUUID();
         UUID owner = UUID.randomUUID();
         String value = token.issue(id, owner).value();
-        assertThat(token.require(value, id)).isEqualTo(owner);
+        assertThat(token.require(value, id).sub()).isEqualTo(owner);
         assertThatThrownBy(() -> token.require(value, UUID.randomUUID())).hasMessage("Playback credential is invalid");
         var otherKey = new PlaybackToken(signingKey(), json, clock, Duration.ofSeconds(300));
         assertThatThrownBy(() -> otherKey.require(value, id)).hasMessage("Playback credential is invalid");
