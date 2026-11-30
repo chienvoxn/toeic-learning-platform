@@ -10,6 +10,7 @@ const MAX_RECOVERY_ATTEMPTS = 3;
 const RECOVERY_WINDOW_MS = 60_000;
 const DEFAULT_RECOVERY_BACKOFF_MS = [1000, 2000, 4000] as const;
 const STOP_TIMEOUT_MS = 2000;
+const MIN_RENEW_DELAY_MS = 1000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export type PlaybackSessionStatus =
@@ -130,13 +131,13 @@ function computeRenewDelayMs(
   if (renewAfter) {
     const target = Date.parse(renewAfter);
     if (!Number.isNaN(target)) {
-      return Math.min(MAX_TIMEOUT_MS, Math.max(0, target - nowMs));
+      return Math.min(MAX_TIMEOUT_MS, Math.max(MIN_RENEW_DELAY_MS, target - nowMs));
     }
   }
   if (expiresAt) {
     const exp = Date.parse(expiresAt);
     if (!Number.isNaN(exp)) {
-      return Math.min(MAX_TIMEOUT_MS, Math.max(0, exp - 60_000 - nowMs));
+      return Math.min(MAX_TIMEOUT_MS, Math.max(MIN_RENEW_DELAY_MS, exp - 60_000 - nowMs));
     }
   }
   return null;

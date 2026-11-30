@@ -54,12 +54,12 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & placeholder p
     expect(childPaths).toContain('listening/:lessonId');
   });
 
-  it('renders the "Luyện nghe" navigation item pointing to /learner/listening in LearnerLayout', async () => {
+  it('renders the "Luyện nghe" navigation item pointing to /learner/listening in LearnerLayout', () => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
 
-    render(
+    const { container } = render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/learner/listening']}>
           <Routes>
@@ -71,9 +71,9 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & placeholder p
       </QueryClientProvider>
     );
 
-    const navLinks = await screen.findAllByRole('link', { name: /Luyện nghe/i });
-    expect(navLinks.length).toBeGreaterThanOrEqual(1);
-    expect(navLinks[0]).toHaveAttribute('href', '/learner/listening');
+    const navLink = container.querySelector('nav a[href="/learner/listening"]');
+    expect(navLink).not.toBeNull();
+    expect(navLink).toHaveTextContent('Luyện nghe');
     expect(screen.getByText('Đang xây dựng')).toBeInTheDocument();
   });
 

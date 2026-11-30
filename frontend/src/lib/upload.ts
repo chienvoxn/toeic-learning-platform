@@ -32,6 +32,14 @@ export function createAbortError(message: string = 'Đã hủy tải lên.'): Er
   return err;
 }
 
+export function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
+}
+
 export interface UploadContentProgress {
   loaded: number;
   total: number;
@@ -364,7 +372,7 @@ export async function uploadVideo(
         timeoutMs: hooks.timeoutMs,
       });
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (isAbortError(error)) {
         await cleanupOnAbort();
         throw error;
       }
@@ -377,7 +385,7 @@ export async function uploadVideo(
             backoffMs: hooks.reconcileBackoffMs,
           });
         } catch (reconcileError) {
-          if (reconcileError instanceof Error && reconcileError.name === 'AbortError') {
+          if (isAbortError(reconcileError)) {
             await cleanupOnAbort();
           }
           throw reconcileError;

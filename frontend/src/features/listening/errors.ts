@@ -1,4 +1,5 @@
 import { extractListeningErrorPayload } from '@/api/listening';
+import { isAbortError } from '@/lib/upload';
 
 const INVALID_MP4_REASONS: Record<string, string> = {
   BAD_FTYP: 'Tệp không phải định dạng MP4 hợp lệ (thiếu hoặc sai header ftyp).',
@@ -133,7 +134,7 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 export function getListeningErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.name === 'AbortError') {
+  if (isAbortError(error)) {
     return 'Thao tác đã được hủy.';
   }
   if (isNetworkError(error)) {

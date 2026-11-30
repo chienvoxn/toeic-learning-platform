@@ -220,15 +220,15 @@ describe('Wave 10B-3: PlaybackSessionManager (AT-P21, AT-P22, AT-P23)', () => {
         renewAfter: '2026-12-01T00:04:00.000Z',
       },
     });
-    const fetchB = vi.fn().mockResolvedValue({
+    const fetchB = vi.fn().mockImplementation(async () => ({
       sourceType: 'UPLOAD' as const,
       stream: {
         url: '/ms/v1/contents/listening/media/m-b/stream',
         credential: 'COOKIE',
-        expiresAt: '2026-12-01T00:05:00.000Z',
-        renewAfter: '2026-12-01T00:04:00.000Z',
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        renewAfter: new Date(Date.now() + 240_000).toISOString(),
       },
-    });
+    }));
 
     mockedApiRequest.mockImplementation(async (url, init) => {
       if (url.endsWith('/m-a/playback') && init?.method === 'DELETE') {
