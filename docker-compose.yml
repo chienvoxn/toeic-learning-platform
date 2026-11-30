@@ -113,9 +113,16 @@ services:
   content-service:
     build: ./content-service
     environment:
-      { <<: *app, DB_URL: "jdbc:postgresql://content-db:5432/content_db" }
+      <<: *app
+      DB_URL: jdbc:postgresql://content-db:5432/content_db
+      LISTENING_ENABLED: ${LISTENING_ENABLED:-false}
+      LISTENING_MEDIA_DIR: /var/toeic/listening
+      LISTENING_MEDIA_SIGNING_KEY: ${LISTENING_MEDIA_SIGNING_KEY:-}
+      LISTENING_GLOBAL_CAP_BYTES: ${LISTENING_GLOBAL_CAP_BYTES:-21474836480}
+      LISTENING_MIN_FREE_BYTES: ${LISTENING_MIN_FREE_BYTES:-5368709120}
     volumes:
       - content_media:/var/toeic/media
+      - ${LISTENING_MEDIA_HOST_DIR:-listening_media}:/var/toeic/listening
     depends_on: { content-db: { condition: service_healthy } }
   membership-service:
     build: ./membership-service
@@ -144,6 +151,7 @@ services:
     environment:
       <<: *app
       DB_URL: jdbc:postgresql://interaction-db:5432/interaction_db
+      CONTENT_URL: http://content-service:8085
       RABBIT_HOST: rabbitmq
       RABBIT_USER: ${RABBIT_USER:-toeic}
       RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
@@ -160,6 +168,7 @@ volumes:
   identity_data:
   content_data:
   content_media:
+  listening_media:
   assessment_data:
   membership_data:
   interaction_data:
