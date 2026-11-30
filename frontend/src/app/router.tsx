@@ -26,6 +26,9 @@ const VocabularyLibraryPage = lazy(() => import('@/pages/learner/VocabularyLibra
 const VocabularyDeckDetailPage = lazy(() => import('@/pages/learner/VocabularyDeckDetailPage').then(m => ({ default: m.VocabularyDeckDetailPage })));
 const FlashcardStudyPage = lazy(() => import('@/pages/learner/FlashcardStudyPage').then(m => ({ default: m.FlashcardStudyPage })));
 const FlashcardPreviewPage = lazy(() => import('@/pages/learner/FlashcardPreviewPage').then(m => ({ default: m.FlashcardPreviewPage })));
+const ListeningLibraryPage = lazy(() => import('@/pages/learner/listening/ListeningLibraryPage').then(m => ({ default: m.ListeningLibraryPage })));
+const ListeningNewPage = lazy(() => import('@/pages/learner/listening/ListeningNewPage').then(m => ({ default: m.ListeningNewPage })));
+const ListeningPlayerPage = lazy(() => import('@/pages/learner/listening/ListeningPlayerPage').then(m => ({ default: m.ListeningPlayerPage })));
 const ExamHistoryPage = lazy(() => import('@/pages/learner/ExamHistoryPage').then(m => ({ default: m.ExamHistoryPage })));
 const ExamResultDetailPage = lazy(() => import('@/pages/learner/ExamResultDetailPage').then(m => ({ default: m.ExamResultDetailPage })));
 const ProfilePage = lazy(() => import('@/pages/learner/ProfilePage').then(m => ({ default: m.ProfilePage })));
@@ -84,6 +87,9 @@ export const router = createBrowserRouter([
       { path: 'vocabulary/decks/:deckId', element: <VocabularyDeckDetailPage /> },
       { path: 'vocabulary/study', element: <FlashcardStudyPage /> },
       { path: 'vocabulary/preview/:deckId', element: <FlashcardPreviewPage /> },
+      { path: 'listening', element: <ListeningLibraryPage /> },
+      { path: 'listening/new', element: <ListeningNewPage /> },
+      { path: 'listening/:lessonId', element: <ListeningPlayerPage /> },
       { path: 'quizzes', element: <CatalogPage /> },
       { path: 'history', element: <ExamHistoryPage /> },
       { path: 'results/:attemptId', element: <ExamResultDetailPage /> },
