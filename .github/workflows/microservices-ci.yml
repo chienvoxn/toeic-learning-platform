@@ -129,19 +129,23 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest
 
-      - name: Verify Surefire executed at least 31 tests without failures or skips
+      - name: Verify both Listening Surefire reports without failures or skips
         run: |
-          report="target/surefire-reports/com.toeic.content.listening.ListeningMediaDatabaseIntegrationTest.txt"
-          minimum=31
-          test -f "$report"
-          awk -v min="$minimum" '
-            /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
-              if ($3 + 0 >= min) passed = 1
-            }
-            END { exit !passed }
-          ' "$report" || { echo "Expected at least $minimum Listening tests with 0 failures, errors, and skips."; exit 1; }
+          verify_report() {
+            local class="$1" minimum="$2"
+            local report="target/surefire-reports/com.toeic.content.listening.$class.txt"
+            test -f "$report"
+            awk -v min="$minimum" '
+              /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
+                if ($3 + 0 >= min) passed = 1
+              }
+              END { exit !passed }
+            ' "$report" || { echo "Expected at least $minimum $class tests with 0 failures, errors, and skips."; exit 1; }
+          }
+          verify_report ListeningMediaDatabaseIntegrationTest 31
+          verify_report ListeningLessonDatabaseIntegrationTest 15
 
 
   vocabulary-database-integration:
