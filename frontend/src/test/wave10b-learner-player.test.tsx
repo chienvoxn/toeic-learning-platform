@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ListeningPlayerPage } from '@/pages/learner/listening/ListeningPlayerPage';
@@ -185,7 +185,9 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
   });
 
   afterEach(async () => {
+    cleanup();
     await playbackRegistry.stopAll();
+    vi.clearAllTimers();
     vi.useRealTimers();
   });
 
@@ -292,8 +294,12 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
     await waitFor(() => {
       expect(mockedClearMediaPlayback).toHaveBeenCalledWith('media-1');
     });
+  });
 
-    // AT-P23: 410 during recovery shows unavailable state without infinite loop
+  it('AT-P23: 410 during recovery shows unavailable state without infinite loop', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+
     mockedStartLessonPlayback.mockReset();
     mockedStartLessonPlayback
       .mockResolvedValueOnce({
@@ -329,6 +335,7 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
   it('resumes from saved progress, throttles periodic saves to >=15s, saves on pause/ended/tab-hidden, and handles 503 without interrupting playback', async () => {
     let nowMs = 100_000;
     const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    try {
 
     const savedProgress: ListeningProgress = {
       lessonId: 'lesson-mp4-1',
@@ -416,7 +423,9 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
       ended: true,
     });
 
-    dateNowSpy.mockRestore();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 
   it('renders plain-text transcript safely (no XSS), seeks via click, edits SRT with STALE_VERSION reload, manages notes & LIMIT_REACHED, and supports A-B loop outside player', async () => {
