@@ -147,6 +147,60 @@ jobs:
           verify_report ListeningMediaDatabaseIntegrationTest 31
           verify_report ListeningLessonDatabaseIntegrationTest 15
 
+  interaction-listening-integration:
+    name: Interaction Listening Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: phase3b_listening_interaction
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: interaction-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: interaction-service/pom.xml
+
+      - name: Run Interaction Listening PostgreSQL integration tests
+        env:
+          TOEIC_INTERACTION_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_listening_interaction
+          TOEIC_INTERACTION_TEST_DB_USER: test
+          TOEIC_INTERACTION_TEST_DB_PASSWORD: test
+          LISTENING_REQUIRE_DB_TESTS: 'true'
+        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest
+
+      - name: Verify Surefire executed at least 10 tests without failures or skips
+        run: |
+          report="target/surefire-reports/com.toeic.interaction.listening.InteractionListeningDatabaseIntegrationTest.txt"
+          minimum=10
+          test -f "$report"
+          cat "$report"
+          awk -v min="$minimum" '
+            /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
+              if ($3 + 0 >= min) passed = 1
+            }
+            END { exit !passed }
+          ' "$report" || { echo "Expected at least $minimum Interaction Listening tests with 0 failures, errors, and skips."; exit 1; }
+
 
   vocabulary-database-integration:
     name: Vocabulary Database Integration Tests
