@@ -18,6 +18,7 @@ import com.toeic.content.listening.core.MediaQuota.Limits;
 import com.toeic.content.listening.core.MediaQuota.Tier;
 import com.toeic.content.listening.core.MediaQuota.Usage;
 import com.toeic.content.listening.core.MediaRecord.Status;
+import com.toeic.content.listening.data.JdbcLessonRepository;
 import com.toeic.content.listening.data.JdbcMediaRepository;
 import com.toeic.content.listening.entrypoints.ListeningController;
 import com.toeic.content.listening.entrypoints.ListeningErrors;
@@ -38,7 +39,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -88,7 +88,7 @@ class ListeningMediaDatabaseIntegrationTest {
     private final String jwtSecret = signingKey();
     private final ListeningTestFixtures.TestClock clock = new ListeningTestFixtures.TestClock();
     private DiskMediaStorage storage;
-    private LessonAccessPort lessons;
+    private JdbcLessonRepository lessons;
     private JdbcMediaRepository repository;
     private MediaService media;
     private MockMvc mvc;
@@ -124,10 +124,10 @@ class ListeningMediaDatabaseIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        jdbc.execute("TRUNCATE listening_media, listening_user_usage");
+        jdbc.execute("TRUNCATE listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
         storage = spy(new DiskMediaStorage(root));
         doReturn(2 * CAP).when(storage).usableSpace();
-        lessons = mock(LessonAccessPort.class);
+        lessons = new JdbcLessonRepository(jdbc);
         repository = new JdbcMediaRepository(jdbc);
         auth = new TokenService(jwtSecret, JSON);
         ownerJwt = bearer(List.of("listening:private:write"));
@@ -709,8 +709,10 @@ class ListeningMediaDatabaseIntegrationTest {
         // AT-P25
         MediaRecord record = ready(32);
         Cookie cookie = playbackCookie(record.id());
-        when(lessons.findLiveLessonByMedia(record.id())).thenReturn(Optional.of(
-                new LessonAccessPort.AttachedLesson(UUID.randomUUID())));
+        Instant now = clock.instant();
+        lessons.insert(new Lesson(UUID.randomUUID(), OWNER, "PRIVATE", LessonAccessPort.LessonPlaybackState.PUBLISHED,
+                new Lesson.Metadata("Attached media", null, null, null),
+                new Lesson.Source(Lesson.SourceType.UPLOAD, record.id(), null, null, null), 0, now, now, now));
         mvc.perform(get(mediaUrl(record.id()) + "/stream").cookie(cookie)).andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value("MEDIA_UNAVAILABLE"));
         mvc.perform(post(mediaUrl(record.id()) + "/playback").header(HttpHeaders.AUTHORIZATION, ownerJwt))
@@ -726,7 +728,8 @@ class ListeningMediaDatabaseIntegrationTest {
         UUID id = reservation.id();
         var cookie = playbackCookie(id);
         long now = clock.instant().getEpochSecond();
-        var wrongKind = new PlaybackToken.Claims(id, null, "PUBLISHED", OWNER, now, now + 300, UUID.randomUUID());
+        var wrongKind = new PlaybackToken.Claims(id, UUID.randomUUID(), "PREVIEW_DRAFT", OWNER,
+                now, now + 300, UUID.randomUUID());
         var wrong = new Cookie(cookieName(id), sign("v1." + base64(JSON.writeValueAsBytes(wrongKind)), secret));
         String url = mediaUrl(id) + "/stream";
         mvc.perform(get(url).cookie(wrong)).andExpect(status().isUnauthorized())

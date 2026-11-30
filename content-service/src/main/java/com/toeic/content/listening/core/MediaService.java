@@ -308,11 +308,11 @@ public final class MediaService {
     public void delete(UUID owner, UUID id) {
         transactions.executeWithoutResult(transaction -> {
             MediaRecord media = owned(owner, id, true);
-            if (!media.status().charged()) {
-                return;
-            }
             if (lessons.findLiveLessonByMedia(id).isPresent()) {
                 throw new ListeningException(409, "MEDIA_IN_USE", "Media is attached to a lesson");
+            }
+            if (!media.status().charged()) {
+                return;
             }
             release(media, Status.DELETED, null, clock.instant(), null);
         });
@@ -325,6 +325,14 @@ public final class MediaService {
         }
         repository.adjust(media.owner(), -1, -media.chargedBytes(), now);
         return true;
+    }
+
+    // Called within the lesson transaction after its live reference has been removed.
+    void retireDetachedMedia(UUID owner, UUID id) {
+        MediaRecord media = owned(owner, id, true);
+        if (media.status().charged()) {
+            release(media, Status.DELETED, null, clock.instant(), null);
+        }
     }
 
     public void sweep() {

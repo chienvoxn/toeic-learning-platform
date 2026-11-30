@@ -1,22 +1,26 @@
 package com.toeic.content.listening;
 
 import com.toeic.content.listening.adapters.DiskMediaStorage;
-import com.toeic.content.listening.adapters.NoLessonAccessPort;
 import com.toeic.content.listening.adapters.PlaybackToken;
+import com.toeic.content.listening.adapters.YoutubeDataApiChecker;
 import com.toeic.content.listening.core.LessonAccessPort;
+import com.toeic.content.listening.core.LessonRepository;
+import com.toeic.content.listening.core.LessonService;
 import com.toeic.content.listening.core.MediaPlayback;
 import com.toeic.content.listening.core.MediaQuota.Limits;
 import com.toeic.content.listening.core.MediaRepository;
 import com.toeic.content.listening.core.MediaService;
 import com.toeic.content.listening.core.MediaSettings;
 import com.toeic.content.listening.core.MediaStorage;
+import com.toeic.content.listening.core.YoutubeVideoStatusChecker;
+import com.toeic.content.listening.data.JdbcLessonRepository;
 import com.toeic.content.listening.data.JdbcMediaRepository;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +28,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -61,9 +66,42 @@ public class ListeningConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(LessonAccessPort.class)
-    LessonAccessPort noLessonAccessPort() {
-        return new NoLessonAccessPort();
+    JdbcLessonRepository lessonRepository(JdbcTemplate jdbc) {
+        return new JdbcLessonRepository(jdbc);
+    }
+
+    @Bean
+    YoutubeVideoStatusChecker youtubeVideoStatusChecker(Environment env, ObjectMapper json) {
+        if (!youtubeEnabled(env)) {
+            return videoId -> YoutubeVideoStatusChecker.Result.denied(YoutubeVideoStatusChecker.Reason.STATUS_UNKNOWN);
+        }
+        String key;
+        try {
+            key = env.getProperty("listening.youtube-api-key", "");
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("YOUTUBE_API_KEY has an invalid configuration");
+        }
+        if (key.isBlank()) {
+            throw new IllegalArgumentException("YOUTUBE_API_KEY is required when Listening YouTube is enabled");
+        }
+        return new YoutubeDataApiChecker(URI.create("https://www.googleapis.com/youtube/v3/videos"),
+                key, json, Clock.systemUTC());
+    }
+
+    @Bean
+    LessonService lessonService(LessonRepository repository, LessonAccessPort access, MediaRepository media,
+                                MediaService mediaService, YoutubeVideoStatusChecker youtube, Environment env,
+                                PlatformTransactionManager manager) {
+        TransactionTemplate reads = new TransactionTemplate(manager);
+        reads.setReadOnly(true);
+        reads.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        return new LessonService(repository, access, media, mediaService, youtube, youtubeEnabled(env),
+                env.getProperty("listening.max-private-lessons", Integer.class, 50),
+                new TransactionTemplate(manager), reads, Clock.systemUTC());
+    }
+
+    private static boolean youtubeEnabled(Environment env) {
+        return env.getProperty("listening.youtube-enabled", Boolean.class, false);
     }
 
     @Bean

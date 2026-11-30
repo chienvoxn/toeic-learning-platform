@@ -5,8 +5,9 @@ import java.util.UUID;
 
 public interface LessonAccessPort {
     record AttachedLesson(UUID lessonId) {}
-    enum LessonPlaybackState { DRAFT, PUBLISHED, ARCHIVED, TAKEN_DOWN, DELETED, NOT_FOUND }
+    record LessonBinding(UUID mediaId, UUID owner, String scope, LessonPlaybackState status) {}
+    enum LessonPlaybackState { DRAFT, PUBLISHED, ARCHIVED, TAKEN_DOWN, DELETED }
 
     Optional<AttachedLesson> findLiveLessonByMedia(UUID mediaId);
-    LessonPlaybackState lessonState(UUID lessonId);
+    Optional<LessonBinding> playbackBinding(UUID lessonId);
 }

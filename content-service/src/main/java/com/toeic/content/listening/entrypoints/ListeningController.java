@@ -126,7 +126,11 @@ public final class ListeningController {
     ResponseEntity<PlaybackResponse> playback(HttpServletRequest request, @PathVariable UUID mediaId) {
         UUID owner = requireActor(request).userId();
         playback.requirePreview(owner, mediaId);
-        var token = playbackToken.issue(mediaId, owner);
+        return uploadPlayback(request, mediaId, playbackToken.issue(mediaId, owner), settings);
+    }
+
+    static ResponseEntity<PlaybackResponse> uploadPlayback(HttpServletRequest request, UUID mediaId,
+                                                           PlaybackToken.Credential token, MediaSettings settings) {
         Instant renewAfter = token.expiresAt().minusSeconds(60);
         if (renewAfter.isBefore(token.issuedAt())) {
             renewAfter = token.issuedAt();
@@ -146,8 +150,9 @@ public final class ListeningController {
 
     @RequestMapping(value = "/media/{mediaId}/stream", method = {RequestMethod.GET, RequestMethod.HEAD})
     void stream(HttpServletRequest request, HttpServletResponse response, @PathVariable UUID mediaId) {
-        UUID owner = playbackToken.require(readCookie(request, mediaId), mediaId);
-        MediaRecord record = playback.requireStream(owner, mediaId);
+        var claims = playbackToken.require(readCookie(request, mediaId), mediaId);
+        MediaRecord record = claims.lid() == null ? playback.requireStream(claims.sub(), mediaId)
+                : playback.requirePublishedStream(claims.sub(), mediaId, claims.lid());
         long size = record.sizeBytes();
         String etag = "\"" + record.sha256().substring(0, 16) + "\"";
         var ranges = Collections.list(request.getHeaders(HttpHeaders.RANGE));
@@ -214,14 +219,19 @@ public final class ListeningController {
     }
 
     private Actor requireActor(HttpServletRequest request) {
+        Actor actor = authenticated(auth, request);
+        if (!actor.can("listening:private:write") && !actor.can("content:write")) {
+            throw new ListeningException(403, "FORBIDDEN", "Missing permission to manage Listening media");
+        }
+        return actor;
+    }
+
+    static Actor authenticated(TokenService auth, HttpServletRequest request) {
         Actor actor;
         try {
             actor = auth.require(request.getHeader(HttpHeaders.AUTHORIZATION));
         } catch (ResponseStatusException e) {
             throw new ListeningException(401, "UNAUTHORIZED", "Authentication is required");
-        }
-        if (!actor.can("listening:private:write") && !actor.can("content:write")) {
-            throw new ListeningException(403, "FORBIDDEN", "Missing permission to manage Listening media");
         }
         return actor;
     }
