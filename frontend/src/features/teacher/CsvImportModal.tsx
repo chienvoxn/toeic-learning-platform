@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
 import {
@@ -27,23 +27,27 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
   const fileReadVersionRef = useRef(0);
   const activeReaderRef = useRef<FileReader | null>(null);
 
-  const handleClearCsv = () => {
-    if (activeReaderRef.current) {
-      try {
-        activeReaderRef.current.abort();
-      } catch {
-        // ignore
-      }
-      activeReaderRef.current = null;
-    }
+  const cancelFileRead = useCallback(() => {
     fileReadVersionRef.current++;
+    const reader = activeReaderRef.current;
+    activeReaderRef.current = null;
+    reader?.abort();
+  }, []);
+
+  const handleClearCsv = useCallback(() => {
+    cancelFileRead();
     setIsReadingFile(false);
     setCsvText('');
     setParseResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  };
+  }, [cancelFileRead]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) handleClearCsv();
+    return cancelFileRead;
+  }, [isOpen, handleClearCsv, cancelFileRead]);
 
   const handleModalClose = () => {
     handleClearCsv();
@@ -54,16 +58,8 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (activeReaderRef.current) {
-      try {
-        activeReaderRef.current.abort();
-      } catch {
-        // ignore
-      }
-      activeReaderRef.current = null;
-    }
-
-    const currentVersion = ++fileReadVersionRef.current;
+    cancelFileRead();
+    const currentVersion = fileReadVersionRef.current;
     setIsReadingFile(true);
     const reader = new FileReader();
     activeReaderRef.current = reader;
@@ -73,7 +69,18 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
       if (currentVersion !== fileReadVersionRef.current) return;
       setIsReadingFile(false);
       activeReaderRef.current = null;
-      const content = event.target?.result as string;
+      let content: string;
+      try {
+        content = new TextDecoder('utf-8', { fatal: true }).decode(event.target?.result as ArrayBuffer);
+      } catch {
+        setCsvText('');
+        setParseResult({
+          success: false,
+          questions: [],
+          errors: ['Tệp CSV không phải UTF-8 hợp lệ. Vui lòng lưu tệp dưới dạng UTF-8 và thử lại.'],
+        });
+        return;
+      }
       setCsvText(content);
       const parsed = parseQuestionCsv(content);
       setParseResult(parsed);
@@ -96,20 +103,12 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
       activeReaderRef.current = null;
     };
 
-    reader.readAsText(file, 'utf-8');
+    reader.readAsArrayBuffer(file);
     e.target.value = '';
   };
 
   const handleTextChange = (text: string) => {
-    if (activeReaderRef.current) {
-      try {
-        activeReaderRef.current.abort();
-      } catch {
-        // ignore
-      }
-      activeReaderRef.current = null;
-    }
-    fileReadVersionRef.current++;
+    cancelFileRead();
     setIsReadingFile(false);
     setCsvText(text);
     if (text.trim().length > 0) {

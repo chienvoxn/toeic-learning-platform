@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { ApiError } from '@/types/api';
@@ -28,7 +28,7 @@ vi.mock('@/lib/api-client', () => ({
 vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
     user: {
-      userId: '11111111-1111-1111-1111-111111111111',
+      userId: activeStudyLearnerId,
       email: 'learner@toeic.vn',
       displayName: 'Nguyen Van Learner',
       role: 'LEARNER',
@@ -294,10 +294,71 @@ const mockDeckDetail: DeckDetailView = {
   ],
 };
 
+const studyLearnerId = '11111111-1111-1111-1111-111111111111';
+let activeStudyLearnerId = studyLearnerId;
+
+const studyReviewResponse: SubmitReviewResponse = {
+  reviewId: 'rev-ok',
+  requestId: 'req-ok',
+  cardId: mockStudyQueue.cards[0].cardId,
+  rating: 'GOOD',
+  previousState: 'NEW',
+  newState: 'REVIEW',
+  intervalDays: 1,
+  intervalDurationSeconds: 86400,
+  humanIntervalLabel: '1 ngày',
+  easeFactor: 2.5,
+  repetitions: 1,
+  dueAt: '2026-11-30T00:00:00Z',
+  reviewedAt: '2026-11-29T00:00:00Z',
+  version: 1,
+  idempotentReplay: false,
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+function renderMountedStudy(queryClient: QueryClient, initial = '', destination = '') {
+  const studyPath = '/learner/vocabulary/study';
+  function StudyRoute() {
+    const navigate = useNavigate();
+    return (
+      <>
+        <button onClick={() => navigate(studyPath + destination)}>Đổi phiên</button>
+        <FlashcardStudyPage />
+      </>
+    );
+  }
+  const tree = () => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[studyPath + initial]}>
+        <Routes>
+          <Route path={studyPath} element={<StudyRoute />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const view = render(tree());
+  return { rerenderMountedStudy: () => view.rerender(tree()) };
+}
+
+function rateGood() {
+  fireEvent.click(screen.getByTestId('reveal-answer-button'));
+  fireEvent.click(screen.getByTestId('rate-good-button'));
+}
+
 describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
   const mockedApiRequest = vi.mocked(apiRequest);
 
   beforeEach(() => {
+    activeStudyLearnerId = studyLearnerId;
     vi.clearAllMocks();
   });
 
@@ -906,7 +967,7 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
   });
 
   // Test 15: Restart session does not reuse stale cached queue
-  it('VOCAB-FE-15: restart session invalidates queue and does not reuse stale cards', async () => {
+  it('VOCAB-FE-15: restart session refetches the queue and does not reuse stale cards', async () => {
     let queueFetchCount = 0;
     mockedApiRequest.mockImplementation((path) => {
       if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
@@ -986,11 +1047,14 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
   });
 
-  // Test 16: Refetch failure handles error without re-freezing stale cards
-  it('VOCAB-FE-16: refetch failure does not re-initialize stale cards', async () => {
+  // Test 16: Refetch failure handles error without re-freezing stale cards, settles to error state
+  it('VOCAB-FE-16: restart failure hides cached cards and Thử lại loads a fresh queue', async () => {
     let queueFetchCount = 0;
+    const retryQueue = deferred<StudyQueueView>();
+    let retryRequested = false;
     mockedApiRequest.mockImplementation((path) => {
       if (path.includes('/ms/v1/vocabulary/reviews/queue')) {
+        if (retryRequested) return retryQueue.promise;
         queueFetchCount++;
         if (queueFetchCount === 1) {
           // Return a single card in queue
@@ -1045,10 +1109,21 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     const restartBtn = screen.getByRole('button', { name: /Học tiếp batch 20 thẻ khác/i });
     fireEvent.click(restartBtn);
 
+    // Wait for refetch to settle completely to error view
     await waitFor(() => {
-      // Must not show old card 'negotiate'
-      expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+      expect(screen.getByTestId('flashcard-study-error')).toBeInTheDocument();
+      expect(screen.getByText(/Không thể tải danh sách thẻ cần học/i)).toBeInTheDocument();
     });
+
+    // Stale cards must NOT be displayed
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+    retryRequested = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(screen.getByTestId('flashcard-study-loading')).toBeInTheDocument();
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+    retryQueue.resolve({ ...mockStudyQueue, cards: [mockStudyQueue.cards[1]] });
+    expect(await screen.findByText('obligated')).toBeInTheDocument();
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
   });
 
   // Test 17: Network failure locks out alternative ratings and retains exact original payload
@@ -1142,7 +1217,7 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     expect(capturedPayloads[1].expectedVersion).toBe(capturedPayloads[0].expectedVersion);
   });
 
-  // Test 18: Preview resets index and flipped state on deck switch
+  // Test 18: Preview resets index and flipped state on deck switch within same mounted component
   it('VOCAB-FE-18: FlashcardPreviewPage resets index and flipped face on deck change', async () => {
     mockedApiRequest.mockImplementation((path) => {
       if (path.includes('/ms/v1/vocabulary/decks/deck-1')) {
@@ -1160,7 +1235,7 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
             {
               cardId: 'c2222222-2222-4222-8222-222222222001',
               position: 1,
-              englishWord: 'stationary',
+              englishWord: 'stationery',
               ipa: 'ˈsteɪ.ʃən.er.i',
               partOfSpeech: 'n.',
               vietnameseMeaning: 'văn phòng phẩm',
@@ -1182,12 +1257,24 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     });
 
     const queryClient = createTestQueryClient();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/learner/vocabulary/preview/deck-1', '/learner/vocabulary/preview/deck-2']} initialIndex={0}>
+    function TestRouter() {
+      const navigate = useNavigate();
+      return (
+        <div>
+          <button data-testid="goto-deck-2" onClick={() => navigate('/learner/vocabulary/preview/deck-2')}>
+            Go Deck 2
+          </button>
           <Routes>
             <Route path="/learner/vocabulary/preview/:deckId" element={<FlashcardPreviewPage />} />
           </Routes>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/learner/vocabulary/preview/deck-1']}>
+          <TestRouter />
         </MemoryRouter>
       </QueryClientProvider>
     );
@@ -1202,26 +1289,17 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem đáp án/i }));
     expect(screen.getByText('có nghĩa vụ, bắt buộc')).toBeInTheDocument();
 
-    // Render with deck-2 in fresh container
-    const queryClient2 = createTestQueryClient();
-    render(
-      <QueryClientProvider client={queryClient2}>
-        <MemoryRouter initialEntries={['/learner/vocabulary/preview/deck-2']}>
-          <Routes>
-            <Route path="/learner/vocabulary/preview/:deckId" element={<FlashcardPreviewPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
+    // Now navigate to deck-2 within the same mounted router/component
+    fireEvent.click(screen.getByTestId('goto-deck-2'));
 
     // Must reset to first card and front face (showing English word, answer hidden)
     await waitFor(() => {
-      expect(screen.getByText('stationary')).toBeInTheDocument();
+      expect(screen.getByText('stationery')).toBeInTheDocument();
     });
     expect(screen.queryByText('văn phòng phẩm')).not.toBeInTheDocument();
   });
 
-  // Test 19: Background refetch does not mutate active frozen batch
+  // Test 19: Background refetch settles on server with new data, but does not mutate active frozen batch
   it('VOCAB-FE-19: background query refetch does not mutate active frozen study batch', async () => {
     let queueCallCount = 0;
     mockedApiRequest.mockImplementation((path) => {
@@ -1257,11 +1335,184 @@ describe('Wave 9C — Vocabulary Frontend Regression Suite', () => {
       expect(screen.getByText('negotiate')).toBeInTheDocument();
     });
 
-    // Trigger manual background invalidation/refetch
-    queryClient.invalidateQueries({ queryKey: ['vocabulary-study-queue'] });
+    // Trigger refetch and await its settlement
+    await queryClient.refetchQueries({ queryKey: ['vocabulary-study-queue'] });
+
+    // Verify background query data was indeed updated to the new batch
+    const updatedCache = queryClient.getQueryData<StudyQueueView>(['vocabulary-study-queue', '11111111-1111-1111-1111-111111111111', undefined]);
+    expect(updatedCache?.cards[0]?.englishWord).toBe('mutatedCardWord');
 
     // Active screen MUST still show 'negotiate' because frozenCards is isolated
     expect(screen.getByText('negotiate')).toBeInTheDocument();
     expect(screen.queryByText('mutatedCardWord')).not.toBeInTheDocument();
+  });
+
+  // Test 20: F-01 remount within staleTime uses fresh queue if invalidated after review
+  it.each([
+    ['global → deck', '', '?deckId=deck-222'],
+    ['deck → global', '?deckId=deck-222', ''],
+  ])('VOCAB-FE-20: %s invalidates both queues and waits for fresh data', async (_label, current, destination) => {
+    const destinationQueue = deferred<StudyQueueView>();
+    const learner = studyLearnerId;
+    const currentKey = ['vocabulary-study-queue', learner, current ? 'deck-222' : undefined];
+    const destinationKey = ['vocabulary-study-queue', learner, destination ? 'deck-222' : undefined];
+    const otherUserKey = ['vocabulary-study-queue', 'other-user', 'deck-222'];
+    const queryClient = createTestQueryClient();
+    const cachedQueue = { ...mockStudyQueue, cards: [mockStudyQueue.cards[0]] };
+    queryClient.setQueryDefaults(['vocabulary-study-queue'], { gcTime: 300_000, staleTime: 60_000 });
+    queryClient.setQueryData(destinationKey, cachedQueue);
+    queryClient.setQueryData(otherUserKey, cachedQueue);
+    mockedApiRequest.mockImplementation((path, options) => {
+      if (options?.method === 'POST') return Promise.resolve(studyReviewResponse);
+      return path.includes('deckId=') === Boolean(current)
+        ? Promise.resolve(cachedQueue)
+        : destinationQueue.promise;
+    });
+
+    renderMountedStudy(queryClient, current, destination);
+    await screen.findByText('negotiate');
+    expect(queryClient.getQueryData(currentKey)).toEqual(cachedQueue);
+    expect(queryClient.getQueryCache().find({ queryKey: destinationKey })?.isStaleByTime(60_000)).toBe(false);
+    rateGood();
+    await screen.findByTestId('flashcard-study-summary');
+    expect(queryClient.getQueryState(destinationKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(otherUserKey)?.isInvalidated).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi phiên' }));
+    expect(screen.getByTestId('flashcard-study-loading')).toBeInTheDocument();
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+    destinationQueue.resolve({ ...mockStudyQueue, cards: [mockStudyQueue.cards[1]] });
+    expect(await screen.findByText('obligated')).toBeInTheDocument();
+    expect(screen.queryByText('negotiate')).not.toBeInTheDocument();
+  });
+
+  it.each(['success', 'failure', 'account switch'] as const)(
+    'VOCAB-FE-21: late POST %s preserves the new mounted session’s index, summary, payload and lock',
+    async (outcome) => {
+      const oldReview = deferred<SubmitReviewResponse>();
+      const newReview = deferred<SubmitReviewResponse>();
+      const submit = vi.fn()
+        .mockReturnValueOnce(oldReview.promise)
+        .mockReturnValueOnce(newReview.promise)
+        .mockResolvedValueOnce({ ...studyReviewResponse, rating: 'EASY', idempotentReplay: true });
+      mockedApiRequest.mockImplementation((path, options) => {
+        if (options?.method === 'POST') return submit(JSON.parse(String(options.body)));
+        return Promise.resolve({
+          ...mockStudyQueue,
+          cards: [mockStudyQueue.cards[path.includes('deckId=') || activeStudyLearnerId !== studyLearnerId ? 1 : 0]],
+        });
+      });
+      const queryClient = createTestQueryClient();
+      const oldDeckKey = ['vocabulary-study-queue', studyLearnerId, 'inactive-deck'];
+      const otherAccount = '22222222-2222-2222-2222-222222222222';
+      const newGlobalKey = ['vocabulary-study-queue', otherAccount, undefined];
+      queryClient.setQueryDefaults(['vocabulary-study-queue'], { gcTime: 300_000 });
+      queryClient.setQueryData(oldDeckKey, mockStudyQueue);
+      const study = renderMountedStudy(queryClient, '', '?deckId=deck-222');
+
+      await screen.findByText('negotiate');
+      rateGood();
+      expect(submit).toHaveBeenCalledTimes(1);
+      if (outcome === 'account switch') {
+        activeStudyLearnerId = otherAccount;
+        study.rerenderMountedStudy();
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Đổi phiên' }));
+      }
+      await screen.findByText('obligated');
+      fireEvent.click(screen.getByTestId('reveal-answer-button'));
+      fireEvent.click(screen.getByTestId('rate-easy-button'));
+      const newPayload = submit.mock.calls[1][0];
+      expect(newPayload).toMatchObject({ cardId: mockStudyQueue.cards[1].cardId, rating: 'EASY' });
+
+      await act(async () => {
+        if (outcome === 'failure') oldReview.reject(new ApiError(403, 'Lỗi của phiên cũ'));
+        else oldReview.resolve(studyReviewResponse);
+      });
+      expect(screen.queryByText('Lỗi của phiên cũ')).not.toBeInTheDocument();
+      expect(screen.getByText('obligated')).toBeInTheDocument();
+      expect(screen.getByText('1 / 1 thẻ (0%)')).toBeInTheDocument();
+      expect(screen.queryByTestId('flashcard-study-summary')).not.toBeInTheDocument();
+      expect(screen.getByTestId('rate-easy-button')).toBeDisabled();
+      fireEvent.keyDown(window, { key: '4' });
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(queryClient.getQueryState(oldDeckKey)?.isInvalidated).toBe(outcome !== 'failure');
+      if (outcome === 'account switch') {
+        expect(queryClient.getQueryState(newGlobalKey)?.isInvalidated).toBe(false);
+      }
+
+      await act(async () => { newReview.reject(new Error('Mất kết nối')); });
+      fireEvent.click(await screen.findByRole('button', { name: /Gửi lại kết quả/i }));
+      expect(submit.mock.calls[2][0]).toEqual(newPayload);
+      await screen.findByTestId('flashcard-study-summary');
+      expect(screen.getByText('1 thẻ')).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    [400, /Dữ liệu không hợp lệ/],
+    [401, /Phiên đăng nhập đã hết hạn/],
+    [403, /Không có quyền truy cập/],
+    [404, /Không tìm thấy thẻ/],
+    [409, /STALE_VERSION/],
+  ] as const)('VOCAB-FE-22: initial HTTP %i offers queue recovery', async (status, message) => {
+    const messages = { 400: 'Dữ liệu không hợp lệ', 401: 'Unauthorized', 403: 'Không có quyền truy cập', 404: 'Không tìm thấy thẻ', 409: 'STALE_VERSION' };
+    const submit = vi.fn().mockRejectedValue(new ApiError(status, messages[status], { code: status === 409 ? 'STALE_VERSION' : undefined }));
+    mockedApiRequest.mockImplementation((_path, options) => options?.method === 'POST' ? submit() : Promise.resolve(mockStudyQueue));
+
+    renderMountedStudy(createTestQueryClient());
+    await screen.findByText('negotiate');
+    rateGood();
+    expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Tải lại danh sách học/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gửi lại kết quả/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('rate-good-button')).toBeDisabled();
+    fireEvent.keyDown(window, { key: '3' });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['HTTP 408', new ApiError(408, 'Timeout'), /Lỗi mạng/],
+    ['HTTP 429', new ApiError(429, 'Rate limit'), /Bạn đang gửi yêu cầu quá nhanh/],
+    ['network error', new Error('Connection reset'), /Lỗi mạng/],
+    ['HTTP 500', new ApiError(500, 'Internal error'), /Lỗi mạng/],
+    ['HTTP 503', new ApiError(503, 'Unavailable'), /Lỗi mạng/],
+  ] as const)('VOCAB-FE-22: %s retries the identical payload', async (_label, error, message) => {
+    const submit = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(studyReviewResponse);
+    mockedApiRequest.mockImplementation((_path, options) =>
+      options?.method === 'POST' ? submit(JSON.parse(String(options.body))) : Promise.resolve(mockStudyQueue)
+    );
+
+    renderMountedStudy(createTestQueryClient());
+    await screen.findByText('negotiate');
+    rateGood();
+    await screen.findByText(message);
+    expect(screen.getByTestId('rate-again-button')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Gửi lại kết quả/i }));
+    expect(submit.mock.calls[1][0]).toEqual(submit.mock.calls[0][0]);
+    expect(await screen.findByText('obligated')).toBeInTheDocument();
+  });
+
+  it.each([400, 401, 403, 404, 409])('VOCAB-FE-22: HTTP %i without a review outcome after an uncertain send preserves exact retry', async (status) => {
+    const submit = vi.fn()
+      .mockRejectedValueOnce(new Error('Connection reset'))
+      .mockRejectedValueOnce(new ApiError(status, 'Yêu cầu bị từ chối'))
+      .mockResolvedValueOnce({ ...studyReviewResponse, idempotentReplay: true });
+    mockedApiRequest.mockImplementation((_path, options) =>
+      options?.method === 'POST' ? submit(JSON.parse(String(options.body))) : Promise.resolve(mockStudyQueue)
+    );
+
+    renderMountedStudy(createTestQueryClient());
+    await screen.findByText('negotiate');
+    rateGood();
+    fireEvent.click(await screen.findByRole('button', { name: /Gửi lại kết quả/i }));
+    await screen.findByText(/Kết quả lần gửi trước chưa được xác nhận/);
+    expect(screen.getByText('negotiate')).toBeInTheDocument();
+    expect(screen.getByTestId('rate-easy-button')).toBeDisabled();
+    fireEvent.keyDown(window, { key: '4' });
+    expect(submit).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: /Gửi lại kết quả/i }));
+    expect(submit.mock.calls.map(([payload]) => payload)).toEqual(Array(3).fill(submit.mock.calls[0][0]));
+    expect(await screen.findByText('obligated')).toBeInTheDocument();
   });
 });

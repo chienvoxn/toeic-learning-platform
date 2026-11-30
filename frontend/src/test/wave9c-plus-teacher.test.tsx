@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { parseQuestionCsv } from '../features/teacher/csvParser';
 import { CsvImportModal } from '../features/teacher/CsvImportModal';
 import { getQuestionDefects } from '../pages/teacher/QuizEditPage';
@@ -123,12 +123,14 @@ describe('Wave 9C+ — Teacher Authoring Reliability & CSV Parser', () => {
       expect(extraRes.errors[0]).toContain('Số lượng cột không hợp lệ (8 cột)');
     });
 
-    it('TE-CSV-13: preserves headerless question even if prompt begins with Question or Prompt', () => {
-      const csv = `"Question: Which candidate was chosen?","Mr. Park","Ms. Kim","Dr. Vance","Mrs. White","A","Selection"`;
+    it('TE-CSV-13: preserves headerless question even if prompt cell is exactly Question or Prompt', () => {
+      // First cell is exactly "Question", but choices are real text (not 'a', 'b', 'c' headers),
+      // so isHeaderRow correctly determines this is a question, not a header row.
+      const csv = `"Question","Option A text","Option B text","Option C text","Option D text","A","Selection"`;
       const res = parseQuestionCsv(csv);
       expect(res.success).toBe(true);
       expect(res.questions).toHaveLength(1);
-      expect(res.questions[0].prompt).toBe('Question: Which candidate was chosen?');
+      expect(res.questions[0].prompt).toBe('Question');
     });
 
     it('TE-CSV-14: rejects question where answer is D but choice D is left empty', () => {
@@ -142,7 +144,7 @@ describe('Wave 9C+ — Teacher Authoring Reliability & CSV Parser', () => {
       const csv = `prompt,a,b,c,d,answer,explanation\n"Question"invalid,"A","B","C","D","A","Expl"`;
       const res = parseQuestionCsv(csv);
       expect(res.success).toBe(false);
-      expect(res.errors.some((e) => e.includes('Ký tự không hợp lệ') || e.includes('ngoặc kép'))).toBe(true);
+      expect(res.errors.some((e) => e.includes("Ký tự không hợp lệ 'i' ngay sau dấu ngoặc kép đóng"))).toBe(true);
     });
   });
 
@@ -247,6 +249,174 @@ describe('Wave 9C+ — Teacher Authoring Reliability & CSV Parser', () => {
       // Clear text
       fireEvent.change(textarea, { target: { value: '' } });
       expect(screen.queryByText(/lỗi/i)).not.toBeInTheDocument();
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const validCsv = 'prompt,a,b,c,d,answer,explanation\n"Câu hỏi tiếng Việt","A","B","C","D","A","Giải thích"';
+
+    function selectCsv(file: File) {
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      fireEvent.change(input, { target: { files: [file] } });
+    }
+
+    function setupDeferredReaders() {
+      const readers: DeferredReader[] = [];
+      class DeferredReader {
+        onload: ((event: { target: { result: ArrayBuffer } }) => void) | null = null;
+        onerror: (() => void) | null = null;
+        onabort: (() => void) | null = null;
+        abort = vi.fn(() => this.onabort?.());
+        readAsArrayBuffer() {
+          readers.push(this);
+        }
+        finish(content: string) {
+          this.onload?.({ target: { result: new TextEncoder().encode(content).buffer } });
+        }
+      }
+      vi.stubGlobal('FileReader', DeferredReader);
+      return readers;
+    }
+
+    it('TE-MOD-05: import is disabled while FileReader is actively reading', () => {
+      const readers = setupDeferredReaders();
+      render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={vi.fn()} />);
+      const textarea = screen.getByPlaceholderText(/prompt,a,b,c,d,answer/i);
+      fireEvent.change(textarea, { target: { value: validCsv } });
+      const importButton = screen.getByRole('button', { name: /Nhập 1 câu hỏi vào đề/i });
+      expect(importButton).toBeEnabled();
+
+      selectCsv(new File(['dummy'], 'test.csv'));
+      expect(importButton).toBeDisabled();
+      act(() => readers[0].finish(validCsv));
+      expect(importButton).toBeEnabled();
+    });
+
+    it('TE-MOD-06: replacing a file aborts the old reader and ignores late callbacks', () => {
+      const readers = setupDeferredReaders();
+      render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={vi.fn()} />);
+      selectCsv(new File(['A'], 'fileA.csv'));
+      selectCsv(new File(['B'], 'fileB.csv'));
+
+      expect(readers[0].abort).toHaveBeenCalledOnce();
+      act(() => readers[1].finish(validCsv));
+      act(() => {
+        readers[0].finish(validCsv.replace('Câu hỏi tiếng Việt', 'Question A'));
+        readers[0].onerror?.();
+      });
+      expect(screen.queryByDisplayValue(/Question A/)).not.toBeInTheDocument();
+      expect(screen.getByDisplayValue(/Câu hỏi tiếng Việt/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nhập 1 câu hỏi vào đề/i })).toBeEnabled();
+    });
+
+    it('TE-MOD-07: FileReader.onerror displays an error and blocks import', () => {
+      const readers = setupDeferredReaders();
+      render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={vi.fn()} />);
+      selectCsv(new File(['failed'], 'read-error.csv'));
+
+      act(() => readers[0].onerror?.());
+      expect(screen.getByText(/Lỗi khi đọc tệp từ thiết bị/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nhập 0 câu hỏi vào đề/i })).toBeDisabled();
+    });
+
+    it.each(['cancel button', 'open prop'] as const)('aborts a pending file on close via %s and ignores it after reopening', (method) => {
+      const readers = setupDeferredReaders();
+      const onClose = vi.fn();
+      const onImportSuccess = vi.fn();
+      const modal = (isOpen: boolean) => <CsvImportModal isOpen={isOpen} onClose={onClose} onImportSuccess={onImportSuccess} />;
+      const { rerender } = render(modal(true));
+      selectCsv(new File(['old'], 'old.csv'));
+
+      if (method === 'cancel button') {
+        fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(readers[0].abort).toHaveBeenCalledOnce();
+      }
+      rerender(modal(false));
+      expect(readers[0].abort).toHaveBeenCalledOnce();
+      rerender(modal(true));
+      selectCsv(new File(['new'], 'new.csv'));
+
+      act(() => {
+        readers[0].finish(validCsv.replace('Câu hỏi tiếng Việt', 'Old question'));
+        readers[0].onerror?.();
+      });
+      expect(screen.queryByDisplayValue(/Old question/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nhập 0 câu hỏi vào đề/i })).toBeDisabled();
+      act(() => readers[1].finish(validCsv));
+      expect(screen.getByDisplayValue(/Câu hỏi tiếng Việt/)).toBeInTheDocument();
+    });
+
+    it('aborts a pending reader on unmount and ignores late callbacks', () => {
+      const readers = setupDeferredReaders();
+      const onImportSuccess = vi.fn();
+      const { unmount } = render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={onImportSuccess} />);
+      selectCsv(new File(['pending'], 'pending.csv'));
+
+      unmount();
+      expect(readers[0].abort).toHaveBeenCalledOnce();
+      act(() => {
+        readers[0].finish(validCsv);
+        readers[0].onerror?.();
+      });
+      expect(onImportSuccess).not.toHaveBeenCalled();
+    });
+
+    it('F-09: rejects malformed UTF-8 bytes and blocks import even with valid CSV previously pasted', async () => {
+      const onImportSuccess = vi.fn();
+      render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={onImportSuccess} />);
+      const textarea = screen.getByPlaceholderText(/prompt,a,b,c,d,answer/i);
+      fireEvent.change(textarea, { target: { value: validCsv } });
+      // A malformed sequence appended to an otherwise valid quoted CSV field.
+      const bytes = new Uint8Array([0xc3, 0x28]);
+      selectCsv(new File([validCsv.slice(0, -1), bytes, '"'], 'invalid-utf8.csv'));
+
+      expect(await screen.findByText(/không phải UTF-8 hợp lệ/i)).toBeInTheDocument();
+      const importButton = screen.getByRole('button', { name: /Nhập 0 câu hỏi vào đề/i });
+      expect(importButton).toBeDisabled();
+      fireEvent.click(importButton);
+      expect(onImportSuccess).not.toHaveBeenCalled();
+    });
+
+    it('F-09: imports a UTF-8 BOM file with intact Vietnamese text', async () => {
+      const onImportSuccess = vi.fn();
+      render(<CsvImportModal isOpen onClose={vi.fn()} onImportSuccess={onImportSuccess} />);
+      selectCsv(new File([new Uint8Array([0xef, 0xbb, 0xbf]), validCsv], 'bom.csv'));
+
+      fireEvent.click(await screen.findByRole('button', { name: /Nhập 1 câu hỏi vào đề/i }));
+      expect(onImportSuccess).toHaveBeenCalledWith([
+        expect.objectContaining({ prompt: 'Câu hỏi tiếng Việt', explanation: 'Giải thích' }),
+      ]);
+    });
+
+    it('TE-MOD-08: mixed valid and invalid rows strictly blocks import (all-or-nothing)', () => {
+      const onImportSuccess = vi.fn();
+      render(
+        <CsvImportModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onImportSuccess={onImportSuccess}
+        />
+      );
+
+      const textarea = screen.getByPlaceholderText(/prompt,a,b,c,d,answer/i);
+      // Row 1 is valid, Row 2 has invalid answer 'Z'
+      fireEvent.change(textarea, {
+        target: {
+          value: `prompt,a,b,c,d,answer,explanation
+"Valid Q1","A","B","C","D","A","Expl"
+"Invalid Q2","A","B","C","D","Z","Expl"`,
+        },
+      });
+
+      expect(screen.getByText(/1 lỗi/i)).toBeInTheDocument();
+      // When errors exist, canImport is false, so button text displays 'Nhập 0 câu hỏi vào đề' and is disabled
+      const importBtn = screen.getByRole('button', { name: /Nhập 0 câu hỏi vào đề/i });
+      expect(importBtn).toBeDisabled();
+
+      // Click import attempt must be blocked
+      fireEvent.click(importBtn);
+      expect(onImportSuccess).not.toHaveBeenCalled();
     });
   });
 

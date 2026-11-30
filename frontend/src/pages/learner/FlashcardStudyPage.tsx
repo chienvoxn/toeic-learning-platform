@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStudyQueue, submitReview } from '@/api/vocabulary';
@@ -27,10 +27,10 @@ import {
 } from 'lucide-react';
 
 interface PendingSubmission {
-  requestId: string;
-  cardId: string;
-  rating: ReviewRating;
-  expectedVersion: number;
+  readonly requestId: string;
+  readonly cardId: string;
+  readonly rating: ReviewRating;
+  readonly expectedVersion: number;
 }
 
 interface ConfirmedReviewRecord {
@@ -76,13 +76,15 @@ export function FlashcardStudyPage() {
   // 1. Fetch study queue
   const {
     data: queueData,
-    isLoading: isQueueLoading,
+    fetchStatus: queueFetchStatus,
+    isSuccess: isQueueSuccess,
     isError: isQueueError,
     refetch: refetchQueue,
   } = useQuery<StudyQueueView>({
     queryKey: ['vocabulary-study-queue', user?.userId, deckId],
     queryFn: () => getStudyQueue(deckId, 20),
-    staleTime: 1000 * 60,
+    staleTime: 0,
+    refetchOnMount: 'always',
     gcTime: 1000 * 60 * 5,
   });
 
@@ -98,12 +100,13 @@ export function FlashcardStudyPage() {
   const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission | null>(null);
   const [conflictError, setConflictError] = useState<{ code: string; message: string } | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
+  const [restartError, setRestartError] = useState<string | null>(null);
 
   const isSubmittingRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
   const sessionGenerationRef = useRef<number>(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
@@ -111,8 +114,10 @@ export function FlashcardStudyPage() {
   }, []);
 
   // Guard against stale state when changing deck or user
-  useEffect(() => {
+  useLayoutEffect(() => {
     sessionGenerationRef.current += 1;
+    isSubmittingRef.current = false;
+    setIsSubmitting(false);
     setFrozenCards(null);
     setCurrentIndex(0);
     setIsRevealed(false);
@@ -120,43 +125,42 @@ export function FlashcardStudyPage() {
     setPendingSubmission(null);
     setConflictError(null);
     setNetworkError(null);
+    setRestartError(null);
     setIsRestartingQueue(false);
   }, [user?.userId, deckId]);
 
   // Initialize frozen cards once queueData is received
   useEffect(() => {
-    if (queueData && frozenCards === null && !isRestartingQueue) {
+    if (isQueueSuccess && queueFetchStatus === 'idle' && queueData && frozenCards === null && !isRestartingQueue && !restartError) {
       setFrozenCards(queueData.cards);
     }
-  }, [queueData, frozenCards, isRestartingQueue]);
+  }, [isQueueSuccess, queueFetchStatus, queueData, frozenCards, isRestartingQueue, restartError]);
 
   const currentCard: StudyCardView | undefined = frozenCards ? frozenCards[currentIndex] : undefined;
   const isSessionFinished = Boolean(frozenCards && frozenCards.length > 0 && currentIndex >= frozenCards.length);
+  const isRatingLocked = isSubmitting || isRestartingQueue || Boolean(conflictError);
 
   // Synchronous submission handler
   const handleRate = useCallback(
     async (rating: ReviewRating) => {
-      if (!currentCard || !isRevealed || isSubmittingRef.current) {
+      if (!currentCard || !isRevealed || isSubmittingRef.current || conflictError) {
         return;
       }
 
       // Lock out alternative ratings while an unconfirmed review is pending retry
-      if (pendingSubmission && networkError && pendingSubmission.rating !== rating) {
+      if (pendingSubmission && pendingSubmission.rating !== rating) {
         return;
       }
 
+      const submissionGen = sessionGenerationRef.current;
+      const learnerId = user?.userId;
       setConflictError(null);
       setNetworkError(null);
       isSubmittingRef.current = true;
       setIsSubmitting(true);
 
-      // Re-use existing requestId if retrying the same pending rating, otherwise generate a new one
-      const reqId = pendingSubmission && pendingSubmission.cardId === currentCard.cardId && pendingSubmission.rating === rating
-        ? pendingSubmission.requestId
-        : generateUuid();
-
-      const payload: PendingSubmission = {
-        requestId: reqId,
+      const payload: PendingSubmission = pendingSubmission ?? {
+        requestId: generateUuid(),
         cardId: currentCard.cardId,
         rating,
         expectedVersion: currentCard.version,
@@ -165,14 +169,14 @@ export function FlashcardStudyPage() {
       setPendingSubmission(payload);
 
       try {
-        const resp: SubmitReviewResponse = await submitReview({
-          requestId: payload.requestId,
-          cardId: payload.cardId,
-          rating: payload.rating,
-          expectedVersion: payload.expectedVersion,
-        });
+        const resp: SubmitReviewResponse = await submitReview(payload);
 
-        if (!isMountedRef.current) return;
+        for (const key of ['vocabulary-study-queue', 'vocabulary-progress', 'vocabulary-decks', 'vocabulary-history', 'vocabulary-deck-detail']) {
+          void queryClient.invalidateQueries({ queryKey: [key, learnerId] });
+        }
+
+        // F-02: Protect against stale response from switched session/deck/account
+        if (!isMountedRef.current || submissionGen !== sessionGenerationRef.current) return;
 
         // Record confirmed review
         setConfirmedReviews((prev) => [
@@ -189,13 +193,9 @@ export function FlashcardStudyPage() {
         setPendingSubmission(null);
         setIsRevealed(false);
         setCurrentIndex((i) => i + 1);
-
-        // Invalidate cache in background for next study session
-        queryClient.invalidateQueries({ queryKey: ['vocabulary-progress'] });
-        queryClient.invalidateQueries({ queryKey: ['vocabulary-decks'] });
-        queryClient.invalidateQueries({ queryKey: ['vocabulary-history'] });
       } catch (err: unknown) {
-        if (!isMountedRef.current) return;
+        // F-02: If session changed while request was in-flight, ignore late failure
+        if (!isMountedRef.current || submissionGen !== sessionGenerationRef.current) return;
 
         const anyErr = err as {
           status?: number;
@@ -206,8 +206,10 @@ export function FlashcardStudyPage() {
         const status = anyErr?.status;
         const errCode = anyErr?.details?.code || anyErr?.data?.code;
         const rawErrMsg = anyErr?.details?.message || anyErr?.data?.message || anyErr?.message || '';
+        const isReviewConflict = errCode === 'STALE_VERSION' || errCode === 'CARD_NOT_DUE' || errCode === 'REQUEST_ID_PAYLOAD_MISMATCH';
 
-        if (status === 409 || errCode === 'STALE_VERSION' || errCode === 'CARD_NOT_DUE' || errCode === 'REQUEST_ID_PAYLOAD_MISMATCH') {
+        // F-04: API error classification
+        if (isReviewConflict || (status === 409 && !pendingSubmission)) {
           let message = rawErrMsg;
           if (errCode === 'STALE_VERSION') {
             message = 'Thẻ đã được cập nhật từ phiên khác (STALE_VERSION). Vui lòng tải lại danh sách học.';
@@ -222,21 +224,34 @@ export function FlashcardStudyPage() {
           });
           // Do not retain payload for retry on hard conflict
           setPendingSubmission(null);
+        } else if (status === 400 || status === 401 || status === 403 || status === 404 || status === 409) {
+          const message = status === 401
+            ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+            : rawErrMsg || `Yêu cầu bị từ chối (${status}).`;
+          if (pendingSubmission) {
+            setNetworkError(`${message} Kết quả lần gửi trước chưa được xác nhận.`);
+          } else {
+            setConflictError({ code: status === 401 ? 'UNAUTHORIZED' : errCode || `HTTP_${status}`, message });
+            setPendingSubmission(null);
+          }
+        } else if (status === 429) {
+          // 429 Rate limit: preserve payload for exact retry when ready
+          setNetworkError('Bạn đang gửi yêu cầu quá nhanh (429 Too Many Requests). Vui lòng chờ vài giây trước khi thử lại.');
         } else {
-          // Network failure or 5xx: retain pendingSubmission for exact retry with the SAME requestId!
+          // Network failure, timeout, 408, or 5xx: retain pendingSubmission for exact retry with the SAME requestId!
           const networkMsg = rawErrMsg
             ? `Lỗi mạng khi lưu kết quả ôn tập: ${rawErrMsg}`
             : 'Lỗi mạng khi lưu kết quả ôn tập. Vui lòng thử lại.';
           setNetworkError(networkMsg);
         }
       } finally {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && submissionGen === sessionGenerationRef.current) {
           isSubmittingRef.current = false;
           setIsSubmitting(false);
         }
       }
     },
-    [currentCard, isRevealed, pendingSubmission, networkError, queryClient]
+    [currentCard, isRevealed, pendingSubmission, conflictError, queryClient, user?.userId]
   );
 
   // Keyboard shortcut listener
@@ -308,6 +323,7 @@ export function FlashcardStudyPage() {
     sessionGenerationRef.current += 1;
     const currentGen = sessionGenerationRef.current;
     setIsRestartingQueue(true);
+    setRestartError(null);
     setFrozenCards(null);
     setCurrentIndex(0);
     setIsRevealed(false);
@@ -317,16 +333,16 @@ export function FlashcardStudyPage() {
     setNetworkError(null);
 
     try {
-      await queryClient.invalidateQueries({ queryKey: ['vocabulary-study-queue', user?.userId, deckId] });
-      await queryClient.invalidateQueries({ queryKey: ['vocabulary-progress'] });
-      await queryClient.invalidateQueries({ queryKey: ['vocabulary-decks'] });
-      await queryClient.invalidateQueries({ queryKey: ['vocabulary-history'] });
-      await queryClient.invalidateQueries({ queryKey: ['vocabulary-deck'] });
-
       const fresh = await refetchQueue();
       if (!isMountedRef.current || currentGen !== sessionGenerationRef.current) return;
-      if (fresh.data) {
+      if (fresh.isError || !fresh.data) {
+        setRestartError('Không thể tải lại danh sách thẻ cần học. Vui lòng thử lại.');
+      } else {
         setFrozenCards(fresh.data.cards);
+      }
+    } catch {
+      if (isMountedRef.current && currentGen === sessionGenerationRef.current) {
+        setRestartError('Không thể kết nối máy chủ để tải đợt học mới.');
       }
     } finally {
       if (isMountedRef.current && currentGen === sessionGenerationRef.current) {
@@ -336,7 +352,7 @@ export function FlashcardStudyPage() {
   };
 
   // 1. Loading State
-  if ((isQueueLoading || isRestartingQueue) && frozenCards === null) {
+  if ((queueFetchStatus !== 'idle' || isRestartingQueue || (isQueueSuccess && !restartError)) && frozenCards === null) {
     return (
       <div className="max-w-2xl mx-auto py-12 space-y-6" data-testid="flashcard-study-loading">
         <SkeletonLoader className="h-10 w-48" />
@@ -345,15 +361,15 @@ export function FlashcardStudyPage() {
     );
   }
 
-  // 2. Queue Load Error State
-  if (isQueueError && frozenCards === null) {
+  // 2. Queue Load Error State (Initial load or restart failure)
+  if ((isQueueError || restartError) && frozenCards === null) {
     return (
       <div className="max-w-2xl mx-auto py-12 space-y-6" data-testid="flashcard-study-error">
         <Alert type="error" title="Không thể tải danh sách thẻ cần học">
-          Đã xảy ra lỗi khi kết nối với máy chủ. Vui lòng thử lại.
+          {restartError || 'Đã xảy ra lỗi khi kết nối với máy chủ. Vui lòng thử lại.'}
         </Alert>
         <div className="flex gap-3">
-          <Button variant="primary" onClick={() => refetchQueue()}>
+          <Button variant="primary" onClick={handleRestartSession}>
             <RotateCw className="h-4 w-4 mr-2" /> Thử lại
           </Button>
           <Button variant="outline" onClick={() => navigate('/learner/vocabulary')}>
@@ -655,7 +671,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="destructive"
                 className="flex flex-col py-3 h-auto text-center"
-                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'AGAIN')}
+                disabled={isRatingLocked || Boolean(pendingSubmission && pendingSubmission.rating !== 'AGAIN')}
                 onClick={() => handleRate('AGAIN')}
                 data-testid="rate-again-button"
               >
@@ -667,7 +683,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="outline"
                 className="flex flex-col py-3 h-auto text-center border-amber-400 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 text-foreground"
-                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'HARD')}
+                disabled={isRatingLocked || Boolean(pendingSubmission && pendingSubmission.rating !== 'HARD')}
                 onClick={() => handleRate('HARD')}
                 data-testid="rate-hard-button"
               >
@@ -679,7 +695,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="primary"
                 className="flex flex-col py-3 h-auto text-center"
-                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'GOOD')}
+                disabled={isRatingLocked || Boolean(pendingSubmission && pendingSubmission.rating !== 'GOOD')}
                 onClick={() => handleRate('GOOD')}
                 data-testid="rate-good-button"
               >
@@ -691,7 +707,7 @@ export function FlashcardStudyPage() {
               <Button
                 variant="secondary"
                 className="flex flex-col py-3 h-auto text-center border-emerald-500 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 text-foreground"
-                disabled={isSubmitting || isRestartingQueue || Boolean(pendingSubmission && networkError && pendingSubmission.rating !== 'EASY')}
+                disabled={isRatingLocked || Boolean(pendingSubmission && pendingSubmission.rating !== 'EASY')}
                 onClick={() => handleRate('EASY')}
                 data-testid="rate-easy-button"
               >
