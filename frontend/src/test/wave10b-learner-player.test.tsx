@@ -64,14 +64,17 @@ vi.mock('@/api/listening', async () => {
   };
 });
 
-function renderPlayer(lessonId = 'lesson-mp4-1') {
+function renderPlayer(lessonId = 'lesson-mp4-1', cachedProgress?: ListeningProgress) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
     },
   });
-  return render(
+  if (cachedProgress) {
+    queryClient.setQueryData(['listening', 'progress', 'detail', lessonId], cachedProgress);
+  }
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/learner/listening/${lessonId}`]}>
         <Routes>
@@ -81,6 +84,7 @@ function renderPlayer(lessonId = 'lesson-mp4-1') {
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 const sampleMp4Lesson: LessonDetail = {
@@ -331,6 +335,99 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
       expect(screen.getAllByText(/không còn khả dụng/i).length).toBeGreaterThan(0);
     });
     expect(mockedStartLessonPlayback).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not save when leaving before saved progress has loaded', async () => {
+    mockedGetProgress.mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderPlayer();
+    const videoEl = await screen.findByTestId('listening-video-element');
+    expect(mockedGetProgress).toHaveBeenCalledWith('lesson-mp4-1');
+    fireEvent.loadedMetadata(videoEl);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('pagehide'));
+    unmount();
+    expect(mockedPutProgress).not.toHaveBeenCalled();
+  });
+
+  it('preserves unread progress after a 503 and saves once playback advances', async () => {
+    mockedGetProgress.mockRejectedValueOnce(
+      new ApiError(503, 'Unavailable', { code: 'DEPENDENCY_UNAVAILABLE', details: null })
+    );
+    const { queryClient } = renderPlayer();
+    const videoEl = (await screen.findByTestId('listening-video-element')) as HTMLVideoElement;
+    await waitFor(() => {
+      expect(queryClient.getQueryState(['listening', 'progress', 'detail', 'lesson-mp4-1'])?.status)
+        .toBe('error');
+    });
+    fireEvent.loadedMetadata(videoEl);
+    fireEvent.pause(videoEl);
+    fireEvent(window, new Event('pagehide'));
+    expect(mockedPutProgress).not.toHaveBeenCalled();
+
+    fireEvent.playing(videoEl);
+    videoEl.currentTime = 7;
+    fireEvent.timeUpdate(videoEl);
+    await waitFor(() => expect(mockedPutProgress).toHaveBeenCalledWith('lesson-mp4-1', {
+      lastPositionMs: 7000,
+      maxPositionMs: 7000,
+      playbackRate: 1,
+      ended: false,
+    }));
+  });
+
+  it('saves on pagehide after a first playback when getProgress returned 404', async () => {
+    const { queryClient } = renderPlayer();
+    const videoEl = (await screen.findByTestId('listening-video-element')) as HTMLVideoElement;
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['listening', 'progress', 'detail', 'lesson-mp4-1'])).toBeNull();
+    });
+    fireEvent.loadedMetadata(videoEl);
+    fireEvent.playing(videoEl);
+    videoEl.currentTime = 12;
+    fireEvent(window, new Event('pagehide'));
+    expect(mockedPutProgress).toHaveBeenCalledTimes(1);
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(1, 'lesson-mp4-1', {
+      lastPositionMs: 12_000,
+      maxPositionMs: 12_000,
+      playbackRate: 1,
+      ended: false,
+    });
+  });
+
+  it('restores the cached MP4 rate in the selector and saves a manual rate on pagehide', async () => {
+    const cachedProgress: ListeningProgress = {
+      lessonId: 'lesson-mp4-1',
+      lastPositionMs: 32_000,
+      maxPositionMs: 40_000,
+      completed: false,
+      playbackRate: 1.5,
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    mockedGetProgress.mockResolvedValueOnce(cachedProgress);
+    renderPlayer('lesson-mp4-1', cachedProgress);
+    const videoEl = (await screen.findByTestId('listening-video-element')) as HTMLVideoElement;
+    const rateSelect = await screen.findByRole('combobox', { name: 'Tốc độ phát' });
+    await waitFor(() => expect(rateSelect).toBeEnabled());
+    Object.defineProperty(videoEl, 'readyState', { value: 1, configurable: true });
+    Object.defineProperty(videoEl, 'duration', { value: 120, configurable: true });
+    fireEvent.loadedMetadata(videoEl);
+    expect(videoEl.currentTime).toBe(32);
+    expect(videoEl.playbackRate).toBe(1.5);
+    expect(rateSelect).toHaveValue('1.5');
+
+    fireEvent.change(rateSelect, { target: { value: '2' } });
+    expect(videoEl.playbackRate).toBe(2);
+    expect(rateSelect).toHaveValue('2');
+    videoEl.currentTime = 35;
+    fireEvent(window, new Event('pagehide'));
+    expect(mockedPutProgress).toHaveBeenCalledTimes(1);
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(1, 'lesson-mp4-1', {
+      lastPositionMs: 35_000,
+      maxPositionMs: 40_000,
+      playbackRate: 2,
+      ended: false,
+    });
   });
 
   it('resumes from saved progress, throttles periodic saves to >=15s, saves on pause/ended/tab-hidden, and handles 503 without interrupting playback', async () => {

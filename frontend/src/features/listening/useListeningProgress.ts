@@ -22,6 +22,7 @@ export interface UseListeningProgressResult {
   saveWarning: string | null;
   isSaving: boolean;
   recordRateChange: (rate: number) => void;
+  recordUserSeek: () => void;
   flushProgressNow: (ended?: boolean) => Promise<void>;
 }
 
@@ -41,6 +42,7 @@ export function useListeningProgress({
   const isDirtyRef = useRef<boolean>(false);
   const pendingEndedRef = useRef<boolean>(false);
   const initializedFromServerRef = useRef<boolean>(false);
+  const hasPlaybackActivityRef = useRef(false);
   const inFlightRef = useRef<boolean>(false);
 
   const progressQuery = useQuery({
@@ -61,6 +63,7 @@ export function useListeningProgress({
 
   useEffect(() => {
     initializedFromServerRef.current = false;
+    hasPlaybackActivityRef.current = false;
     lastPositionMsRef.current = 0;
     maxPositionMsRef.current = 0;
     playbackRateRef.current = 1;
@@ -76,19 +79,25 @@ export function useListeningProgress({
       initializedFromServerRef.current = true;
       const saved = progressQuery.data;
       if (saved) {
-        lastPositionMsRef.current = Math.max(0, saved.lastPositionMs);
         maxPositionMsRef.current = Math.max(
           maxPositionMsRef.current,
           saved.maxPositionMs,
           saved.lastPositionMs
         );
-        playbackRateRef.current = saved.playbackRate > 0 ? saved.playbackRate : 1;
+        if (!hasPlaybackActivityRef.current) {
+          lastPositionMsRef.current = Math.max(0, saved.lastPositionMs);
+          playbackRateRef.current = saved.playbackRate > 0 ? saved.playbackRate : 1;
+        }
       }
     }
   }, [progressQuery.isSuccess, progressQuery.data]);
 
   const syncRefsFromAdapter = useCallback((currentAdapter: PlayerAdapter) => {
     const currentMs = Math.max(0, Math.round(currentAdapter.currentTime * 1000));
+    // A player waiting for metadata can report 0 before applying the saved seek.
+    if (!hasPlaybackActivityRef.current && currentMs === 0 && lastPositionMsRef.current > 0) {
+      return;
+    }
     lastPositionMsRef.current = currentMs;
     if (currentMs > maxPositionMsRef.current) {
       maxPositionMsRef.current = currentMs;
@@ -102,6 +111,12 @@ export function useListeningProgress({
   const persistProgress = useCallback(
     async (endedFlag: boolean) => {
       if (!lessonId || !enabled) return;
+      if (
+        !initializedFromServerRef.current &&
+        (!hasPlaybackActivityRef.current || lastPositionMsRef.current === 0)
+      ) {
+        return;
+      }
       if (inFlightRef.current && !endedFlag) {
         return;
       }
@@ -179,6 +194,10 @@ export function useListeningProgress({
     }
   }, []);
 
+  const recordUserSeek = useCallback(() => {
+    hasPlaybackActivityRef.current = true;
+  }, []);
+
   useEffect(() => {
     if (!adapter || !enabled) {
       return;
@@ -199,6 +218,7 @@ export function useListeningProgress({
 
     const offStateChange = adapter.onStateChange((state) => {
       isPlaying = state === 'playing';
+      if (isPlaying) hasPlaybackActivityRef.current = true;
       if (state === 'paused') {
         syncRefsFromAdapter(adapter);
         isDirtyRef.current = true;
@@ -250,6 +270,7 @@ export function useListeningProgress({
     saveWarning,
     isSaving,
     recordRateChange,
+    recordUserSeek,
     flushProgressNow,
   };
 }

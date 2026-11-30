@@ -17,7 +17,7 @@ import {
   YoutubePlayerOptions,
 } from '@/features/listening/player/loadYoutubeApi';
 import { ApiError } from '@/types/api';
-import { LessonDetail } from '@/types/listening';
+import { LessonDetail, ListeningProgress } from '@/types/listening';
 
 vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
@@ -103,14 +103,17 @@ describe('Wave 10B-4: YouTube Player Compliance (AT-Y01..AT-Y04)', () => {
   const mockedListNotes = vi.mocked(listNotes);
 
   let capturedOptions: YoutubePlayerOptions | null = null;
+  let currentYtTime = 12;
   let currentYtRate = 1;
   let availableYtRates = [0.5, 1, 1.5, 2];
 
   const mockYtPlayerInstance = {
     playVideo: vi.fn(),
     pauseVideo: vi.fn(),
-    seekTo: vi.fn(),
-    getCurrentTime: vi.fn(() => 12),
+    seekTo: vi.fn((seconds: number) => {
+      currentYtTime = seconds;
+    }),
+    getCurrentTime: vi.fn(() => currentYtTime),
     getDuration: vi.fn(() => 180),
     getPlaybackRate: vi.fn(() => currentYtRate),
     setPlaybackRate: vi.fn((rate: number) => {
@@ -150,6 +153,7 @@ describe('Wave 10B-4: YouTube Player Compliance (AT-Y01..AT-Y04)', () => {
     delete window.YT;
     delete window.onYouTubeIframeAPIReady;
     capturedOptions = null;
+    currentYtTime = 12;
     currentYtRate = 1;
     availableYtRates = [0.5, 1, 1.5, 2];
 
@@ -248,6 +252,49 @@ describe('Wave 10B-4: YouTube Player Compliance (AT-Y01..AT-Y04)', () => {
       });
     });
     expect(mockYtPlayerInstance.setPlaybackRate).toHaveBeenCalledWith(1.5);
+  });
+
+  it('applies a resume seek queued before YouTube is ready exactly once, then seeks immediately', async () => {
+    let resolveProgress!: (progress: ListeningProgress) => void;
+    mockedGetProgress.mockReturnValueOnce(new Promise((resolve) => {
+      resolveProgress = resolve;
+    }));
+    installMockYoutubeGlobal();
+    renderYoutubePlayer();
+
+    const seekForward = await screen.findByRole('button', { name: 'Tua tới 10 giây' });
+    await waitFor(() => expect(seekForward).toBeEnabled());
+    expect(capturedOptions?.playerVars?.start).toBeUndefined();
+
+    resolveProgress({
+      lessonId: 'lesson-yt-1',
+      lastPositionMs: 32_500,
+      maxPositionMs: 40_000,
+      completed: false,
+      playbackRate: 1,
+      updatedAt: '2026-12-01T00:00:00Z',
+    });
+    await screen.findByText('Tiếp tục từ 00:32');
+    expect(mockYtPlayerInstance.seekTo).not.toHaveBeenCalled();
+
+    mockYtPlayerInstance.getPlayerState.mockReturnValueOnce(5);
+    await act(async () => {
+      capturedOptions?.events?.onReady?.({ target: mockYtPlayerInstance });
+    });
+    expect(mockYtPlayerInstance.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(mockYtPlayerInstance.seekTo).toHaveBeenCalledTimes(1);
+    expect(mockYtPlayerInstance.seekTo).toHaveBeenNthCalledWith(1, 32.5, true);
+    expect(mockYtPlayerInstance.pauseVideo.mock.invocationCallOrder[0])
+      .toBeLessThan(mockYtPlayerInstance.seekTo.mock.invocationCallOrder[0]);
+    expect(mockYtPlayerInstance.seekTo.mock.invocationCallOrder[0])
+      .toBeLessThan(mockYtPlayerInstance.getCurrentTime.mock.invocationCallOrder[0]);
+
+    fireEvent.click(seekForward);
+    expect(mockYtPlayerInstance.seekTo).toHaveBeenNthCalledWith(2, 42.5, true);
+    await act(async () => {
+      capturedOptions?.events?.onStateChange?.({ target: mockYtPlayerInstance, data: 5 });
+    });
+    expect(mockYtPlayerInstance.seekTo).toHaveBeenCalledTimes(2);
   });
 
   it('AT-Y01 & AT-Y04: does NOT load iframe_api when embed=false (MADE_FOR_KIDS / NOT_EMBEDDABLE) and renders watchUrl with rel=noopener only', async () => {

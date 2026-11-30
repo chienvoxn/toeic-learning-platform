@@ -10,6 +10,7 @@ import {
 
 const YOUTUBE_POLL_INTERVAL_MS = 250;
 
+const YT_STATE_UNSTARTED = -1;
 const YT_STATE_ENDED = 0;
 const YT_STATE_PLAYING = 1;
 const YT_STATE_PAUSED = 2;
@@ -49,7 +50,7 @@ export class YoutubeAdapter implements PlayerAdapter {
   private player: YoutubePlayerInstance | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private desiredRate: number;
-  private pendingSeekSeconds: number | null;
+  private pendingSeekSeconds: number | null = null;
   private lastKnownTime = 0;
   private lastKnownDuration = 0;
   private ready = false;
@@ -72,9 +73,6 @@ export class YoutubeAdapter implements PlayerAdapter {
       options.initialRate && Number.isFinite(options.initialRate) && options.initialRate > 0
         ? options.initialRate
         : 1;
-    this.pendingSeekSeconds =
-      options.startSeconds && options.startSeconds > 0 ? options.startSeconds : null;
-
     const mountHost = document.createElement('div');
     mountHost.className = 'w-full h-full';
     options.container.replaceChildren(mountHost);
@@ -94,8 +92,9 @@ export class YoutubeAdapter implements PlayerAdapter {
       rel: 0,
     };
 
-    if (this.pendingSeekSeconds !== null && Math.floor(this.pendingSeekSeconds) > 0) {
-      playerVars.start = Math.floor(this.pendingSeekSeconds);
+    const startSeconds = Math.floor(options.startSeconds ?? 0);
+    if (startSeconds > 0) {
+      playerVars.start = startSeconds;
     }
 
     this.player = new options.yt.Player(mountHost, {
@@ -111,6 +110,16 @@ export class YoutubeAdapter implements PlayerAdapter {
           this.ready = true;
           this.syncAvailableRates();
           this.reapplyDesiredRate();
+          if (this.pendingSeekSeconds !== null) {
+            const pendingSeekSeconds = this.pendingSeekSeconds;
+            this.pendingSeekSeconds = null;
+            const state = target.getPlayerState();
+            // YouTube seekTo can start playback unless the player is paused.
+            if (state === YT_STATE_UNSTARTED || state === YT_STATE_CUED) {
+              target.pauseVideo();
+            }
+            target.seekTo(pendingSeekSeconds, true);
+          }
           this.emitState('ready');
           this.emitTimeUpdate();
         },

@@ -80,6 +80,7 @@ function ListeningPlayerPageContent() {
     initialProgress,
     saveWarning,
     recordRateChange,
+    recordUserSeek,
   } = useListeningProgress({
     lessonId,
     adapter,
@@ -100,6 +101,9 @@ function ListeningPlayerPageContent() {
     }
 
     setAvailableRates(adapter.availableRates);
+    if (adapter.sourceType === 'UPLOAD') {
+      adapter.setRate(playbackRateRef.current);
+    }
     const currentRate = adapter.getRate();
     if (currentRate > 0) {
       setPlaybackRate(currentRate);
@@ -161,25 +165,28 @@ function ListeningPlayerPageContent() {
   const handleSeek = useCallback(
     (seconds: number) => {
       if (!adapter) return;
+      recordUserSeek();
       adapter.seek(seconds);
       setCurrentTimeSec(Math.max(0, seconds));
     },
-    [adapter]
+    [adapter, recordUserSeek]
   );
 
   const handleSeekRelative = useCallback(
     (deltaSeconds: number) => {
       if (!adapter) return;
       const target = Math.max(0, adapter.currentTime + deltaSeconds);
+      recordUserSeek();
       adapter.seek(target);
       setCurrentTimeSec(target);
     },
-    [adapter]
+    [adapter, recordUserSeek]
   );
 
   const handleRateChange = useCallback(
     (nextRate: number) => {
       setPlaybackRate(nextRate);
+      playbackRateRef.current = nextRate;
       adapter?.setRate(nextRate);
       recordRateChange(nextRate);
     },
@@ -344,7 +351,7 @@ function ListeningPlayerPageContent() {
             ? initialProgress.lastPositionMs / 1000
             : 0
         }
-        initialRate={initialProgress?.playbackRate ?? 1}
+        initialRate={playbackRate}
         onAdapterReady={setAdapter}
         onUnavailable={(msg) => setUnavailableMessage(msg)}
       />
