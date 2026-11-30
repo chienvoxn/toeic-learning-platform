@@ -366,7 +366,7 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
       playbackRate: 1.5,
       ended: false,
     });
-    expect((mockedPutProgress.mock.calls[0][1] as Record<string, unknown>).userId).toBeUndefined();
+    expect((mockedPutProgress.mock.calls[0][1] as unknown as Record<string, unknown>).userId).toBeUndefined();
 
     // Update 10s later -> throttled (must NOT call putProgress)
     nowMs += 10_000;
