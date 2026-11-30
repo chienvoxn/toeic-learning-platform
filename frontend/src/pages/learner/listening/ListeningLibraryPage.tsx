@@ -19,9 +19,18 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { getListeningErrorMessage } from '@/features/listening/errors';
 import { LessonCard } from '@/features/listening/LessonCard';
 import { QuotaCard } from '@/features/listening/QuotaCard';
+import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
 import { LessonDetail, ListeningProgress } from '@/types/listening';
 
 export function ListeningLibraryPage() {
+  return (
+    <WithListeningQueryClient>
+      <ListeningLibraryPageContent />
+    </WithListeningQueryClient>
+  );
+}
+
+function ListeningLibraryPageContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { hasPermission, isLoading: authLoading } = useAuth();

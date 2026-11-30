@@ -188,9 +188,10 @@ export function PlayerShell({
       void runRecovery(false);
     });
 
+    const applyInitialSeekAndRateRefLocal = applyInitialSeekAndRate;
     const onLoadedMetaInitial = () => {
       if (cancelled) return;
-      applyInitialSeekAndRate(adapter);
+      applyInitialSeekAndRateRefLocal(adapter);
     };
     videoEl.addEventListener('loadedmetadata', onLoadedMetaInitial, { once: true });
 
@@ -240,7 +241,7 @@ export function PlayerShell({
       onAdapterReadyRef.current(null);
       void playbackRegistry.stop(mediaId);
     };
-  }, [lesson.id, lesson.source.type, mediaId, reloadCounter, applyInitialSeekAndRate]);
+  }, [lesson.id, lesson.source.type, mediaId, reloadCounter]);
 
   // YOUTUBE playback lifecycle (DOES NOT use playbackSession; lazy-loads iframe_api ONLY when embed=true)
   useEffect(() => {

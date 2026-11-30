@@ -29,10 +29,19 @@ import { SourceBadge } from '@/features/listening/SourceBadge';
 import { TranscriptEditor } from '@/features/listening/TranscriptEditor';
 import { TranscriptPanel } from '@/features/listening/TranscriptPanel';
 import { useListeningProgress } from '@/features/listening/useListeningProgress';
+import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
 import { YoutubeFooter } from '@/features/listening/YoutubeFooter';
 import { TranscriptSegment } from '@/types/listening';
 
 export function ListeningPlayerPage() {
+  return (
+    <WithListeningQueryClient>
+      <ListeningPlayerPageContent />
+    </WithListeningQueryClient>
+  );
+}
+
+function ListeningPlayerPageContent() {
   const { lessonId = '' } = useParams<{ lessonId: string }>();
   const queryClient = useQueryClient();
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -82,6 +83,14 @@ const LEVEL_OPTIONS = [
 ];
 
 export function ListeningNewPage() {
+  return (
+    <WithListeningQueryClient>
+      <ListeningNewPageContent />
+    </WithListeningQueryClient>
+  );
+}
+
+function ListeningNewPageContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { hasPermission, isLoading: authLoading } = useAuth();
