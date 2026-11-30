@@ -392,7 +392,7 @@ public class VocabularyApplicationService {
                 result.nextEaseFactor(),
                 result.nextRepetitions(),
                 result.dueAt(),
-                now,
+                effectiveNow,
                 progress.getVersion(),
                 false
         );

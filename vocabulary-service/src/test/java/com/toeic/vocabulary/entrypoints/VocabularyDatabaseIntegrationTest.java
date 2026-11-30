@@ -22,6 +22,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @EnabledIfEnvironmentVariable(named = "TOEIC_VOCAB_TEST_DB_URL", matches = "jdbc:postgresql:.*")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -334,11 +335,9 @@ class VocabularyDatabaseIntegrationTest {
         String body1 = String.format("{\"requestId\":\"%s\",\"cardId\":\"%s\",\"rating\":\"GOOD\",\"expectedVersion\":0}", req1, CARD_1);
         HttpResponse<String> r1 = sendPost(token, body1);
         assertEquals(200, r1.statusCode());
-        JsonNode resp1 = json.readTree(r1.body());
+        ObjectNode resp1 = (ObjectNode) json.readTree(r1.body());
         assertFalse(resp1.path("idempotentReplay").asBoolean());
         assertEquals(1, resp1.path("version").asInt());
-        String originalReviewId = resp1.path("reviewId").asText();
-        String originalDueAt = resp1.path("dueAt").asText();
 
         // 2. Make CARD_1 due by updating due_at in the past via direct SQL fixture
         jdbc.update("UPDATE " + testSchema + ".learner_card_progress SET due_at = now() - interval '1 hour' WHERE learner_id = ? AND card_id = ?",
@@ -355,12 +354,11 @@ class VocabularyDatabaseIntegrationTest {
         // 4. Replay initial req1 for CARD_1 with original payload
         HttpResponse<String> r1Replay = sendPost(token, body1);
         assertEquals(200, r1Replay.statusCode(), "Replay of original review must return 200 OK");
-        JsonNode resp1Replay = json.readTree(r1Replay.body());
+        ObjectNode resp1Replay = (ObjectNode) json.readTree(r1Replay.body());
         assertTrue(resp1Replay.path("idempotentReplay").asBoolean(), "idempotentReplay must be true");
-        assertEquals(1, resp1Replay.path("version").asInt(), "Returned version must match original submission version");
-        assertEquals(originalReviewId, resp1Replay.path("reviewId").asText(), "reviewId must match original");
-        assertEquals(originalDueAt, resp1Replay.path("dueAt").asText(), "dueAt must match original");
-        assertEquals("GOOD", resp1Replay.path("rating").asText(), "rating must match original");
+        resp1.remove("idempotentReplay");
+        resp1Replay.remove("idempotentReplay");
+        assertEquals(resp1, resp1Replay, "Replay must preserve every field from the first persisted review");
 
         // Verify version in database remains 2 (no extra mutation from replay)
         Integer currentVersion = jdbc.queryForObject(

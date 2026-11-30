@@ -59,12 +59,11 @@ public class GlobalExceptionHandler {
             HandlerMethodValidationException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class,
-            IllegalArgumentException.class
+            MissingServletRequestParameterException.class
     })
     public ResponseEntity<VocabularyViews.ErrorResponse> handleValidationErrors(Exception ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new VocabularyViews.ErrorResponse("VALIDATION_FAILED", "Request validation failed: " + ex.getMessage(), null));
+                .body(new VocabularyViews.ErrorResponse("VALIDATION_FAILED", "Request validation failed", null));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

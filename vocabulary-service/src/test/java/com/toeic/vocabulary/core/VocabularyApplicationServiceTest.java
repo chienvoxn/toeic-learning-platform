@@ -1,5 +1,6 @@
 package com.toeic.vocabulary.core;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -9,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,51 @@ class VocabularyApplicationServiceTest {
         verify(progressStore).insertStubIfAbsent(any(), eq(learnerId), eq(cardId), eq(now));
         verify(progressStore).save(stub);
         verify(reviewLogStore).save(any(ReviewLog.class));
+    }
+
+    @Test
+    @DisplayName("Historical replay matches the original response with the post-lock, microsecond review timestamp")
+    void submitReviewThenReplayUsesPersistedPostLockTimestamp() {
+        Instant beforeLock = now.plusNanos(987);
+        Instant afterLock = now.plusSeconds(2).plusNanos(123_456_789);
+        Instant expectedReviewedAt = Instant.parse("2026-11-29T00:00:02.123456Z");
+        AtomicReference<Instant> currentTime = new AtomicReference<>(beforeLock);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> currentTime.get());
+        service = new VocabularyApplicationService(
+                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, clock
+        );
+
+        Flashcard card = new Flashcard(cardId, deckId, 1, "negotiate", "", "v.",
+                "đàm phán", "", "", "", now);
+        LearnerCardProgress stub = LearnerCardProgress.createInitialStub(UUID.randomUUID(), learnerId, cardId, now);
+        when(flashcardStore.findById(cardId)).thenReturn(Optional.of(card));
+        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(progressStore.lockByLearnerAndCard(learnerId, cardId)).thenAnswer(invocation -> {
+            currentTime.set(afterLock);
+            return Optional.of(stub);
+        });
+        AtomicReference<ReviewLog> savedLog = new AtomicReference<>();
+        when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId))
+                .thenAnswer(invocation -> Optional.ofNullable(savedLog.get()));
+        when(reviewLogStore.save(any(ReviewLog.class))).thenAnswer(invocation -> {
+            ReviewLog log = invocation.getArgument(0);
+            savedLog.set(log);
+            return log;
+        });
+
+        var request = new VocabularyViews.SubmitReviewRequest(requestId, cardId, ReviewRating.GOOD, 0L);
+        var original = service.submitReview(learnerId, request);
+        currentTime.set(afterLock.plusSeconds(60));
+        var replay = service.submitReview(learnerId, request);
+
+        verify(progressStore).insertStubIfAbsent(any(), eq(learnerId), eq(cardId), eq(beforeLock));
+        verify(reviewLogStore, times(1)).save(any(ReviewLog.class));
+        assertEquals(expectedReviewedAt, savedLog.get().getReviewedAt());
+        assertEquals(expectedReviewedAt, original.reviewedAt());
+        assertFalse(original.idempotentReplay());
+        assertTrue(replay.idempotentReplay());
+        assertThat(replay).usingRecursiveComparison().ignoringFields("idempotentReplay").isEqualTo(original);
     }
 
     @Test

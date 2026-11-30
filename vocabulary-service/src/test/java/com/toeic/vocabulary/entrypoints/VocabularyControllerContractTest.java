@@ -1,5 +1,7 @@
 package com.toeic.vocabulary.entrypoints;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -20,10 +22,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.MethodValidationInterceptor;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,7 +45,11 @@ class VocabularyControllerContractTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        // Standalone MockMvc doesn't apply Spring Boot's method-validation proxy for @Validated.
+        ProxyFactory proxyFactory = new ProxyFactory(controller);
+        proxyFactory.setProxyTargetClass(true);
+        proxyFactory.addAdvice(new MethodValidationInterceptor());
+        mockMvc = MockMvcBuilders.standaloneSetup(proxyFactory.getProxy())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -126,7 +134,40 @@ class VocabularyControllerContractTest {
         mockMvc.perform(get("/ms/v1/vocabulary/reviews/queue?deckId=not-a-valid-uuid")
                         .header("Authorization", "Bearer valid-token"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.message").value("Request validation failed"))
+                .andExpect(content().string(not(containsString("not-a-valid-uuid"))));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    @DisplayName("POST /reviews with malformed UUID in JSON returns a sanitized 400 VALIDATION_FAILED")
+    void submitReviewMalformedUuidReturnsSanitized400() throws Exception {
+        mockMvc.perform(post("/ms/v1/vocabulary/reviews")
+                        .header("Authorization", "Bearer valid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestId\":\"invalid-client-uuid\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.message").value("Request validation failed"))
+                .andExpect(content().string(not(containsString("invalid-client-uuid"))));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    @DisplayName("GET /reviews/queue maps internal IllegalArgumentException to a sanitized 500")
+    void getStudyQueueInternalIllegalArgumentReturnsSanitized500() throws Exception {
+        String internalDetail = "internal queue invariant failed";
+        when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
+        when(service.getStudyQueue(learnerId, null, 20)).thenThrow(new IllegalArgumentException(internalDetail));
+
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/queue")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                .andExpect(content().string(not(containsString(internalDetail))))
+                .andExpect(content().string(not(containsString("IllegalArgumentException"))));
     }
 
     @Test
@@ -324,5 +365,35 @@ class VocabularyControllerContractTest {
                 .andExpect(jsonPath("$.humanIntervalLabel").value("1 ngày"))
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.idempotentReplay").value(false));
+    }
+
+    @Test
+    @DisplayName("GET /reviews/history with negative page returns 400 VALIDATION_FAILED")
+    void getReviewHistoryNegativePageReturns400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/history?page=-1")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(identityClient, service);
+    }
+
+    @Test
+    @DisplayName("GET /reviews/history with page > 100000 returns 400 VALIDATION_FAILED")
+    void getReviewHistoryPageAboveLimitReturns400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/history?page=100001")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(identityClient, service);
+    }
+
+    @Test
+    @DisplayName("GET /reviews/history with Integer.MAX_VALUE page returns 400 VALIDATION_FAILED")
+    void getReviewHistoryPageMaxIntReturns400() throws Exception {
+        mockMvc.perform(get("/ms/v1/vocabulary/reviews/history?page=" + Integer.MAX_VALUE)
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(identityClient, service);
     }
 }

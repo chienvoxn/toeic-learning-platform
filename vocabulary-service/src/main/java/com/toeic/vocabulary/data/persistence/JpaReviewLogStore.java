@@ -29,7 +29,8 @@ public class JpaReviewLogStore implements ReviewLogStore {
 
     @Override
     public List<ReviewLog> findHistory(UUID learnerId, UUID deckId, int page, int size) {
-        int offset = page * size;
+        long calculatedOffset = (long) page * (long) size;
+        int offset = calculatedOffset > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) calculatedOffset;
         return reviewLogRepo.findHistory(learnerId, deckId, offset, size);
     }
 

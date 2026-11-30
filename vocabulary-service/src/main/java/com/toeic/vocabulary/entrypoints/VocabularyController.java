@@ -68,7 +68,8 @@ public class VocabularyController {
 
     @GetMapping("/reviews/history")
     public VocabularyViews.ReviewHistoryPageView getReviewHistory(
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must be non-negative") int page,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must be non-negative")
+            @Max(value = 100000, message = "page must be at most 100000") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "size must be at least 1")
             @Max(value = 50, message = "size must be at most 50") int size,
             @RequestParam(required = false) UUID deckId,
