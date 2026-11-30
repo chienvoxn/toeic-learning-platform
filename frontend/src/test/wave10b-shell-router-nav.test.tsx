@@ -74,17 +74,16 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & placeholder p
     const navLink = container.querySelector('nav a[href="/learner/listening"]');
     expect(navLink).not.toBeNull();
     expect(navLink).toHaveTextContent('Luyện nghe');
-    expect(screen.getByText('Đang xây dựng')).toBeInTheDocument();
+    expect(screen.getByText('Thư viện bài nghe cá nhân')).toBeInTheDocument();
   });
 
-  it('renders all three listening placeholder pages cleanly', () => {
+  it('renders all three listening pages cleanly', () => {
     const first = render(
       <MemoryRouter>
         <ListeningLibraryPage />
       </MemoryRouter>
     );
-    expect(screen.getByText('Luyện nghe')).toBeInTheDocument();
-    expect(screen.getByText('Đang xây dựng')).toBeInTheDocument();
+    expect(screen.getByText('Thư viện bài nghe cá nhân')).toBeInTheDocument();
     first.unmount();
 
     const second = render(
@@ -92,8 +91,7 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & placeholder p
         <ListeningNewPage />
       </MemoryRouter>
     );
-    expect(screen.getByText('Thêm bài luyện nghe mới')).toBeInTheDocument();
-    expect(screen.getByText('Đang xây dựng')).toBeInTheDocument();
+    expect(screen.getByText(/Thêm video/i)).toBeInTheDocument();
     second.unmount();
 
     render(
@@ -103,8 +101,6 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & placeholder p
         </Routes>
       </MemoryRouter>
     );
-    expect(screen.getByText('Trình phát luyện nghe')).toBeInTheDocument();
-    expect(screen.getByText(/lesson-42/)).toBeInTheDocument();
-    expect(screen.getByText('Đang xây dựng')).toBeInTheDocument();
+    expect(screen.getByText(/Đang tải bài nghe/i)).toBeInTheDocument();
   });
 });
