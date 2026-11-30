@@ -2,6 +2,30 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { UserView, Session, RbacAccess } from '@/types/auth';
 import { getAuthToken, setAuthToken, apiRequest } from '@/lib/api-client';
 import { clearPrivateQueryCache } from '@/lib/query-client';
+import { playbackRegistry } from '@/features/listening/playbackSession';
+
+const PLAYBACK_STOP_BOUND_MS = 2000;
+
+async function stopActivePlaybackBounded(): Promise<void> {
+  if (!playbackRegistry.hasActive()) {
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      playbackRegistry.stopAll(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, PLAYBACK_STOP_BOUND_MS);
+      }),
+    ]);
+  } catch {
+    // Best-effort cleanup before clearing credentials
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 interface AuthContextType {
   user: UserView | null;
@@ -10,7 +34,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (session: Session) => Promise<void>;
-  logout: () => void;
+  logout: () => void | Promise<void>;
   hasRole: (role: string) => boolean;
   hasPermission: (permission: string) => boolean;
   refreshRbac: () => Promise<void>;
@@ -76,20 +100,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchRbacAndProfile]);
 
   const login = async (session: Session) => {
-    authReqSeqRef.current += 1;
+    const seq = ++authReqSeqRef.current;
+    const isSwitchingAccount =
+      (user !== null && user.userId !== session.user.userId) ||
+      (user === null && getAuthToken() !== null && getAuthToken() !== session.accessToken);
+    if (isSwitchingAccount && playbackRegistry.hasActive()) {
+      await stopActivePlaybackBounded();
+      if (!isMountedRef.current || seq !== authReqSeqRef.current) {
+        return;
+      }
+    }
     setAuthToken(session.accessToken);
     setUser(session.user);
     await fetchRbacAndProfile();
   };
 
   const logout = () => {
-    authReqSeqRef.current += 1;
-    setAuthToken(null);
-    setUser(null);
-    setRoles([]);
-    setPermissions([]);
-    setIsLoading(false);
-    clearPrivateQueryCache();
+    const seq = ++authReqSeqRef.current;
+    const clearSession = () => {
+      if (seq !== authReqSeqRef.current) {
+        return;
+      }
+      setAuthToken(null);
+      setUser(null);
+      setRoles([]);
+      setPermissions([]);
+      setIsLoading(false);
+      clearPrivateQueryCache();
+    };
+
+    if (!playbackRegistry.hasActive()) {
+      clearSession();
+      return;
+    }
+
+    return stopActivePlaybackBounded().finally(clearSession);
   };
 
   const hasRole = (role: string): boolean => {
