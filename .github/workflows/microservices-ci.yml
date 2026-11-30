@@ -247,3 +247,27 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+
+  gateway-nginx-config:
+    name: Validate Gateway Nginx configuration
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Nginx syntax
+        run: |
+          docker run --rm \
+            --volume "$PWD/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            --volume "$PWD/gateway/proxy_params:/etc/nginx/proxy_params:ro" \
+            nginx:1.27-alpine nginx -t
+
+      - name: Check Gateway routing, headers, and log format
+        shell: bash
+        run: |
+          config=gateway/nginx.conf
+          grep -Eq '^        add_header Referrer-Policy "strict-origin-when-cross-origin" always;$' "$config"
+          grep -Eq '^        client_max_body_size 25m;$' "$config"
+          grep -A 2 -F 'location ^~ /ms/v1/contents/listening/internal/ {' "$config" | grep -E '^[[:space:]]+return 404;$'
+          grep -E '^[[:space:]]*log_format[[:space:]]+listening_media[[:space:]]' "$config" |
+            grep -Fx "    log_format listening_media '\$remote_addr [\$time_local] \"\$request_method \$uri\" \$status \$body_bytes_sent';"
