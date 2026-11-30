@@ -51,10 +51,12 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.servlet.filter.OrderedFormContentFilter;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -206,6 +208,50 @@ class ListeningMediaDatabaseIntegrationTest {
     }
 
     @Test
+    void missingContentLengthPreservesReservationAndAllowsRetry() throws Exception {
+        MediaRecord reservation = reserve(32);
+        mvc.perform(put(uploadUrl(reservation.id())).header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .header(HttpHeaders.TRANSFER_ENCODING, "chunked").contentType("application/octet-stream"))
+                .andExpect(status().isLengthRequired()).andExpect(jsonPath("$.code").value("LENGTH_REQUIRED"));
+        MediaRecord afterFailure = record(reservation.id());
+        assertThat(afterFailure.status()).isEqualTo(Status.RESERVED);
+        assertThat(afterFailure.expiresAt()).isEqualTo(reservation.expiresAt());
+        assertThat(usage()).isEqualTo(new Usage(1, 32));
+        assertThat(partPath(reservation)).doesNotExist();
+
+        mvc.perform(put(uploadUrl(reservation.id())).header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .contentType("application/octet-stream").content(mp4(32)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"));
+        assertThat(usage()).isEqualTo(new Usage(1, 32));
+    }
+
+    @Test
+    void failedFinalizationRollsBackAndRemovesPromotedFileBeforeRetry() throws Exception {
+        repository = spy(repository);
+        configure(CAP, 5, 20);
+        byte[] bytes = mp4(64);
+        MediaRecord reservation = reserve(bytes.length);
+        doAnswer(invocation -> {
+            assertThat(finalPath(reservation)).exists();
+            assertThat(record(reservation.id()).status()).isEqualTo(Status.READY);
+            throw new DataAccessResourceFailureException("Fixture database failure");
+        }).doCallRealMethod().when(repository).adjust(eq(OWNER), eq(0), eq(0L), any(Instant.class));
+
+        mvc.perform(put(uploadUrl(reservation.id())).header(HttpHeaders.AUTHORIZATION, ownerJwt).content(bytes))
+                .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Fixture database failure"))));
+        assertThat(record(reservation.id()).status()).isEqualTo(Status.RESERVED);
+        assertThat(partPath(reservation)).doesNotExist();
+        assertThat(finalPath(reservation)).doesNotExist();
+        assertThat(usage()).isEqualTo(new Usage(1, bytes.length));
+
+        assertThat(upload(reservation, bytes).status()).isEqualTo(Status.READY);
+        assertThat(Files.readAllBytes(finalPath(reservation))).isEqualTo(bytes);
+        assertThat(usage()).isEqualTo(new Usage(1, bytes.length));
+    }
+
+    @Test
     void concurrentReservationsAllowExactlyThreeOfTen() throws Exception {
         // AT-M05
         try (var pool = Executors.newFixedThreadPool(10)) {
@@ -339,6 +385,73 @@ class ListeningMediaDatabaseIntegrationTest {
         assertThat(partPath(uploading)).doesNotExist();
         assertThat(finalPath(oldReady)).doesNotExist();
         assertThat(usage()).isEqualTo(new Usage(0, 0));
+    }
+
+    @Test
+    void sweeperProcessesOtherMediaAndOrphansDespiteMissingUsageRow(CapturedOutput output) throws Exception {
+        MediaRecord broken = media.reserve(OTHER, Tier.LEARNER, "broken.mp4", 32, "video/mp4").media();
+        MediaRecord healthy = reserve(32);
+        jdbc.update("DELETE FROM listening_user_usage WHERE user_id = ?", OTHER);
+        clock.advance(Duration.ofMinutes(31));
+        Path orphan = Files.write(root.resolve("tmp").resolve(UUID.randomUUID() + ".part"), new byte[]{1});
+        Files.setLastModifiedTime(orphan, FileTime.from(clock.instant().minus(Duration.ofDays(2))));
+
+        assertThatCode(media::sweep).doesNotThrowAnyException();
+        assertThat(record(broken.id()).status()).isEqualTo(Status.RESERVED);
+        assertThat(record(healthy.id()).status()).isEqualTo(Status.EXPIRED);
+        assertThat(record(healthy.id()).purgedAt()).isNotNull();
+        assertThat(usage()).isEqualTo(new Usage(0, 0));
+        assertThat(output.getAll()).contains("Orphaned Listening media part is older than 24 hours");
+        assertThat(orphan).exists();
+    }
+
+    @Test
+    void sweeperProcessesOtherPurgesDespiteRuntimeFailure() throws Exception {
+        MediaRecord broken = ready(32);
+        MediaRecord healthy = ready(32);
+        doThrow(new IOException("Fixture purge failure")).when(storage).purge(anyString());
+        media.delete(OWNER, broken.id());
+        media.delete(OWNER, healthy.id());
+        doThrow(new IllegalStateException("Fixture purge runtime failure")).when(storage).purge(broken.storageKey());
+        doCallRealMethod().when(storage).purge(healthy.storageKey());
+
+        assertThatCode(media::sweep).doesNotThrowAnyException();
+        assertThat(record(broken.id()).purgedAt()).isNull();
+        assertThat(record(healthy.id()).purgedAt()).isNotNull();
+        assertThat(finalPath(broken)).exists();
+        assertThat(finalPath(healthy)).doesNotExist();
+        assertThat(usage()).isEqualTo(new Usage(0, 0));
+    }
+
+    @Test
+    void mineListsOnlyActiveMediaAndCountsTheSameRows() throws Exception {
+        MediaRecord expired = reserve(32);
+        clock.advance(Duration.ofMinutes(31));
+        media.sweep();
+        MediaRecord deleted = reserve(32);
+        media.delete(OWNER, deleted.id());
+        MediaRecord rejected = reserve(32);
+        assertError(() -> media.upload(OWNER, rejected.id(), 33, InputStream::nullInputStream),
+                400, "SIZE_MISMATCH");
+        assertThat(List.of(record(expired.id()).status(), record(deleted.id()).status(), record(rejected.id()).status()))
+                .containsExactly(Status.EXPIRED, Status.DELETED, Status.REJECTED);
+
+        MediaRecord ready = ready(32);
+        clock.advance(Duration.ofSeconds(1));
+        MediaRecord uploading = interruptedByCrash(32);
+        clock.advance(Duration.ofSeconds(1));
+        MediaRecord reserved = reserve(32);
+        media.reserve(OTHER, Tier.LEARNER, "other.mp4", 32, "video/mp4");
+
+        mvc.perform(get(BASE + "/media/mine").header(HttpHeaders.AUTHORIZATION, ownerJwt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].mediaId").value(reserved.id().toString()))
+                .andExpect(jsonPath("$.items[1].mediaId").value(uploading.id().toString()))
+                .andExpect(jsonPath("$.items[2].mediaId").value(ready.id().toString()));
+        mvc.perform(get(BASE + "/media/mine").param("page", "1").header(HttpHeaders.AUTHORIZATION, ownerJwt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test
@@ -519,6 +632,8 @@ class ListeningMediaDatabaseIntegrationTest {
         Files.setLastModifiedTime(orphan, FileTime.from(Instant.now().minus(Duration.ofDays(2))));
         try (var context = startContent(true)) {
             assertThat(context.getBean(MediaSweeper.class)).isNotNull();
+            assertThat(context.getBean(ListeningUploadFilter.class).getOrder())
+                    .isLessThan(context.getBean(OrderedFormContentFilter.class).getOrder());
             assertThat(record(uploading.id()).status()).isEqualTo(Status.EXPIRED);
             assertThat(record(uploading.id()).purgedAt()).isNotNull();
             assertThat(usage()).isEqualTo(new Usage(0, 0));

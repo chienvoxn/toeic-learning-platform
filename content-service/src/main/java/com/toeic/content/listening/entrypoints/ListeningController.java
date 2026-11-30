@@ -42,6 +42,7 @@ import org.springframework.web.server.ResponseStatusException;
 public final class ListeningController {
     private static final Logger LOG = LoggerFactory.getLogger(ListeningController.class);
     public static final String BASE = "/ms/v1/contents/listening";
+    static final String UPLOAD_CONTENT_PATH = "/media/uploads/{mediaId}/content";
     private final TokenService auth;
     private final MediaService media;
     private final MediaPlayback playback;
@@ -83,10 +84,10 @@ public final class ListeningController {
                 BASE + "/media/uploads/" + record.id() + "/content", record.declaredBytes(), record.expiresAt(), flatQuota));
     }
 
-    @PutMapping("/media/uploads/{mediaId}/content")
+    @PutMapping(UPLOAD_CONTENT_PATH)
     MediaService.UploadResult upload(HttpServletRequest request, @PathVariable UUID mediaId) {
         return media.upload(requireActor(request).userId(), mediaId, request.getContentLengthLong(), () -> {
-            if (ListeningUploadFilter.isMultipart(request.getHeader(HttpHeaders.CONTENT_TYPE))) {
+            if (ListeningUploadFilter.isFormContent(request.getHeader(HttpHeaders.CONTENT_TYPE))) {
                 throw new ListeningException(415, "UNSUPPORTED_MEDIA_TYPE", "Upload requires a raw MP4 body");
             }
             return request.getInputStream();
