@@ -47,7 +47,7 @@ public class JdbcListeningProgressRepository implements ListeningProgressReposit
                     completed = listening_progress.completed OR EXCLUDED.completed,
                     playback_rate = EXCLUDED.playback_rate,
                     updated_at = EXCLUDED.updated_at
-                RETURNING """ + COLUMNS,
+                RETURNING\s""" + COLUMNS,
                 JdbcListeningProgressRepository::mapRow,
                 userId,
                 lessonId,
