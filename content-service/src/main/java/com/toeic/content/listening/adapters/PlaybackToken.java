@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 
 public final class PlaybackToken {
     static final String PREVIEW = "PREVIEW_UNATTACHED";
+    static final String PUBLISHED = "PUBLISHED";
     private static final Base64.Encoder ENCODE = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODE = Base64.getUrlDecoder();
     private final SecretKeySpec key;
@@ -45,15 +46,23 @@ public final class PlaybackToken {
     }
 
     public Credential issue(UUID mediaId, UUID owner) {
+        return issue(mediaId, null, PREVIEW, owner);
+    }
+
+    public Credential issuePublished(UUID mediaId, UUID lessonId, UUID owner) {
+        return issue(mediaId, java.util.Objects.requireNonNull(lessonId), PUBLISHED, owner);
+    }
+
+    private Credential issue(UUID mediaId, UUID lessonId, String kind, UUID owner) {
         long now = clock.instant().getEpochSecond();
         long expiration = now + ttl.toSeconds();
-        Claims claims = new Claims(mediaId, null, PREVIEW, owner, now, expiration, UUID.randomUUID());
+        Claims claims = new Claims(mediaId, lessonId, kind, owner, now, expiration, UUID.randomUUID());
         String payload = "v1." + ENCODE.encodeToString(json.writeValueAsBytes(claims));
         return new Credential(payload + "." + ENCODE.encodeToString(mac(payload)),
                 Instant.ofEpochSecond(now), Instant.ofEpochSecond(expiration));
     }
 
-    public UUID require(String credential, UUID mediaId) {
+    public Claims require(String credential, UUID mediaId) {
         if (credential == null || credential.length() > 1024) {
             throw invalid();
         }
@@ -73,14 +82,15 @@ public final class PlaybackToken {
             throw invalid();
         }
         long now = clock.instant().getEpochSecond();
-        if (claims == null || !mediaId.equals(claims.mid()) || claims.lid() != null || !PREVIEW.equals(claims.kind())
+        if (claims == null || !mediaId.equals(claims.mid())
+                || !(claims.lid() == null ? PREVIEW.equals(claims.kind()) : PUBLISHED.equals(claims.kind()))
                 || claims.sub() == null || claims.jti() == null || claims.iat() > now || claims.exp() <= claims.iat()) {
             throw invalid();
         }
         if (now >= claims.exp()) {
             throw new ListeningException(401, "PLAYBACK_EXPIRED", "Playback credential has expired");
         }
-        return claims.sub();
+        return claims;
     }
 
     private byte[] mac(String text) {

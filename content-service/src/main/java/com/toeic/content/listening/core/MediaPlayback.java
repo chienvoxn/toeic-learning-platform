@@ -34,6 +34,26 @@ public final class MediaPlayback {
         return media;
     }
 
+    public MediaRecord requirePublishedStream(UUID owner, UUID mediaId, UUID lessonId) {
+        var binding = lessons.playbackBinding(lessonId).orElseThrow(MediaPlayback::invalid);
+        if (!"PRIVATE".equals(binding.scope()) || !owner.equals(binding.owner())) {
+            throw invalid();
+        }
+        if (!mediaId.equals(binding.mediaId())) {
+            throw invalid();
+        }
+        if (binding.status() != LessonAccessPort.LessonPlaybackState.PUBLISHED) {
+            throw new ListeningException(410, "LESSON_UNAVAILABLE", "Listening lesson is no longer available");
+        }
+        return repository.find(mediaId, false)
+                .filter(media -> media.status() == Status.READY && owner.equals(media.owner()))
+                .orElseThrow(MediaPlayback::unavailable);
+    }
+
+    public static ListeningException invalid() {
+        return new ListeningException(401, "PLAYBACK_CREDENTIAL_INVALID", "Playback credential is invalid");
+    }
+
     public static ListeningException unavailable() {
         return new ListeningException(410, "MEDIA_UNAVAILABLE", "Media is no longer available");
     }
