@@ -3,22 +3,48 @@
 
 ## Stack
 
-Java 21 · Spring Boot 4.1.1 · PostgreSQL 17 · RabbitMQ 3.13 · Nginx 1.27 · Vanilla JS (no framework) · Flyway migrations · JUnit 5 + Mockito · Docker Compose (12 containers).
+Java 21 · Spring Boot 4.1.1 · PostgreSQL 17 · RabbitMQ 3.13 · Nginx 1.27 · Flyway migrations · JUnit 5 + Mockito · Docker Compose (14 containers per `docker-compose.yml`: gateway, RabbitMQ, 6 services, 6 PostgreSQL databases).
+
+Frontend:
+
+- **Primary:** `frontend/` — React 18, TypeScript 5, Vite, Tailwind CSS (see `frontend/package.json`).
+- **Legacy:** `web/` — Vanilla JS (no framework), still maintained.
 
 ## Architecture
 
-- Five bounded contexts: **Identity** (IAM), **Content** (quiz catalog), **Assessment** (exam execution + DDD aggregate), **Interaction** (reviews + activity), **Membership** (plan entitlement).
-- Each service owns its PostgreSQL database; cross-service references are bare UUIDs only.
+- Six bounded contexts: **Identity** (IAM), **Content** (quiz catalog), **Assessment** (exam execution + DDD aggregate), **Interaction** (reviews + activity), **Membership** (plan entitlement), **Vocabulary** (vocabulary study).
+- Database per Service: six PostgreSQL databases, one per service; cross-service references are bare UUIDs only.
 - Layering per service: `entrypoints/core/data/adapters` — reference: `assessment-service/`.
 - Assessment is the most fully layered service (Aggregate, Application Service, Ports). Content and Membership have business logic in Controllers (known gap, see audit).
 - Gateway (Nginx) is the only public entrypoint; internal routes are blocked at gateway level.
 - Transactional Outbox: Assessment grades and publishes `AttemptGraded` → RabbitMQ → Interaction.
 
+## Branching (user-confirmed)
+
+- `develop` is the default development branch; `main` is the integration/release branch.
+- Do not create or switch branches unless explicitly requested.
+- This supersedes any older text in `.agents/` (e.g. `toeic-workspace-rules.md`) that names `main` as the development branch. All other safety rules there remain in force.
+
+## Instruction Sources
+
+Claude Code and Antigravity must read the same sources. `AGENTS.md` is the entry point; `.agents/` holds the detail.
+
+1. `.agents/rules/toeic-workspace-rules.md` — read for **every** task.
+2. `.agents/rules/backend.md` and/or `.agents/rules/frontend.md` — read according to scope.
+3. `.agents/skills/<skill-name>/SKILL.md` — read per the Skill Routing table below.
+4. `.agents/workflows/<name>.md` — read the workflow matching the task (feature-development, frontend-change, debugging, code-review, architecture-review, verification-gate).
+
+Notes:
+
+- Skills here are **instruction files**, not necessarily tools registered in the agent. Where a skill is not registered in the tool, open and follow its `SKILL.md` manually. Do not assume Claude Code has a `toeic-*` skill registered or that a `Skill` call will work.
+- Workflows are step documents, not slash commands. Do not assume an Antigravity workflow or slash command runs automatically in Claude Code; read the file and follow its steps.
+- Precedence: user's explicit instruction > this file > `.agents/`. Where `.agents/` contains outdated architecture or branch information, this file wins (its facts were checked against source, `docker-compose.yml` and `frontend/package.json`). Existing safety rules are never weakened by this precedence.
+- Edit instructions only in `AGENTS.md` or `.agents/`; do not keep per-tool copies.
+
 ## Working Rules
 
-- Use `main` as the default development branch; do not create or switch branches unless explicitly requested.
 - Preserve existing user changes; never reset, clean, or run destructive Git commands.
-- Never use `git add .`; stage only specific, scoped files. Never automatically commit or push.
+- Never use `git add .`; stage only specific, scoped files. Never automatically commit, push, or merge; do so only when the user explicitly allows it.
 - Make small, scoped, independently verifiable changes (prefer one service per task).
 - Read only files relevant to the current task; avoid unnecessary audits and context loading.
 - Run relevant tests before proposing commits for user approval.
@@ -27,10 +53,23 @@ Java 21 · Spring Boot 4.1.1 · PostgreSQL 17 · RabbitMQ 3.13 · Nginx 1.27 · 
 - Never run `docker compose down -v` or delete volumes.
 - Do not expose secrets in logs, diffs, or reports.
 - Avoid repeating tests already verified unless affected by changes.
+- Preserve approved business, architecture, security, and Design System rules.
+
+## Two-Agent Coordination (Claude Code + Antigravity)
+
+- Both agents use the same instruction sources listed above.
+- Never edit the same file, or an unassigned shared scope, at the same time.
+- Every task must state: responsible agent, scope, baseline SHA, acceptance criteria, and quality gates.
+- Cross-review must compare the actual source code and `git diff`; do not trust the other agent's report by default.
+- Label every claim by evidence level:
+  - **source-verified** — confirmed by reading code/config/diff.
+  - **test-verified** — confirmed by a test run (record command, result, SHA).
+  - **runtime-verified** — confirmed against the running system.
+- Commit, push, and merge only with explicit user permission.
 
 ## Skill Routing
 
-Always load `toeic-planning` first to scope the task, and `toeic-verification` last before declaring done.
+Always load `toeic-planning` first to scope the task, and `toeic-verification` last before declaring done. "Load" means read the file at `.agents/skills/<name>/SKILL.md`.
 
 | Task | Skills to load |
 | --- | --- |
@@ -47,7 +86,7 @@ Always load `toeic-planning` first to scope the task, and `toeic-verification` l
 | Full MVP review / audit | `toeic-mvp-guardian` + `toeic-ui-ux` + `toeic-domain-business` + `toeic-architecture-qa` |
 | Any task (end) | `toeic-verification` / `testing-workflow` |
 
-Skills live at `.agents/skills/<name>/SKILL.md`. Load the applicable set for the task; for tasks spanning categories, use their combined set.
+Load the applicable set for the task; for tasks spanning categories, use their combined set.
 
 ## Validation
 
