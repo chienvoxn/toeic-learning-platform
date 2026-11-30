@@ -187,10 +187,12 @@ function ListeningPlayerPageContent() {
   );
 
   const handleReloadTranscript = useCallback(async () => {
-    await Promise.all([
+    const [latest] = await Promise.all([
       transcriptQuery.refetch(),
       lessonQuery.refetch(),
     ]);
+    if (!latest.isSuccess) throw latest.error;
+    return latest.data.version;
   }, [transcriptQuery, lessonQuery]);
 
   if (lessonQuery.isLoading) {

@@ -184,10 +184,13 @@ export function useListeningProgress({
       return;
     }
 
+    let isPlaying = false;
     const offTimeUpdate = adapter.onTimeUpdate(() => {
       syncRefsFromAdapter(adapter);
       isDirtyRef.current = true;
 
+      // Adapters emit time updates while loading metadata and restoring the saved seek.
+      if (!isPlaying) return;
       const now = Date.now();
       if (now - lastSavedAtMsRef.current >= PROGRESS_SAVE_INTERVAL_MS) {
         void persistProgress(false);
@@ -195,6 +198,7 @@ export function useListeningProgress({
     });
 
     const offStateChange = adapter.onStateChange((state) => {
+      isPlaying = state === 'playing';
       if (state === 'paused') {
         syncRefsFromAdapter(adapter);
         isDirtyRef.current = true;

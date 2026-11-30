@@ -189,6 +189,7 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
     await playbackRegistry.stopAll();
     vi.clearAllTimers();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('AT-F02: handles 404 not found and 410 unavailable lesson states without infinite loop', async () => {
@@ -334,8 +335,7 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
 
   it('resumes from saved progress, throttles periodic saves to >=15s, saves on pause/ended/tab-hidden, and handles 503 without interrupting playback', async () => {
     let nowMs = 100_000;
-    const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
-    try {
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
 
     const savedProgress: ListeningProgress = {
       lessonId: 'lesson-mp4-1',
@@ -362,12 +362,14 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
       expect(videoEl.currentTime).toBe(32);
     });
     expect(videoEl.playbackRate).toBe(1.5);
+    expect(mockedPutProgress, JSON.stringify(mockedPutProgress.mock.calls)).not.toHaveBeenCalled();
 
-    // First timeupdate at nowMs=100_000 -> saves (since lastSavedAt=0 -> 100_000 >= 15_000)
+    // The first timeupdate during playback saves the position, including the saved high-water mark.
+    fireEvent.playing(videoEl);
     videoEl.currentTime = 35;
     fireEvent.timeUpdate(videoEl);
     await waitFor(() => expect(mockedPutProgress).toHaveBeenCalledTimes(1));
-    expect(mockedPutProgress).toHaveBeenLastCalledWith('lesson-mp4-1', {
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(1, 'lesson-mp4-1', {
       lastPositionMs: 35_000,
       maxPositionMs: 40_000,
       playbackRate: 1.5,
@@ -375,18 +377,18 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
     });
     expect((mockedPutProgress.mock.calls[0][1] as unknown as Record<string, unknown>).userId).toBeUndefined();
 
-    // Update 10s later -> throttled (must NOT call putProgress)
-    nowMs += 10_000;
+    // An update just below the 15s boundary is throttled.
+    nowMs += 14_999;
     videoEl.currentTime = 45;
     fireEvent.timeUpdate(videoEl);
     expect(mockedPutProgress).toHaveBeenCalledTimes(1);
 
-    // Update 6s later (total 16s >= 15s) -> saves with monotonically increased maxPositionMs=51_000
-    nowMs += 6_000;
+    // At 15s the next update saves and increases maxPositionMs.
+    nowMs += 1;
     videoEl.currentTime = 51;
     fireEvent.timeUpdate(videoEl);
     await waitFor(() => expect(mockedPutProgress).toHaveBeenCalledTimes(2));
-    expect(mockedPutProgress).toHaveBeenLastCalledWith('lesson-mp4-1', {
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(2, 'lesson-mp4-1', {
       lastPositionMs: 51_000,
       maxPositionMs: 51_000,
       playbackRate: 1.5,
@@ -397,35 +399,46 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
     mockedPutProgress.mockRejectedValueOnce(
       new ApiError(503, 'Unavailable', { code: 'DEPENDENCY_UNAVAILABLE', details: null })
     );
+    const pauseSpy = vi.spyOn(videoEl, 'pause').mockImplementation(() => {});
     videoEl.currentTime = 55;
     fireEvent.pause(videoEl);
     await waitFor(() => {
       expect(screen.getByText(/Tạm thời chưa đồng bộ được tiến độ/i)).toBeInTheDocument();
     });
+    expect(pauseSpy).not.toHaveBeenCalled();
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(3, 'lesson-mp4-1', {
+      lastPositionMs: 55_000,
+      maxPositionMs: 55_000,
+      playbackRate: 1.5,
+      ended: false,
+    });
 
     // Tab hidden retries and succeeds
-    Object.defineProperty(document, 'visibilityState', {
-      value: 'hidden',
-      configurable: true,
-    });
+    fireEvent.playing(videoEl);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     videoEl.currentTime = 58;
     fireEvent(document, new Event('visibilitychange'));
-    await waitFor(() => expect(mockedPutProgress).toHaveBeenCalledTimes(4));
+    await waitFor(() => {
+      expect(screen.queryByText(/Tạm thời chưa đồng bộ được tiến độ/i)).not.toBeInTheDocument();
+    });
+    expect(mockedPutProgress).toHaveBeenCalledTimes(4);
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(4, 'lesson-mp4-1', {
+      lastPositionMs: 58_000,
+      maxPositionMs: 58_000,
+      playbackRate: 1.5,
+      ended: false,
+    });
 
     // Ended saves with ended: true
     videoEl.currentTime = 120;
     fireEvent.ended(videoEl);
     await waitFor(() => expect(mockedPutProgress).toHaveBeenCalledTimes(5));
-    expect(mockedPutProgress).toHaveBeenLastCalledWith('lesson-mp4-1', {
+    expect(mockedPutProgress).toHaveBeenNthCalledWith(5, 'lesson-mp4-1', {
       lastPositionMs: 120_000,
       maxPositionMs: 120_000,
       playbackRate: 1.5,
       ended: true,
     });
-
-    } finally {
-      dateNowSpy.mockRestore();
-    }
   });
 
   it('renders plain-text transcript safely (no XSS), seeks via click, edits SRT with STALE_VERSION reload, manages notes & LIMIT_REACHED, and supports A-B loop outside player', async () => {
@@ -475,27 +488,32 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
         segments: [{ startMs: 1000, endMs: 3000, text: 'Updated segment' }],
       });
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu transcript/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Tải lại phiên bản mới nhất/i)).toBeInTheDocument();
+    const saveTranscriptButton = screen.getByRole('button', { name: /Lưu transcript/i });
+    fireEvent.click(saveTranscriptButton);
+    const reloadTranscriptButton = await screen.findByRole('button', { name: /Tải lại phiên bản mới nhất/i });
+    expect(saveTranscriptButton).toBeDisabled();
+    expect(mockedPutTranscript).toHaveBeenNthCalledWith(1, 'lesson-mp4-1', {
+      version: 2,
+      segments: [{ startMs: 1000, endMs: 3000, text: 'Updated segment' }],
     });
 
     mockedGetTranscript.mockResolvedValueOnce({
       version: 3,
       segments: [{ startMs: 0, endMs: 4000, text: 'Reloaded segment' }],
     });
-    fireEvent.click(screen.getByRole('button', { name: /Tải lại phiên bản mới nhất/i }));
-    await waitFor(() => {
-      expect(mockedGetTranscript).toHaveBeenCalledTimes(2);
-    });
+    fireEvent.click(reloadTranscriptButton);
+    await waitFor(() => expect(saveTranscriptButton).toBeEnabled());
+    expect(mockedGetTranscript).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu transcript/i }));
+    fireEvent.click(saveTranscriptButton);
     await waitFor(() => {
-      expect(mockedPutTranscript).toHaveBeenLastCalledWith('lesson-mp4-1', {
+      expect(mockedPutTranscript).toHaveBeenNthCalledWith(2, 'lesson-mp4-1', {
         version: 3,
         segments: [{ startMs: 1000, endMs: 3000, text: 'Updated segment' }],
       });
     });
+    expect(await screen.findByRole('button', { name: /Tua tới .*Updated segment/i })).toBeInTheDocument();
+    expect(mockedPutTranscript).toHaveBeenCalledTimes(2);
 
     // Notes: click timestamp to seek, create note, LIMIT_REACHED, edit note, delete note
     fireEvent.click(screen.getByRole('button', { name: /Tua tới mốc 00:08/i }));
@@ -511,6 +529,8 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
         positionMs: 8000,
         body: 'Ghi chú mới',
       });
+      expect(noteTextarea).toHaveValue('');
+      expect(noteTextarea).toBeEnabled();
     });
 
     mockedCreateNote.mockRejectedValueOnce(
@@ -534,7 +554,7 @@ describe('Wave 10B-4: ListeningPlayerPage MP4 (AT-P21..P23, progress, transcript
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa ghi chú' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa ghi chú' }));
     await waitFor(() => {
       expect(mockedDeleteNote).toHaveBeenCalledWith('note-1');
     });

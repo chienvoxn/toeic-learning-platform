@@ -16,7 +16,7 @@ export interface TranscriptEditorProps {
   version: number;
   isSaving: boolean;
   onSave: (segments: TranscriptSegment[], version: number) => Promise<void>;
-  onReloadLatest: () => Promise<void>;
+  onReloadLatest: () => Promise<number>;
   onCancel: () => void;
 }
 
@@ -53,6 +53,8 @@ export function TranscriptEditor({
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isStaleVersion, setIsStaleVersion] = useState(false);
+  const [isReloading, setIsReloading] = useState(false);
+  const [reloadedVersion, setReloadedVersion] = useState<number | null>(null);
 
   const parsed = useMemo(() => {
     if (!rawText.trim()) {
@@ -83,21 +85,33 @@ export function TranscriptEditor({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitError(null);
-    setIsStaleVersion(false);
-
-    if (!parsed.valid) {
+    if (isSaving || isReloading || isStaleVersion || !parsed.valid) {
       return;
     }
+    setSubmitError(null);
 
     try {
-      await onSave(parsed.segments, version);
+      await onSave(parsed.segments, reloadedVersion ?? version);
     } catch (error) {
       const payload = extractListeningErrorPayload(error);
       if (payload?.code === 'STALE_VERSION' || payload?.status === 409) {
         setIsStaleVersion(true);
       }
       setSubmitError(getListeningErrorMessage(error));
+    }
+  };
+
+  const handleReloadLatest = async () => {
+    setIsReloading(true);
+    try {
+      const latestVersion = await onReloadLatest();
+      setReloadedVersion(latestVersion);
+      setIsStaleVersion(false);
+      setSubmitError(null);
+    } catch (error) {
+      setSubmitError(getListeningErrorMessage(error));
+    } finally {
+      setIsReloading(false);
     }
   };
 
@@ -216,12 +230,8 @@ export function TranscriptEditor({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  void onReloadLatest().then(() => {
-                    setIsStaleVersion(false);
-                    setSubmitError(null);
-                  });
-                }}
+                onClick={() => void handleReloadLatest()}
+                disabled={isReloading}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Tải lại phiên bản mới nhất
@@ -246,7 +256,7 @@ export function TranscriptEditor({
           variant="primary"
           size="sm"
           isLoading={isSaving}
-          disabled={isSaving || !parsed.valid}
+          disabled={isSaving || isReloading || isStaleVersion || !parsed.valid}
         >
           <Save className="h-3.5 w-3.5" aria-hidden="true" />
           Lưu transcript
