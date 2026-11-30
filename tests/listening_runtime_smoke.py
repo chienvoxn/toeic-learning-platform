@@ -1,0 +1,473 @@
+"""Kiểm chứng Listening contract-v1 trên stack cô lập của GitHub Actions."""
+
+import hashlib
+import http.client
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+
+
+IDENTITY = "/ms/v1/identity"
+QUIZZES = "/ms/v1/contents/quizzes"
+LISTENING = "/ms/v1/contents/listening"
+UPLOADS = f"{LISTENING}/media/uploads"
+PERMISSION = "listening:private:write"
+SERVICES = ("gateway", "content-service", "identity-service")
+SECRET_KEYS = (
+    "DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY",
+    "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD",
+)
+UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+TOKEN = re.compile(r"(?:v1|eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+
+
+class CheckFailed(Exception):
+    """Thông báo tĩnh hoặc chỉ chứa dữ liệu đã xác thực an toàn."""
+
+
+def require(condition, message):
+    if not condition:
+        raise CheckFailed(message)
+
+
+def compose(*args, env=None, timeout=45):
+    try:
+        result = subprocess.run(
+            ["docker", "compose", *args], env=env, timeout=timeout,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise CheckFailed(f"Không hoàn tất docker compose {args[0]}") from None
+    require(result.returncode == 0, f"docker compose {args[0]} thoát mã {result.returncode}")
+    return result.stdout
+
+
+class Response:
+    def __init__(self, method, path, response):
+        self.route = f"{method} {path.split('?', 1)[0]}"
+        self.status = response.status
+        self.headers = response.headers
+        # http.client mặc định bỏ qua mọi byte body của HEAD. Đọc trực tiếp
+        # đến byte đầu tiên hoặc EOF để phát hiện nếu server thực sự gửi body.
+        self.body = response.fp.read(1) if method == "HEAD" else response.read()
+
+    def expect(self, *codes):
+        require(self.status in codes, f"{self.route} → HTTP {self.status}, cần {codes}")
+        return self
+
+    def data(self):
+        try:
+            payload = json.loads(self.body)
+        except (ValueError, UnicodeError):
+            raise CheckFailed(f"{self.route} → HTTP {self.status}, body không phải JSON") from None
+        require(isinstance(payload, dict), f"{self.route} → body không phải JSON object")
+        return payload
+
+    def header(self, name, expected):
+        values = self.headers.get_all(name, [])
+        require(values and all(value == expected for value in values),
+                f"{self.route} → HTTP {self.status}, header {name} khác giá trị contract")
+
+
+def request(method, path, *, payload=None, body=None, headers=None, timeout=30):
+    headers = dict(headers or {})
+    if method == "HEAD":
+        headers["Connection"] = "close"
+    if payload is not None:
+        body = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    conn = http.client.HTTPConnection("127.0.0.1", 8088, timeout=timeout)
+    try:
+        # Gateway có thể đóng phía đọc ngay khi trả 413 cho request lớn.
+        try:
+            conn.request(method, path, body=body, headers=headers)
+        except (BrokenPipeError, ConnectionResetError):
+            if path != QUIZZES or method != "POST":
+                raise
+        return Response(method, path, conn.getresponse())
+    except (OSError, http.client.HTTPException) as error:
+        route = path.split("?", 1)[0]
+        raise CheckFailed(f"{method} {route} → lỗi HTTP ({type(error).__name__})") from None
+    finally:
+        conn.close()
+
+
+def wait_for_gateway(path, status, seconds):
+    deadline = time.monotonic() + seconds
+    observed = "chưa kết nối"
+    while time.monotonic() < deadline:
+        try:
+            observed = request("GET", path, timeout=5).status
+            if observed == status:
+                return
+        except CheckFailed:
+            observed = "lỗi kết nối"
+        time.sleep(2)
+    raise CheckFailed(f"GET {path} → cần HTTP {status} trong {seconds}s, lần cuối {observed}")
+
+
+def mp4(size, *, faststart=True):
+    def box(kind, data):
+        return (8 + len(data)).to_bytes(4, "big") + kind + data
+
+    # Fixture chỉ kiểm tra cấu trúc container và truyền byte.
+    ftyp = box(b"ftyp", b"isom\x00\x00\x02\x00isom")
+    moov = box(b"moov", b"")
+    payload_size = size - len(ftyp) - len(moov) - 8
+    pattern = bytes(range(256))
+    mdat = box(b"mdat", pattern * (payload_size // 256) + pattern[:payload_size % 256])
+    return ftyp + (moov + mdat if faststart else mdat + moov)
+
+
+def psql(service, sql):
+    # Các biến POSTGRES_* trong container đến từ Compose và .env của runner.
+    return compose(
+        "exec", "-T", service, "sh", "-c",
+        'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"',
+        "psql", sql,
+    ).strip()
+
+
+def read_cookie(response, media_id):
+    expected_name = "lmt_" + media_id.replace("-", "")
+    for raw in response.headers.get_all("Set-Cookie", []):
+        pair, *parts = raw.split(";")
+        name, _, value = pair.strip().partition("=")
+        if name == expected_name:
+            attributes = {}
+            for part in parts:
+                key, _, attribute = part.strip().partition("=")
+                attributes[key.lower()] = attribute
+            return name, value, attributes
+    raise CheckFailed(f"{response.route} → thiếu Set-Cookie cho media")
+
+
+def failure_logs():
+    try:
+        raw = compose("logs", "--no-color", "--tail=300", *SERVICES)
+    except CheckFailed as error:
+        print(error)
+        return 1
+    for key in SECRET_KEYS:
+        value = os.environ.get(key)
+        if value:
+            raw = raw.replace(value, "[REDACTED]")
+    raw = TOKEN.sub("[REDACTED]", raw)
+    for line in raw.splitlines():
+        # Tắt diễn giải workflow commands trong dữ liệu log của container.
+        print(line.replace("::", "[::]"))
+    return 0
+
+
+class ListeningSmoke:
+    def __init__(self):
+        self.email = f"listening-smoke-{secrets.token_hex(8)}@example.test"
+        self.token = None
+        self.media_id = None
+        self.cookie = None
+        self.query_probe = "smoke_probe=" + secrets.token_hex(8)
+        self.small_mp4 = mp4(5 * 1024 * 1024)
+
+    def authorized(self, method, path, **kwargs):
+        require(self.token, "Thiếu JWT từ R02")
+        headers = {"Authorization": f"Bearer {self.token}", **kwargs.pop("headers", {})}
+        return request(method, path, headers=headers, **kwargs)
+
+    def reserve(self, size):
+        return self.authorized("POST", UPLOADS, payload={
+            "fileName": "fixture.mp4", "contentType": "video/mp4", "sizeBytes": size,
+        })
+
+    def reserved_id(self, size):
+        payload = self.reserve(size).expect(201).data()
+        media_id = payload.get("mediaId", "")
+        require(isinstance(media_id, str) and re.fullmatch(UUID, media_id), "mediaId không phải UUID")
+        require(payload.get("status") == "RESERVED", "Đặt chỗ HTTP 201 thiếu trạng thái RESERVED")
+        require(payload.get("uploadUrl") == f"{UPLOADS}/{media_id}/content", "uploadUrl sai contract")
+        return media_id
+
+    def upload(self, media_id, data):
+        return self.authorized(
+            "PUT", f"{UPLOADS}/{media_id}/content", body=data, timeout=120,
+            headers={"Content-Type": "application/octet-stream", "Content-Length": str(len(data))},
+        )
+
+    def uploaded(self, media_id, data, faststart):
+        result = self.upload(media_id, data).expect(200).data()
+        require(result.get("mediaId") == media_id and result.get("status") == "READY"
+                and result.get("sizeBytes") == len(data), "PUT HTTP 200 thiếu kết quả READY đúng kích thước")
+        require(result.get("faststart") is faststart, "PUT HTTP 200 báo sai faststart")
+        if not faststart:
+            require("NOT_FASTSTART" in result.get("warnings", []), "PUT thiếu cảnh báo NOT_FASTSTART")
+
+    def usage(self):
+        data = self.authorized("GET", f"{LISTENING}/quota").expect(200).data()
+        require(data.get("tier") == "LEARNER" and data.get("limits", {}).get("maxVideos") == 3,
+                "Quota thiếu giới hạn ba video cho LEARNER")
+        usage = data.get("usage", {})
+        used = (usage.get("videoCount"), usage.get("usedBytes"))
+        require(all(type(value) is int and value >= 0 for value in used), "Quota thiếu usage hoặc usage âm")
+        return used
+
+    def media_path(self):
+        require(self.media_id, "Thiếu media READY từ R05")
+        return f"{LISTENING}/media/{self.media_id}/"
+
+    def stream(self, method="GET", byte_range=None, query=""):
+        require(self.cookie, "Thiếu cookie phát từ R08")
+        name, value = self.cookie
+        headers = {"Cookie": f"{name}={value}"}
+        if byte_range is not None:
+            headers["Range"] = byte_range
+        return request(method, self.media_path() + "stream" + query, headers=headers)
+
+    def r01(self):
+        for service, version in (("identity-db", 4), ("content-db", 5)):
+            actual = psql(service, f"SELECT count(*) FROM flyway_schema_history WHERE version='{version}' AND success")
+            require(actual == "1", f"{service} thiếu đúng một migration V{version} thành công")
+        roles = psql("identity-db", "SELECT role_code FROM identity_role_permissions "
+                     f"WHERE permission_code='{PERMISSION}' ORDER BY role_code")
+        require(roles.splitlines() == ["ADMIN", "LEARNER", "TEACHER"], "Thiếu hoặc thừa role Listening")
+        tables = psql("content-db", "SELECT to_regclass('public.listening_media') IS NOT NULL "
+                      "AND to_regclass('public.listening_user_usage') IS NOT NULL")
+        require(tables == "t", "Content thiếu listening_media hoặc listening_user_usage")
+
+    def r02(self):
+        result = request("POST", IDENTITY + "/register", payload={
+            "email": self.email, "displayName": "Listening Runtime Smoke",
+            "password": os.environ["SMOKE_LEARNER_PASSWORD"],
+        }).expect(200, 201).data()
+        token = result.get("accessToken")
+        require(isinstance(token, str) and TOKEN.fullmatch(token), "Đăng ký thiếu JWT")
+        self.token = token
+        require(result.get("user", {}).get("role") == "LEARNER", "Đăng ký không tạo LEARNER")
+        access = self.authorized("GET", IDENTITY + "/rbac/me").expect(200).data()
+        require(PERMISSION in access.get("permissions", []), "RBAC thiếu listening:private:write")
+
+    def r03(self):
+        response = request("GET", QUIZZES).expect(200)
+        response.header("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.header("X-Frame-Options", "DENY")
+        response.header("X-Content-Type-Options", "nosniff")
+
+    def r04(self):
+        path = f"{LISTENING}/internal/lessons/00000000-0000-0000-0000-000000000000/access"
+        response = request("GET", path).expect(404)
+        # Content trả JSON cho lỗi API, còn return 404 của Nginx dùng trang lỗi HTML.
+        require(response.headers.get_content_type() == "text/html"
+                and response.headers.get("Server", "").startswith("nginx"),
+                "Route nội bộ HTTP 404 thiếu dấu hiệu trang lỗi Nginx")
+
+    def r05(self):
+        size = len(self.small_mp4)
+        require(self.usage() == (0, 0), "Learner mới có usage khác 0")
+        media_id = self.reserved_id(size)
+        self.uploaded(media_id, self.small_mp4, True)
+        self.media_id = media_id
+        result = self.authorized("GET", f"{LISTENING}/media/{media_id}").expect(200).data()
+        require(result.get("status") == "READY" and result.get("sizeBytes") == size
+                and result.get("faststart") is True, "GET media thiếu trạng thái READY, kích thước hoặc faststart")
+        require(self.usage() == (1, size), "Usage sau upload 5 MiB sai")
+
+    def r06(self):
+        size = 30 * 1024 * 1024
+        media_id = self.reserved_id(size)
+        self.uploaded(media_id, mp4(size, faststart=False), False)
+        response = request("POST", QUIZZES, body=bytes(26 * 1024 * 1024),
+                           headers={"Content-Type": "application/octet-stream"}).expect(413)
+        require(response.headers.get_content_type() == "text/html",
+                "POST quiz HTTP 413 thiếu dấu hiệu trang lỗi Nginx")
+
+    def r07(self):
+        before = self.usage()
+        html = b"<!doctype html><html><body>Not an MP4</body></html>"
+        media_id = self.reserved_id(len(html))
+        require(self.usage() == (before[0] + 1, before[1] + len(html)), "Đặt chỗ chưa tính quota")
+        result = self.upload(media_id, html).expect(415).data()
+        require(result.get("code") == "INVALID_MP4" and result.get("details", {}).get("reason") == "BAD_FTYP",
+                "PUT HTML → HTTP 415, thiếu INVALID_MP4/BAD_FTYP")
+        result = self.authorized("GET", f"{LISTENING}/media/{media_id}").expect(200).data()
+        require(result.get("status") == "REJECTED", "Media HTML chưa chuyển REJECTED")
+        require(self.usage() == before, "Quota chưa hoàn sau khi từ chối HTML")
+
+    def r08(self):
+        response = self.authorized("POST", self.media_path() + "playback").expect(200)
+        name, value, attrs = read_cookie(response, self.media_id)
+        require(value, "Cookie phát rỗng")
+        self.cookie = (name, value)
+        require("httponly" in attrs and attrs.get("samesite", "").lower() == "strict"
+                and attrs.get("path") == self.media_path() and "secure" not in attrs,
+                "Cookie phát có thuộc tính HttpOnly, SameSite, Path hoặc Secure sai")
+        age = attrs.get("max-age", "")
+        require(age.isdecimal() and 0 < int(age) <= 300, "Cookie phát có Max-Age ngoài 1–300")
+        require(value.encode() not in response.body, "Body playback chứa giá trị cookie")
+        stream = response.data().get("stream", {})
+        require(stream.get("credential") == "COOKIE" and stream.get("url") == self.media_path() + "stream",
+                "Phản hồi playback thiếu credential COOKIE hoặc stream URL sai")
+
+    def r09(self):
+        path = self.media_path() + "stream"
+        request("GET", path).expect(401)
+        self.authorized("GET", path).expect(401)
+        response = self.stream(query="?" + self.query_probe).expect(200)
+        response.header("Content-Type", "video/mp4")
+        response.header("Accept-Ranges", "bytes")
+        response.header("X-Content-Type-Options", "nosniff")
+        response.header("Content-Length", str(len(self.small_mp4)))
+        digest = hashlib.sha256(self.small_mp4).hexdigest()
+        response.header("ETag", '"' + digest[:16] + '"')
+        require("private" in response.headers.get("Cache-Control", ""), "Stream thiếu Cache-Control private")
+        require(hashlib.sha256(response.body).hexdigest() == digest, "SHA-256 của stream khác fixture MP4")
+
+    def r10(self):
+        size = len(self.small_mp4)
+        for header, start, end in (("bytes=0-99", 0, 99), ("bytes=-50", size - 50, size - 1)):
+            response = self.stream(byte_range=header).expect(206)
+            response.header("Content-Range", f"bytes {start}-{end}/{size}")
+            response.header("Content-Length", str(end - start + 1))
+            require(response.body == self.small_mp4[start:end + 1], f"Byte của Range {header} sai")
+        for header in (f"bytes={size}-", "bytes=0-10,20-30"):
+            self.stream(byte_range=header).expect(416).header("Content-Range", f"bytes */{size}")
+        full = self.stream(byte_range="abc").expect(200)
+        require(hashlib.sha256(full.body).digest() == hashlib.sha256(self.small_mp4).digest(),
+                "Range sai cú pháp không trả toàn bộ MP4")
+        head = self.stream(method="HEAD").expect(200)
+        head.header("Content-Length", str(size))
+        require(not head.body, "HEAD stream trả body")
+
+    def r11(self):
+        response = self.authorized("DELETE", self.media_path() + "playback").expect(204)
+        _, value, attrs = read_cookie(response, self.media_id)
+        require(not value and attrs.get("path") == self.media_path() and attrs.get("max-age") == "0",
+                "Cookie xóa có value, Path hoặc Max-Age sai")
+
+    def r12(self):
+        # Tái sử dụng các media đã charge trong R05 và R06, bổ sung các slot còn trống.
+        before_count, before_bytes = self.usage()
+        reserved = []
+        size = len(self.small_mp4)
+        for _ in range(3 - before_count):
+            reserved.append(self.reserved_id(size))
+        full = (3, before_bytes + len(reserved) * size)
+        require(self.usage() == full, "Không đạt đúng ba slot charged")
+        result = self.reserve(size).expect(409).data()
+        require(result.get("code") == "QUOTA_EXCEEDED" and result.get("details", {}).get("limit") == "VIDEO_COUNT",
+                "Đặt chỗ thứ tư → HTTP 409, thiếu QUOTA_EXCEEDED/VIDEO_COUNT")
+        require(self.usage() == full, "Đặt chỗ thứ tư làm đổi usage")
+        require(self.media_id or reserved, "Thiếu media có kích thước đã biết để thử DELETE")
+        media_id = self.media_id or reserved[0]
+        path = f"{LISTENING}/media/{media_id}"
+        self.authorized("DELETE", path).expect(204)
+        freed = (2, full[1] - size)
+        require(self.usage() == freed, "DELETE không hoàn đúng một slot và số byte")
+        self.authorized("DELETE", path).expect(204, 404)
+        require(self.usage() == freed, "DELETE lần hai làm đổi usage")
+        self.reserved_id(size)
+        require(self.usage() == full, "Usage sau đặt chỗ lại sai")
+
+    def r13(self):
+        result = compose(
+            "exec", "-T", "content-service", "sh", "-ec",
+            'dir=/var/toeic/listening; test "$(id -u)" = 10001; ls -ldn "$dir"; '
+            'probe=$(mktemp "$dir/.smoke-XXXXXX"); rm -- "$probe"',
+        )
+        require(re.search(r"^d\S+\s+\d+\s+10001\s+.* /var/toeic/listening\s*$", result, re.MULTILINE),
+                "Listening volume không thuộc UID 10001")
+
+    def r14(self):
+        logs = compose("logs", "--no-color", *SERVICES)
+        require(self.token and self.cookie, "Thiếu JWT hoặc cookie đã phát để kiểm tra log")
+        values = {key: os.environ.get(key) for key in SECRET_KEYS}
+        values.update({"JWT learner": self.token, "cookie phát": self.cookie[1]})
+        for label, value in values.items():
+            require(value, f"Thiếu giá trị kiểm tra cho {label}")
+            require(value not in logs, f"Log chứa giá trị nhạy cảm ({label})")
+        media_lines = [line for line in logs.splitlines()
+                       if re.match(r"^gateway(?:-\d+)?\s*\|", line)
+                       and f" {LISTENING}/media/" in line]
+        require(any(f'"GET {self.media_path()}stream" 200 ' in line for line in media_lines),
+                "Thiếu access log Gateway cho GET stream HTTP 200")
+        require(all("?" not in line and self.query_probe not in line
+                    and not re.search(r"cookie", line, re.IGNORECASE) for line in media_lines),
+                "Log media Gateway chứa query string hoặc Cookie")
+
+    def r15(self):
+        require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
+        args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
+        compose(*args, env={**os.environ, "LISTENING_ENABLED": "false", "LISTENING_MEDIA_SIGNING_KEY": ""},
+                timeout=90)
+        wait_for_gateway(QUIZZES, 200, 120)
+        self.reserve(len(self.small_mp4)).expect(404)
+        # R16 chỉ dùng Identity. Giữ container Content để lấy log trước khi dọn stack.
+
+    def r16(self):
+        invalid = {"email": self.email, "password": "incorrect-" + secrets.token_hex(8)}
+        statuses = []
+        start = time.monotonic()
+        for _ in range(20):
+            response = request("POST", IDENTITY + "/login", payload=invalid).expect(401, 429)
+            statuses.append(response.status)
+            if response.status == 429:
+                require(response.data().get("code") == "RATE_LIMITED", "Login HTTP 429 thiếu RATE_LIMITED")
+                if statuses.count(429) == 1:
+                    self.authorized("GET", IDENTITY + "/me").expect(200)
+        require(401 in statuses and 429 in statuses and statuses.index(401) < statuses.index(429),
+                f"Login cần 401 trước 429, nhận {statuses.count(401)} mã 401 và {statuses.count(429)} mã 429")
+        require(time.monotonic() - start <= 10, "20 request login vượt cửa sổ kiểm tra 10 giây")
+
+
+CHECKS = (
+    ("R01", "Flyway V4/V5, ba role và hai bảng Listening"),
+    ("R02", "Đăng ký learner, JWT và RBAC qua Gateway"),
+    ("R03", "Ba header bảo mật Gateway"),
+    ("R04", "Gateway chặn route nội bộ"),
+    ("R05", "Upload 5 MiB, READY, faststart và usage"),
+    ("R06", "Media 30 MiB được nhận, quiz 26 MiB trả 413"),
+    ("R07", "HTML bị từ chối, REJECTED và hoàn quota"),
+    ("R08", "Cookie phát đúng thuộc tính và vắng trong body"),
+    ("R09", "Stream xác thực bằng cookie, đúng header và SHA-256"),
+    ("R10", "Range, suffix, 416, Range sai cú pháp và HEAD"),
+    ("R11", "Xóa cookie phát với cùng Path và Max-Age=0"),
+    ("R12", "Ba slot, slot thứ tư bị chặn và hoàn quota đúng một lần"),
+    ("R13", "UID 10001 tạo và xóa tệp trên named volume"),
+    ("R14", "Log không chứa bí mật, query string hay Cookie"),
+    ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
+    ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
+)
+
+
+def main():
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("Smoke test chỉ dành cho GitHub Actions.")
+        return 1
+    if sys.argv[1:] == ["--failure-logs"]:
+        return failure_logs()
+
+    test = ListeningSmoke()
+    rows = ["| ID | Kết quả | Chi tiết |", "| --- | --- | --- |"]
+    failed = False
+    for check_id, description in CHECKS:
+        status = "PASS"
+        try:
+            getattr(test, check_id.lower())()
+        except CheckFailed as error:
+            status, description = "FAIL", str(error)
+        except Exception as error:
+            # Không in exception/traceback tùy ý vì có thể chứa payload hoặc credential.
+            status, description = "FAIL", f"Lỗi kiểm tra ({type(error).__name__})"
+        failed |= status == "FAIL"
+        row = f"| {check_id} | {status} | {description} |"
+        rows.append(row)
+        print(row, flush=True)
+
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+        summary.write("## Listening runtime smoke\n\n" + "\n".join(rows) + "\n")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

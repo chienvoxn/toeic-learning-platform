@@ -271,3 +271,62 @@ jobs:
           grep -A 2 -F 'location ^~ /ms/v1/contents/listening/internal/ {' "$config" | grep -E '^[[:space:]]+return 404;$'
           grep -E '^[[:space:]]*log_format[[:space:]]+listening_media[[:space:]]' "$config" |
             grep -Fx "    log_format listening_media '\$remote_addr [\$time_local] \"\$request_method \$uri\" \$status \$body_bytes_sent';"
+
+  listening-runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare isolated runner configuration
+        shell: bash
+        run: |
+          umask 077
+          cp .env.example .env
+          for key in JWT_SECRET INTERNAL_SERVICE_KEY DB_PASSWORD LISTENING_MEDIA_SIGNING_KEY SMOKE_LEARNER_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            printf '::add-mask::%s\n' "$value"
+            printf '%s=%s\n' "$key" "$value" >> "$GITHUB_ENV"
+            if [[ "$key" != SMOKE_LEARNER_PASSWORD ]]; then
+              sed -i "/^${key}=/d" .env
+              printf '%s=%s\n' "$key" "$value" >> .env
+            fi
+          done
+          sed -i '/^LISTENING_ENABLED=/d; /^LISTENING_MEDIA_HOST_DIR=/d' .env
+          printf 'LISTENING_ENABLED=true\nLISTENING_MEDIA_HOST_DIR=\n' >> .env
+
+      - name: Build and start the minimal Compose stack
+        run: |
+          docker compose up -d --no-deps --wait --wait-timeout 120 identity-db content-db
+          docker compose up -d --build --no-deps identity-db content-db identity-service content-service gateway
+
+      - name: Wait for Content and Identity through Gateway
+        shell: bash
+        run: |
+          deadline=$((SECONDS + 300))
+          while (( SECONDS < deadline )); do
+            quiz_status="$(curl -s --max-time 4 -o /dev/null -w '%{http_code}' \
+              http://127.0.0.1:8088/ms/v1/contents/quizzes || true)"
+            identity_status="$(curl -s --max-time 4 -o /dev/null -w '%{http_code}' \
+              http://127.0.0.1:8088/ms/v1/identity/me || true)"
+            if [[ "$quiz_status" == 200 && "$identity_status" == 401 ]]; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Gateway readiness timed out (quizzes=$quiz_status, identity/me=$identity_status)"
+          exit 1
+
+      - name: Run Listening runtime smoke
+        run: python3 tests/listening_runtime_smoke.py
+
+      - name: Collect redacted runtime diagnostics
+        if: failure()
+        run: |
+          docker compose ps
+          python3 tests/listening_runtime_smoke.py --failure-logs
+
+      - name: Stop the isolated stack
+        if: always()
+        run: docker compose down
