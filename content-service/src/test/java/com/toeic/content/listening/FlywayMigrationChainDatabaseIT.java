@@ -106,7 +106,7 @@ class FlywayMigrationChainDatabaseIT {
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
         List<Map<String, Object>> history = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
         assertThat(history).hasSize(8);
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
@@ -130,7 +130,7 @@ class FlywayMigrationChainDatabaseIT {
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
         List<Map<String, Object>> beforeHistory = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
         assertThat(beforeHistory).hasSize(7);
 
         UUID ownerId = UUID.randomUUID();
@@ -160,7 +160,7 @@ class FlywayMigrationChainDatabaseIT {
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
         assertThat(afterHistory).hasSize(8);
         for (int i = 0; i < 7; i++) {
             assertThat(afterHistory.get(i)).isEqualTo(beforeHistory.get(i));
@@ -197,7 +197,7 @@ class FlywayMigrationChainDatabaseIT {
                 .setControllerAdvice(new ListeningErrors())
                 .build();
 
-        String learnerToken = "Bearer " + auth.issueToken(UUID.randomUUID(), "learner@example.com", "LEARNER");
+        String learnerToken = "Bearer " + auth.issue(UUID.randomUUID(), "LEARNER");
         mvc.perform(get(LESSONS + "/" + catalogLessonId).header("Authorization", learnerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasExercises").value(false))

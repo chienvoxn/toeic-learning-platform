@@ -28,7 +28,7 @@ class FlywayMigrationChainDatabaseIT {
 
     // Baseline V1..V3 tại SHA 410ebb80 (sẽ được khóa chính xác theo flyway_schema_history trên PostgreSQL CI)
     private static final List<BaselineEntry> BASELINE_V1_V3 = List.of(
-            new BaselineEntry("1", "interactions", 0),
+            new BaselineEntry("1", "interactions", 2145479901),
             new BaselineEntry("2", "activities", 0),
             new BaselineEntry("3", "listening progress", 0)
     );
@@ -78,7 +78,7 @@ class FlywayMigrationChainDatabaseIT {
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
         List<Map<String, Object>> history = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
         assertThat(history).hasSize(4);
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
@@ -102,7 +102,7 @@ class FlywayMigrationChainDatabaseIT {
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
         List<Map<String, Object>> beforeHistory = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
         assertThat(beforeHistory).hasSize(3);
 
         UUID userId = UUID.randomUUID();
@@ -124,7 +124,7 @@ class FlywayMigrationChainDatabaseIT {
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history ORDER BY installed_rank");
+                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
         assertThat(afterHistory).hasSize(4);
         for (int i = 0; i < 3; i++) {
             assertThat(afterHistory.get(i)).isEqualTo(beforeHistory.get(i));
