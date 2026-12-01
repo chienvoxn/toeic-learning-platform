@@ -80,7 +80,7 @@ function mount(path = edit) {
 
 const titleInput = () => screen.getByRole('textbox', { name: 'Tiêu đề bài nghe' });
 const change = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name, exact: true }));
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const heading = () => screen.findByRole('heading', { name: 'Chỉnh sửa bài nghe' });
 const youtubeTab = () => fireEvent.mouseDown(screen.getByRole('tab', { name: 'Liên kết YouTube' }), { button: 0, ctrlKey: false });
 const youtubeInput = () => screen.getByRole('textbox', { name: 'Địa chỉ video YouTube' });
