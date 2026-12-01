@@ -129,7 +129,7 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
@@ -149,6 +149,7 @@ jobs:
           verify_report ListeningCatalogDatabaseIntegrationTest 14
           verify_report ListeningModerationDatabaseIntegrationTest 10
           verify_report ListeningExerciseDatabaseIntegrationTest 16
+          verify_report FlywayMigrationChainDatabaseIT 4
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests
@@ -189,7 +190,7 @@ jobs:
           TOEIC_INTERACTION_TEST_DB_USER: test
           TOEIC_INTERACTION_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest
+        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
 
       - name: Verify both Interaction Listening reports without failures or skips
         run: |
@@ -208,6 +209,7 @@ jobs:
           }
           verify_report InteractionListeningDatabaseIntegrationTest 12
           verify_report InteractionExerciseDatabaseIntegrationTest 28
+          verify_report FlywayMigrationChainDatabaseIT 4
 
 
   vocabulary-database-integration:
