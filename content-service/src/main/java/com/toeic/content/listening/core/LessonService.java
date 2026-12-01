@@ -207,6 +207,9 @@ public final class LessonService {
             lessons.lockOwner(owner);
             Lesson old = owned(owner, id, true);
             requireMetadataEditable(old, version, mediaId, youtubeUrl);
+            if (CATALOG.equals(old.scope()) && old.status() == LessonPlaybackState.PUBLISHED) {
+                requireTopicAndLevel(metadata);
+            }
             Source source = requested == null ? old.source() : requested;
             if (requested != null) {
                 attach(owner, id, source);
@@ -243,12 +246,7 @@ public final class LessonService {
             if (action == Transition.PUBLISH) {
                 Metadata meta = old.metadata();
                 validate(meta);
-                if (meta.topic() == null) {
-                    throw invalid("topic");
-                }
-                if (meta.level() == null) {
-                    throw invalid("level");
-                }
+                requireTopicAndLevel(meta);
                 if (old.rightsConfirmedAt() == null) {
                     throw invalid("rightsConfirmed");
                 }
@@ -482,6 +480,15 @@ public final class LessonService {
             throw invalid("topic");
         }
         if (level != null && !LEVELS.contains(level)) {
+            throw invalid("level");
+        }
+    }
+
+    private static void requireTopicAndLevel(Metadata metadata) {
+        if (metadata.topic() == null) {
+            throw invalid("topic");
+        }
+        if (metadata.level() == null) {
             throw invalid("level");
         }
     }

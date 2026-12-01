@@ -146,7 +146,7 @@ jobs:
           }
           verify_report ListeningMediaDatabaseIntegrationTest 31
           verify_report ListeningLessonDatabaseIntegrationTest 15
-          verify_report ListeningCatalogDatabaseIntegrationTest 11
+          verify_report ListeningCatalogDatabaseIntegrationTest 12
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

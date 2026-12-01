@@ -137,7 +137,7 @@ class ListeningCatalogDatabaseIntegrationTest {
     }
 
     @Test
-    void draftRequiresTopicAndLevelOnlyAtPublish() throws Exception {
+    void draftMayOmitTopicAndLevelUntilPublish() throws Exception {
         // AT-L13
         UUID id = createUpload(ready(owner), "Travel practice", "CATALOG");
         expectError(action(id, "publish", 0, teacherJwt), 400, "VALIDATION_FAILED")
@@ -151,6 +151,29 @@ class ListeningCatalogDatabaseIntegrationTest {
         action(id, "publish", 2, teacherJwt).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PUBLISHED")).andExpect(jsonPath("$.version").value(3))
                 .andExpect(jsonPath("$.publishedAt").value(clock.instant().toString()));
+    }
+
+    @Test
+    void publishedCatalogCannotLoseTopicOrLevel() throws Exception {
+        UUID id = createUpload(ready(owner), "Classified lesson", "CATALOG");
+        publish(id, metadata(0, "Classified lesson"));
+
+        expectError(update(id, teacherJwt, JSON.readTree("""
+                {"version":2,"title":"Without topic","topic":null,"level":"BEGINNER"}
+                """)), 400, "VALIDATION_FAILED").andExpect(jsonPath("$.details.field").value("topic"));
+        expectError(update(id, teacherJwt, JSON.readTree("""
+                {"version":2,"title":"Without level","topic":"TRAVEL","level":null}
+                """)), 400, "VALIDATION_FAILED").andExpect(jsonPath("$.details.field").value("level"));
+        expectError(update(id, teacherJwt, Map.of("version", 2, "title", "Without classification")),
+                400, "VALIDATION_FAILED").andExpect(jsonPath("$.details.field").value("topic"));
+
+        mvc.perform(auth(get(path(id)), teacherJwt)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2)).andExpect(jsonPath("$.title").value("Classified lesson"));
+        mvc.perform(get(LESSONS).param("topic", "TRAVEL").param("level", "BEGINNER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(id.toString()));
+        update(id, teacherJwt, metadata(2, "Updated classified lesson")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.status").value("PUBLISHED"));
     }
 
     @Test
