@@ -46,6 +46,7 @@ const QuizEditPage = lazy(() => import('@/pages/teacher/QuizEditPage').then(m =>
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
 const AdminQuizzesPage = lazy(() => import('@/pages/admin/AdminQuizzesPage').then(m => ({ default: m.AdminQuizzesPage })));
+const AdminListeningPage = lazy(() => import('@/pages/admin/listening/AdminListeningPage').then(m => ({ default: m.AdminListeningPage })));
 
 const ExamScreenPage = lazy(() => import('@/pages/exam/ExamScreenPage').then(m => ({ default: m.ExamScreenPage })));
 
@@ -162,6 +163,7 @@ export const router = createBrowserRouter([
       { path: 'dashboard', element: <AdminDashboardPage /> },
       { path: 'users', element: <AdminUsersPage /> },
       { path: 'quizzes', element: <AdminQuizzesPage /> },
+      { path: 'listening', element: <AdminListeningPage /> },
     ],
   },
 
