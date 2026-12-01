@@ -139,7 +139,7 @@ class ListeningLessonDatabaseIntegrationTest {
                     : YoutubeVideoStatusChecker.Result.denied(YoutubeVideoStatusChecker.Reason.MADE_FOR_KIDS);
         };
         var service = new LessonService(lessons, lessons, mediaRepository, media, checker,
-                youtubeEnabled, maxLessons, writes, reads, clock);
+                youtubeEnabled, maxLessons, 200, 20, writes, reads, clock);
         mvc = MockMvcBuilders.standaloneSetup(new LessonController(auth, service, tokens, settings, serviceKey),
                 new ListeningController(auth, media, mediaPlayback, tokens, store, settings))
                 .setControllerAdvice(new ListeningErrors()).build();
@@ -186,16 +186,15 @@ class ListeningLessonDatabaseIntegrationTest {
     }
 
     @Test
-    void requiresRightsAndRejectsCatalogInThisWave() throws Exception {
-        // AT-L04, AT-A02 overridden by section 0.2.2
+    void requiresRightsAndRejectsCatalogWithoutContentWrite() throws Exception {
+        // AT-L04 and AT-A02
         UUID mediaId = ready(owner);
         mvc.perform(body(post(LESSONS), ownerJwt, uploadBody(mediaId, false, "PRIVATE")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.field").value("rightsConfirmed"));
         mvc.perform(body(post(LESSONS), ownerJwt, uploadBody(mediaId, true, "PRIVATE").replace("true", "\"true\"")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.field").value("rightsConfirmed"));
         mvc.perform(body(post(LESSONS), ownerJwt, uploadBody(mediaId, true, "CATALOG")))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.details.field").value("scope"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
