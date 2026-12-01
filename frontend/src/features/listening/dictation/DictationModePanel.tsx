@@ -263,17 +263,13 @@ export function DictationModePanel({
 
       <CardContent className="space-y-4">
         {sessionError ? (
-          <div role="alert">
-            <Alert type="error" title="Phiên chép chính tả đã kết thúc">
-              <p>{sessionError}</p>
-            </Alert>
-          </div>
+          <Alert type="error" title="Phiên chép chính tả đã kết thúc">
+            <p>{sessionError}</p>
+          </Alert>
         ) : playableSegments.length === 0 ? (
-          <div role="alert">
-            <Alert type="warning" title="Không có đoạn hợp lệ">
-              <p>Không có đoạn transcript nào nằm trong thời lượng của bài nghe.</p>
-            </Alert>
-          </div>
+          <Alert type="warning" title="Không có đoạn hợp lệ">
+            <p>Không có đoạn transcript nào nằm trong thời lượng của bài nghe.</p>
+          </Alert>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
