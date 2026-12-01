@@ -1081,7 +1081,7 @@ class InteractionExerciseDatabaseIntegrationTest {
         request("POST", attempt(attemptOfUserA) + "/submit", readOnlyJwt, VALID)
                 .error(403, "FORBIDDEN");
         assertThat(jdbc.queryForObject(
-                "SELECT count(*) FROM listening_exercise_attempts WHERE id = ? AND status = 'IN_PROGRESS'",
+                "SELECT count(*) FROM listening_exercise_attempts WHERE attempt_id = ? AND status = 'IN_PROGRESS'",
                 Long.class, attemptOfUserA))
                 .isEqualTo(1L);
         assertThat(jdbc.queryForObject(
