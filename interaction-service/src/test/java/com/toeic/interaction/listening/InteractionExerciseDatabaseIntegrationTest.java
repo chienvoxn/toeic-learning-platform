@@ -1031,12 +1031,44 @@ class InteractionExerciseDatabaseIntegrationTest {
         stats();
     }
 
+    @Test
+    void writeEndpointsRequireInteractionWritePermission() throws Exception {
+        String readOnlyJwt = jwtWithoutWritePermission();
+        CONTENT_CALLS.set(0);
+        request("POST", BASE + "/lessons/" + UUID.randomUUID() + "/attempts", readOnlyJwt, null)
+                .error(403, "FORBIDDEN");
+        assertThat(CONTENT_CALLS.get()).isZero();
+        assertThat(attemptCount("")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_exercise_answers", Integer.class)).isZero();
+
+        UUID attemptId = start(UUID.randomUUID()).expect(201).id();
+        CONTENT_CALLS.set(0);
+        request("POST", attempt(attemptId) + "/submit", readOnlyJwt, VALID)
+                .error(403, "FORBIDDEN");
+        assertThat(CONTENT_CALLS.get()).isZero();
+        assertThat(attemptCount("WHERE status='IN_PROGRESS'")).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM listening_exercise_answers WHERE is_correct IS NOT NULL", Integer.class))
+                .isZero();
+
+        submit(attemptId, VALID).expect(200);
+    }
+
     private static String expiredJwt() throws Exception {
+        return signedJwt(0, 1);
+    }
+
+    private static String jwtWithoutWritePermission() throws Exception {
+        return signedJwt(INITIAL_TIME.getEpochSecond(), INITIAL_TIME.plusSeconds(3600).getEpochSecond());
+    }
+
+    private static String signedJwt(long iat, long exp) throws Exception {
         String[] token = jwtA.substring(7).split("\\.");
         var encoder = Base64.getUrlEncoder().withoutPadding();
         var claims = JSON.createObjectNode()
                 .put("iss", "toeic-identity").put("aud", "toeic-services")
-                .put("sub", USER_A.toString()).put("iat", 0).put("exp", 1);
+                .put("sub", USER_A.toString()).put("role", "LEARNER")
+                .put("iat", iat).put("exp", exp);
         String unsigned = token[0] + "." + encoder.encodeToString(JSON.writeValueAsBytes(claims));
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));

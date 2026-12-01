@@ -1,6 +1,7 @@
 package com.toeic.interaction.listening.entrypoints;
 
 import com.toeic.interaction.adapters.security.IdentityClient;
+import com.toeic.interaction.adapters.security.TokenService.Actor;
 import com.toeic.interaction.listening.core.ExerciseResults.Detail;
 import com.toeic.interaction.listening.core.ExerciseResults.HistoryItem;
 import com.toeic.interaction.listening.core.ExerciseResults.InProgress;
@@ -48,7 +49,7 @@ public class ExerciseController {
 
     @PostMapping("/lessons/{lessonId}/attempts")
     ResponseEntity<InProgress> start(HttpServletRequest request, @PathVariable String lessonId) {
-        UUID userId = userId(request);
+        UUID userId = writeUserId(request);
         var result = exercises.start(userId, ListeningController.parseUuid(lessonId, "lessonId"));
         return ResponseEntity.status(result.created() ? 201 : 200).body(result.attempt());
     }
@@ -61,7 +62,7 @@ public class ExerciseController {
 
     @PostMapping("/attempts/{attemptId}/submit")
     Summary submit(HttpServletRequest request, @PathVariable String attemptId) {
-        UUID userId = userId(request);
+        UUID userId = writeUserId(request);
         return exercises.submit(userId, ListeningController.parseUuid(attemptId, "attemptId"),
                 () -> selections(request));
     }
@@ -79,12 +80,24 @@ public class ExerciseController {
         return exercises.statistics(userId(request));
     }
 
-    private UUID userId(HttpServletRequest request) {
+    private Actor actor(HttpServletRequest request) {
         try {
-            return identity.actor(request.getHeader(HttpHeaders.AUTHORIZATION)).userId();
+            return identity.actor(request.getHeader(HttpHeaders.AUTHORIZATION));
         } catch (ResponseStatusException e) {
             throw ListeningException.unauthorized("Authentication is required");
         }
+    }
+
+    private UUID userId(HttpServletRequest request) {
+        return actor(request).userId();
+    }
+
+    private UUID writeUserId(HttpServletRequest request) {
+        Actor actor = actor(request);
+        if (!actor.can("interaction:write")) {
+            throw ListeningException.forbidden("Missing permission interaction:write");
+        }
+        return actor.userId();
     }
 
     private List<Selection> selections(HttpServletRequest request) {

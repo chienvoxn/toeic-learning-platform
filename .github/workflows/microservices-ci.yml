@@ -207,7 +207,7 @@ jobs:
             ' "$report" || { echo "Expected at least $minimum tests in $class with 0 failures, errors, and skips."; exit 1; }
           }
           verify_report InteractionListeningDatabaseIntegrationTest 12
-          verify_report InteractionExerciseDatabaseIntegrationTest 27
+          verify_report InteractionExerciseDatabaseIntegrationTest 28
 
 
   vocabulary-database-integration:
