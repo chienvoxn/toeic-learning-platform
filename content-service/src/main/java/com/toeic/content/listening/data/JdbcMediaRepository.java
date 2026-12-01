@@ -42,6 +42,31 @@ public final class JdbcMediaRepository implements MediaRepository {
     }
 
     @Override
+    public Account upsertQuotaOverrides(UUID userId, boolean setMaxVideos, Integer maxVideos,
+                                        boolean setMaxFileBytes, Long maxFileBytes,
+                                        boolean setMaxTotalBytes, Long maxTotalBytes, Instant now) {
+        jdbc.update("""
+                INSERT INTO listening_user_usage
+                    (user_id, max_videos_override, max_file_bytes_override, max_total_bytes_override, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    max_videos_override = CASE WHEN ? THEN EXCLUDED.max_videos_override ELSE listening_user_usage.max_videos_override END,
+                    max_file_bytes_override = CASE WHEN ? THEN EXCLUDED.max_file_bytes_override ELSE listening_user_usage.max_file_bytes_override END,
+                    max_total_bytes_override = CASE WHEN ? THEN EXCLUDED.max_total_bytes_override ELSE listening_user_usage.max_total_bytes_override END,
+                    updated_at = EXCLUDED.updated_at
+                """,
+                userId,
+                setMaxVideos ? maxVideos : null,
+                setMaxFileBytes ? maxFileBytes : null,
+                setMaxTotalBytes ? maxTotalBytes : null,
+                timestamp(now),
+                setMaxVideos,
+                setMaxFileBytes,
+                setMaxTotalBytes);
+        return account(userId);
+    }
+
+    @Override
     public void adjust(UUID userId, int videos, long bytes, Instant now) {
         int updated = jdbc.update("""
                 UPDATE listening_user_usage SET video_count = video_count + ?, used_bytes = used_bytes + ?,
