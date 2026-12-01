@@ -144,7 +144,7 @@ public final class ListeningController {
 
     @DeleteMapping("/media/{mediaId}/playback")
     ResponseEntity<Void> revoke(HttpServletRequest request, @PathVariable UUID mediaId) {
-        media.owned(requireActor(request).userId(), mediaId);
+        authenticated(auth, request);
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(request, mediaId, "", 0)).build();
     }
 

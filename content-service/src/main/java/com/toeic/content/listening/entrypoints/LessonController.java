@@ -59,6 +59,9 @@ public final class LessonController {
     @PostMapping("/lessons")
     ResponseEntity<LessonService.Detail> create(HttpServletRequest request, @RequestBody CreateRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         if (!actor.can("content:write")
                 && (Lesson.CATALOG.equals(body.scope()) || !actor.can("listening:private:write"))) {
             throw new ListeningException(403, "FORBIDDEN", "Missing permission to create Listening lessons");
@@ -93,6 +96,9 @@ public final class LessonController {
     @PutMapping("/lessons/{id}")
     LessonService.Detail update(HttpServletRequest request, @PathVariable UUID id, @RequestBody UpdateRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         JsonNode quiz = body.linkedQuizId();
         String quizId = null;
         if (quiz != null && !quiz.isNull()) {
@@ -107,6 +113,9 @@ public final class LessonController {
     @PostMapping("/lessons/{id}/publish")
     LessonService.Detail publish(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.PUBLISH,
                 actor.can("content:write"));
     }
@@ -114,6 +123,9 @@ public final class LessonController {
     @PostMapping("/lessons/{id}/archive")
     LessonService.Detail archive(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.ARCHIVE,
                 actor.can("content:write"));
     }
@@ -121,6 +133,9 @@ public final class LessonController {
     @PostMapping("/lessons/{id}/restore")
     LessonService.Detail restore(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.RESTORE,
                 actor.can("content:write"));
     }
@@ -140,6 +155,9 @@ public final class LessonController {
     LessonService.Transcript replaceTranscript(HttpServletRequest request, @PathVariable UUID id,
                                                @RequestBody TranscriptRequest body) {
         var actor = ListeningController.authenticated(auth, request);
+        if (body == null) {
+            throw LessonService.invalid("body");
+        }
         return lessons.replaceTranscript(actor.userId(), id, integerVersion(body.version()), body.segments(),
                 actor.can("content:write"), actor.can("listening:private:write"));
     }

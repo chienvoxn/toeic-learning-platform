@@ -566,6 +566,23 @@ class ListeningLessonDatabaseIntegrationTest {
                 + ORIGINAL_URL + "\",\"rightsConfirmed\":true}";
     }
 
+    @Test
+    void rejectsNullJsonBodyWithValidationFailed() throws Exception {
+        String teacher = bearer(owner, "TEACHER", List.of("content:write"));
+        UUID anyId = UUID.randomUUID();
+        String path = LESSONS + "/" + anyId;
+        mvc.perform(body(post(LESSONS), teacher, "null"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(body(put(path), teacher, "null"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(body(put(path + "/transcript"), teacher, "null"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        for (String action : List.of("publish", "archive", "restore")) {
+            mvc.perform(body(post(path + "/" + action), teacher, "null"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+    }
+
     private static MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, String jwt, String json) {
         return request.header(HttpHeaders.AUTHORIZATION, jwt).contentType("application/json")
                 .content(json.getBytes(StandardCharsets.UTF_8));
