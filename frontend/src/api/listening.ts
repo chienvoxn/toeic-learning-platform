@@ -1,12 +1,17 @@
 import { apiRequest } from '@/lib/api-client';
 import { ApiError } from '@/types/api';
 import {
+  CatalogEntry,
+  CatalogLessonDetail,
   CreateLessonRequest,
   CreateListeningNoteRequest,
   LessonDetail,
+  LessonLevel,
   LessonScope,
+  LessonSourceType,
   LessonStatus,
   LessonSummary,
+  LessonTopic,
   LessonTranscript,
   ListeningErrorBody,
   ListeningNote,
@@ -196,6 +201,63 @@ export interface ListMyLessonsParams {
   scope?: LessonScope;
   status?: LessonStatus;
   page?: number;
+}
+
+export interface ListCatalogParams {
+  topic?: LessonTopic;
+  level?: LessonLevel;
+  source?: LessonSourceType;
+  q?: string;
+  page?: number;
+}
+
+export async function listCatalog(params: ListCatalogParams = {}): Promise<PageResult<CatalogEntry>> {
+  const query = new URLSearchParams();
+  if (params.topic) query.set('topic', params.topic);
+  if (params.level) query.set('level', params.level);
+  if (params.source) query.set('source', params.source);
+  if (params.q) query.set('q', params.q);
+  if (params.page !== undefined) query.set('page', String(params.page));
+
+  // The shared client works without a token and returns 401 as an ApiError.
+  const search = query.toString();
+  return apiRequest<PageResult<CatalogEntry>>(
+    `${LISTENING_CONTENT_BASE}/lessons${search ? `?${search}` : ''}`
+  );
+}
+
+export async function listMyCatalogLessons(
+  params: Pick<ListMyLessonsParams, 'status' | 'page'> = {}
+): Promise<PageResult<CatalogLessonDetail>> {
+  const query = new URLSearchParams({ scope: 'CATALOG' });
+  if (params.status) query.set('status', params.status);
+  if (params.page !== undefined) query.set('page', String(params.page));
+  return apiRequest<PageResult<CatalogLessonDetail>>(
+    `${LISTENING_CONTENT_BASE}/lessons/mine?${query}`
+  );
+}
+
+function transitionCatalogLesson(
+  id: string,
+  version: number,
+  action: 'publish' | 'archive' | 'restore'
+): Promise<CatalogLessonDetail> {
+  return apiRequest<CatalogLessonDetail>(
+    `${LISTENING_CONTENT_BASE}/lessons/${encodeURIComponent(id)}/${action}`,
+    { method: 'POST', body: JSON.stringify({ version }) }
+  );
+}
+
+export function publishLesson(id: string, version: number): Promise<CatalogLessonDetail> {
+  return transitionCatalogLesson(id, version, 'publish');
+}
+
+export function archiveLesson(id: string, version: number): Promise<CatalogLessonDetail> {
+  return transitionCatalogLesson(id, version, 'archive');
+}
+
+export function restoreLesson(id: string, version: number): Promise<CatalogLessonDetail> {
+  return transitionCatalogLesson(id, version, 'restore');
 }
 
 export async function listMyLessons(
