@@ -16,6 +16,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public final class ListeningErrors {
     record ErrorBody(String code, String message, Map<String, ?> details) {}
 
+    static ListeningException payloadTooLarge() {
+        return new ListeningException(413, "PAYLOAD_TOO_LARGE", "Listening exercise request is too large");
+    }
+
     @ExceptionHandler(ListeningException.class)
     ResponseEntity<ErrorBody> listening(ListeningException error) {
         return ResponseEntity.status(error.status()).body(new ErrorBody(error.code(), error.getMessage(), error.details()));
