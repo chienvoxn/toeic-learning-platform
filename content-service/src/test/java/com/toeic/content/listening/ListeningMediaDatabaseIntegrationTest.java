@@ -752,6 +752,28 @@ class ListeningMediaDatabaseIntegrationTest {
     }
 
     @Test
+    void revokesCookieForNonOwnerAndUnknownMediaWithoutOracle() throws Exception {
+        UUID id = ready(32).id();
+        Cookie cookie = playbackCookie(id);
+        var nonOwnerResponse = mvc.perform(delete(mediaUrl(id) + "/playback")
+                        .header(HttpHeaders.AUTHORIZATION, otherJwt))
+                .andExpect(status().isNoContent()).andReturn().getResponse();
+        assertThat(nonOwnerResponse.getHeader(HttpHeaders.SET_COOKIE)).startsWith(cookie.getName() + "=;")
+                .contains("Path=" + mediaUrl(id) + "/", "Max-Age=0");
+
+        UUID missingId = UUID.randomUUID();
+        var missingResponse = mvc.perform(delete(mediaUrl(missingId) + "/playback")
+                        .header(HttpHeaders.AUTHORIZATION, otherJwt))
+                .andExpect(status().isNoContent()).andReturn().getResponse();
+        assertThat(missingResponse.getHeader(HttpHeaders.SET_COOKIE))
+                .contains("Path=" + mediaUrl(missingId) + "/", "Max-Age=0");
+
+        mvc.perform(delete(mediaUrl(id) + "/playback")).andExpect(status().isUnauthorized());
+        mvc.perform(delete(BASE + "/media/not-a-uuid/playback").header(HttpHeaders.AUTHORIZATION, otherJwt))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void contentStartsWithListeningDisabledAndServesLegacyQuiz() throws Exception {
         // AT-C01
         try (var context = startContent(false)) {

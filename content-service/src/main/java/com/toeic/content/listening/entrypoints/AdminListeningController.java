@@ -54,6 +54,9 @@ public final class AdminListeningController {
     AdminLessonItem takedown(HttpServletRequest request, @PathVariable UUID id,
                              @RequestBody TakedownRequest body) {
         Actor actor = requireAdmin(request);
+        if (body == null) {
+            throw validation("body");
+        }
         long version = parseVersion(body.version());
         ReasonCode reason = parseReasonCode(body.reasonCode());
         return moderation.takedown(actor.userId(), id, version, reason, body.note());
@@ -63,6 +66,9 @@ public final class AdminListeningController {
     AdminLessonItem restore(HttpServletRequest request, @PathVariable UUID id,
                             @RequestBody RestoreRequest body) {
         Actor actor = requireAdmin(request);
+        if (body == null) {
+            throw validation("body");
+        }
         long version = parseVersion(body.version());
         return moderation.restore(actor.userId(), id, version);
     }
@@ -105,7 +111,7 @@ public final class AdminListeningController {
     }
 
     private static long parseVersion(JsonNode node) {
-        if (node == null || !node.isIntegralNumber()) {
+        if (node == null || !node.isIntegralNumber() || !node.canConvertToLong()) {
             throw validation("version");
         }
         long version = node.asLong();

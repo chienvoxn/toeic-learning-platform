@@ -262,6 +262,29 @@ class ListeningModerationDatabaseIntegrationTest {
         assertTakedownAndRestore(publishedId, 4, "ARCHIVED");
     }
 
+    @Test
+    void rejectsNullBodyAndOversizedVersionWithValidationFailed() throws Exception {
+        UUID anyId = UUID.randomUUID();
+        mvc.perform(post(ADMIN + "/lessons/" + anyId + "/takedown")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
+                        .contentType("application/json")
+                        .content("null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(post(ADMIN + "/lessons/" + anyId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
+                        .contentType("application/json")
+                        .content("null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(post(ADMIN + "/lessons/" + anyId + "/takedown")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
+                        .contentType("application/json")
+                        .content("{\"version\":9223372036854775808,\"reasonCode\":\"OTHER\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     private void assertTakedownAndRestore(String lessonId, long version, String restoredStatus) throws Exception {
         UUID id = UUID.fromString(lessonId);
         int previousLogCount = moderationRepo.findByLessonId(id).size();
