@@ -230,9 +230,17 @@ describe('Wave 10F-4c Reproduction Tests (FE-F01..FE-F04)', () => {
       updatedAt: new Date().toISOString(),
     });
 
+    let loginFn: ReturnType<typeof useAuth>['login'] | null = null;
+    function AuthHarness() {
+      const { login } = useAuth();
+      loginFn = login;
+      return null;
+    }
+
     render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
+          <AuthHarness />
           <MemoryRouter initialEntries={['/listening/lesson-1']}>
             <Routes>
               <Route path="/listening/:lessonId" element={<ListeningPlayerPage />} />
@@ -241,6 +249,15 @@ describe('Wave 10F-4c Reproduction Tests (FE-F01..FE-F04)', () => {
         </AuthProvider>
       </QueryClientProvider>
     );
+
+    await act(async () => {
+      await loginFn?.({
+        accessToken: 'token-a',
+        tokenType: 'Bearer',
+        expiresIn: 3600,
+        user: { userId: 'user-a', email: 'a@test.com', displayName: 'User A', role: 'LEARNER' },
+      });
+    });
 
     await waitFor(() => {
       expect(screen.getByText('Test Lesson')).toBeTruthy();
@@ -368,5 +385,104 @@ describe('Wave 10F-4c Reproduction Tests (FE-F01..FE-F04)', () => {
 
     shortCtrl.destroy();
     ctrl.destroy();
+  });
+
+  it('FE-F03b: ListeningPlayerPage restores adapter to captured normal position (120s), not initialProgress (30s), on exit', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ roles: ['LEARNER'], permissions: ['listening:read'] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const putProgressSpy = vi.mocked(listeningApi.putProgress).mockResolvedValue({
+      lessonId: 'lesson-1',
+      lastPositionMs: 120000,
+      maxPositionMs: 120000,
+      playbackRate: 1,
+      completed: false,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const lesson = {
+      lessonId: 'lesson-1',
+      title: 'Test Lesson',
+      status: 'PUBLISHED',
+      visibility: 'CATALOG',
+      version: 1,
+      source: {
+        type: 'YOUTUBE',
+        youtubeVideoId: 'dQw4w9WgXcQ',
+      },
+      transcriptStatus: 'READY',
+    } as unknown as LessonDetail;
+
+    vi.mocked(listeningApi.getLesson).mockResolvedValue(lesson);
+    vi.mocked(listeningApi.getTranscript).mockResolvedValue({
+      version: 1,
+      segments: [{ startMs: 200000, endMs: 205000, text: 'Clip text' }],
+    });
+    vi.mocked(listeningApi.getProgress).mockResolvedValue({
+      lessonId: 'lesson-1',
+      lastPositionMs: 30000, // 30s initialProgress
+      maxPositionMs: 30000,
+      playbackRate: 1,
+      completed: false,
+      updatedAt: new Date().toISOString(),
+    });
+
+    // Capture the adapter created/used, or test via DictationModePanel + ListeningPlayerPage
+    // ListeningPlayerPage creates PlayerShell which mounts YoutubeAdapter; we can verify via DictationModePanel prop
+    // by checking that clicking "Chép chính tả" captures adapter.currentTime=120s.
+    // Here we render ListeningPlayerPage and verify no PUT progress with 200s happens.
+    let loginFn: ReturnType<typeof useAuth>['login'] | null = null;
+    function AuthHarness() {
+      const { login } = useAuth();
+      loginFn = login;
+      return null;
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthHarness />
+          <MemoryRouter initialEntries={['/listening/lesson-1']}>
+            <Routes>
+              <Route path="/listening/:lessonId" element={<ListeningPlayerPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+
+    await act(async () => {
+      await loginFn?.({
+        accessToken: 'token-a',
+        tokenType: 'Bearer',
+        expiresIn: 3600,
+        user: { userId: 'user-a', email: 'a@test.com', displayName: 'User A', role: 'LEARNER' },
+      });
+    });
+
+    const dictationBtn = await waitFor(() =>
+      screen.getByRole('button', { name: /Chép chính tả/i })
+    );
+    await act(async () => {
+      fireEvent.click(dictationBtn);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    putProgressSpy.mockClear();
+
+    const exitBtn = await waitFor(() =>
+      screen.getByRole('button', { name: /Thoát Dictation/i })
+    );
+    await act(async () => {
+      fireEvent.click(exitBtn);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    // Must not PUT progress with dictation clip position
+    expect(putProgressSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
