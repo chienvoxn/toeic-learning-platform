@@ -195,6 +195,36 @@ class InteractionListeningDatabaseIntegrationTest {
     }
 
     @Test
+    void progressMaxCoversTheResumePositionOnInsertAndUpdate() throws Exception {
+        UUID lessonId = UUID.randomUUID();
+        grantAccess(lessonId, USER_A);
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":12000,\"maxPositionMs\":1000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(12000))
+                .andExpect(jsonPath("$.maxPositionMs").value(12000));
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":5000,\"maxPositionMs\":-1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(5000))
+                .andExpect(jsonPath("$.maxPositionMs").value(12000));
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":43200001,\"maxPositionMs\":1000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(43_200_000))
+                .andExpect(jsonPath("$.maxPositionMs").value(43_200_000));
+    }
+
+    @Test
     void clampsProgressBoundsPreservesMonotonicMaxAndNeverUncompletes() throws Exception {
         // AT-G02
         UUID lessonId = UUID.randomUUID();
