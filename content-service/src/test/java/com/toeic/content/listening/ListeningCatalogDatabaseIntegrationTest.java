@@ -137,6 +137,13 @@ class ListeningCatalogDatabaseIntegrationTest {
     }
 
     @Test
+    void wrongMethodOnCatalogRouteUsesSpringMethodNotAllowed() throws Exception {
+        mvc.perform(delete(LESSONS).header(HttpHeaders.AUTHORIZATION, teacherJwt))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists(HttpHeaders.ALLOW));
+    }
+
+    @Test
     void draftMayOmitTopicAndLevelUntilPublish() throws Exception {
         // AT-L13
         UUID id = createUpload(ready(owner), "Travel practice", "CATALOG");

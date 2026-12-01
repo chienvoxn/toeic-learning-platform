@@ -1,18 +1,23 @@
 package com.toeic.interaction.listening.entrypoints;
 
 import com.toeic.interaction.listening.core.ListeningException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice(basePackageClasses = ListeningController.class)
 public final class ListeningErrors {
@@ -53,6 +58,11 @@ public final class ListeningErrors {
                 .body(new ErrorBody("UNSUPPORTED_MEDIA_TYPE", "Unsupported request media type", null));
     }
 
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<Void> notAcceptable(HttpMediaTypeNotAcceptableException error) {
+        return ResponseEntity.status(406).headers(error.getHeaders()).build();
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ErrorBody> responseStatus(ResponseStatusException error) {
         int status = error.getStatusCode().value();
@@ -78,5 +88,34 @@ public final class ListeningErrors {
 
     private ResponseEntity<ErrorBody> invalid(String field) {
         return listening(ListeningException.validationFailed(field, "Invalid request field"));
+    }
+
+    // Mapping failures may occur before Spring has a controller type for scoped advice.
+    @RestControllerAdvice
+    public static final class Routing {
+        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+        ResponseEntity<ErrorBody> methodNotAllowed(HttpRequestMethodNotSupportedException error,
+                                                  HttpServletRequest request)
+                throws HttpRequestMethodNotSupportedException {
+            if (!isListeningPath(request)) {
+                throw error;
+            }
+            return ResponseEntity.status(405).headers(error.getHeaders())
+                    .body(new ErrorBody("METHOD_NOT_ALLOWED", "HTTP method is not supported for this route", null));
+        }
+
+        @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+        ResponseEntity<ErrorBody> notFound(Exception error, HttpServletRequest request) throws Exception {
+            if (!isListeningPath(request)) {
+                throw error;
+            }
+            return ResponseEntity.status(404)
+                    .body(new ErrorBody("NOT_FOUND", "Route not found", null));
+        }
+
+        private static boolean isListeningPath(HttpServletRequest request) {
+            String path = request.getRequestURI().substring(request.getContextPath().length());
+            return path.equals(ListeningController.BASE) || path.startsWith(ListeningController.BASE + "/");
+        }
     }
 }

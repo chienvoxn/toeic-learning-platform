@@ -52,7 +52,7 @@ public class JdbcListeningProgressRepository implements ListeningProgressReposit
                 userId,
                 lessonId,
                 lastPositionMs,
-                maxPositionMs,
+                Math.max(lastPositionMs, maxPositionMs),
                 completed,
                 playbackRate,
                 timestamp(now));

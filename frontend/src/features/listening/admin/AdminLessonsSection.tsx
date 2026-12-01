@@ -131,6 +131,14 @@ export function AdminLessonsSection() {
   const items = data?.items ?? [];
   const totalItems = data?.totalItems ?? 0;
   const totalPages = data?.totalPages ?? 0;
+  const lastPage = Math.max(0, totalPages - 1);
+  const shouldClampPage = data !== undefined && !ownerError && items.length === 0 && page > lastPage;
+
+  useEffect(() => {
+    if (shouldClampPage) {
+      setPage(lastPage);
+    }
+  }, [lastPage, shouldClampPage]);
 
   return (
     <section aria-label="Kiểm duyệt bài nghe" className="space-y-4">
@@ -367,7 +375,7 @@ export function AdminLessonsSection() {
         </div>
       )}
 
-      {totalPages > 0 && !ownerError && (
+      {totalPages > 0 && !ownerError && !shouldClampPage && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-4 py-3 text-sm">
           <span className="text-ink-muted">
             Trang <strong className="text-foreground">{page + 1}</strong> /{' '}

@@ -214,6 +214,80 @@ class ListeningLessonDatabaseIntegrationTest {
     }
 
     @Test
+    void catalogWritesRequireContentPermissionAfterAuthenticationAndOwnership() throws Exception {
+        String teacher = "Bearer " + auth.issue(owner, "TEACHER");
+        String revoked = bearer(owner, "TEACHER", List.of("listening:private:write"));
+        String foreign = bearer(other, "TEACHER", List.of());
+        String creation = """
+                {"scope":"CATALOG","title":"Listening","topic":"OFFICE","level":"BEGINNER",
+                 "sourceType":"UPLOAD","mediaId":"%s","rightsConfirmed":true}
+                """.formatted(ready(owner));
+        var created = mvc.perform(body(post(LESSONS), teacher, creation))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String path = LESSONS + "/" + response(created.getContentAsString()).path("id").asText();
+        String edit = """
+                {"version":0,"title":"Updated","topic":"OFFICE","level":"BEGINNER"}
+                """;
+        String transcript = "{\"version\":0,\"segments\":[]}";
+        String version = "{\"version\":0}";
+
+        mvc.perform(put(path).contentType("application/json").content(edit))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        for (String jwt : List.of(foreign, adminJwt)) {
+            mvc.perform(body(put(path), jwt, edit))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+            mvc.perform(body(put(path + "/transcript"), jwt, transcript))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+            for (String action : List.of("publish", "archive", "restore")) {
+                mvc.perform(body(post(path + "/" + action), jwt, version))
+                        .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+            }
+        }
+
+        mvc.perform(body(put(path), revoked, edit))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(body(put(path + "/transcript"), revoked, transcript))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(body(post(path + "/publish"), revoked, version))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, revoked))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+        mvc.perform(get(path + "/transcript").header(HttpHeaders.AUTHORIZATION, revoked))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+
+        mvc.perform(body(post(path + "/publish"), teacher, version)).andExpect(status().isOk());
+        mvc.perform(body(post(path + "/archive"), revoked, "{\"version\":1}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(body(post(path + "/archive"), teacher, "{\"version\":1}")).andExpect(status().isOk());
+        mvc.perform(body(post(path + "/restore"), revoked, "{\"version\":2}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, revoked)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void privateEditsAllowEitherWritePermissionAndKeepReadsAvailable() throws Exception {
+        String path = LESSONS + "/" + create(ready(owner), ownerJwt);
+        String readOnly = learner(owner, List.of());
+        String contentWriter = bearer(owner, "TEACHER", List.of("content:write"));
+        String edit = "{\"version\":0,\"title\":\"Updated\"}";
+
+        mvc.perform(body(put(path), readOnly, edit))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(body(put(path + "/transcript"), readOnly, "{\"version\":0,\"segments\":[]}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(body(put(path), ownerJwt, edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(body(put(path + "/transcript"), ownerJwt, "{\"version\":1,\"segments\":[]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        mvc.perform(body(put(path), contentWriter, "{\"version\":2,\"title\":\"Edited by content writer\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, readOnly))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+        mvc.perform(get(path + "/transcript").header(HttpHeaders.AUTHORIZATION, readOnly))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+    }
+
+    @Test
     void ownerAndAdminCannotReadOrMutateAnotherUsersPrivateLesson() throws Exception {
         // AT-L08. The AT-L09 admin route is a 10C endpoint.
         UUID id = create(ready(owner), ownerJwt);
@@ -426,11 +500,15 @@ class ListeningLessonDatabaseIntegrationTest {
     }
 
     private String learner(UUID id, List<String> permissions) throws Exception {
+        return bearer(id, "LEARNER", permissions);
+    }
+
+    private String bearer(UUID id, String role, List<String> permissions) throws Exception {
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         long now = Instant.now().getEpochSecond();
         String header = encoder.encodeToString(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
         String claims = encoder.encodeToString(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity",
-                "aud", "toeic-services", "sub", id, "roles", List.of("LEARNER"), "permissions", permissions,
+                "aud", "toeic-services", "sub", id, "roles", List.of(role), "permissions", permissions,
                 "iat", now, "exp", now + 1800)));
         String unsigned = header + "." + claims;
         Mac mac = Mac.getInstance("HmacSHA256");

@@ -151,7 +151,7 @@ class InteractionListeningDatabaseIntegrationTest {
         service = new ListeningService(progressRepo, noteRepo, accessClient, clock);
         var controller = new ListeningController(new IdentityClient(tokens), service);
         mvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new ListeningErrors())
+                .setControllerAdvice(new ListeningErrors(), new ListeningErrors.Routing())
                 .build();
     }
 
@@ -160,6 +160,31 @@ class InteractionListeningDatabaseIntegrationTest {
         if (contentServer != null) {
             contentServer.stop(0);
         }
+    }
+
+    @Test
+    void returnsSanitizedJsonForListeningRoutingErrors() throws Exception {
+        MvcResult wrongMethod = mvc.perform(post(BASE + "/progress/me").header(HttpHeaders.AUTHORIZATION, jwtA))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists(HttpHeaders.ALLOW))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.details").hasJsonPath())
+                .andReturn();
+        assertThat(wrongMethod.getResponse().getHeader(HttpHeaders.ALLOW)).contains("GET");
+        assertThat(wrongMethod.getResponse().getContentAsString())
+                .doesNotContain("Exception", "org.springframework", "stackTrace");
+
+        MvcResult missingRoute = mvc.perform(get(BASE + "/unknown").header(HttpHeaders.AUTHORIZATION, jwtA))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.details").hasJsonPath())
+                .andReturn();
+        assertThat(missingRoute.getResponse().getContentAsString())
+                .doesNotContain("Exception", "org.springframework", "stackTrace");
     }
 
     @Test
@@ -192,6 +217,36 @@ class InteractionListeningDatabaseIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM listening_progress", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM listening_notes", Integer.class)).isZero();
+    }
+
+    @Test
+    void progressMaxCoversTheResumePositionOnInsertAndUpdate() throws Exception {
+        UUID lessonId = UUID.randomUUID();
+        grantAccess(lessonId, USER_A);
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":12000,\"maxPositionMs\":1000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(12000))
+                .andExpect(jsonPath("$.maxPositionMs").value(12000));
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":5000,\"maxPositionMs\":-1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(5000))
+                .andExpect(jsonPath("$.maxPositionMs").value(12000));
+
+        mvc.perform(put(BASE + "/progress/" + lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastPositionMs\":43200001,\"maxPositionMs\":1000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastPositionMs").value(43_200_000))
+                .andExpect(jsonPath("$.maxPositionMs").value(43_200_000));
     }
 
     @Test
