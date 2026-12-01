@@ -1,5 +1,6 @@
 """Kiểm chứng Listening contract-v1 trên stack cô lập của GitHub Actions."""
 
+import base64
 import hashlib
 import http.client
 import json
@@ -15,6 +16,9 @@ IDENTITY = "/ms/v1/identity"
 QUIZZES = "/ms/v1/contents/quizzes"
 LISTENING = "/ms/v1/contents/listening"
 UPLOADS = f"{LISTENING}/media/uploads"
+LESSONS = f"{LISTENING}/lessons"
+ADMIN = f"{LISTENING}/admin"
+INTERACTION = "/api/v1/interactions/listening"
 PERMISSION = "listening:private:write"
 SERVICES = ("gateway", "content-service", "identity-service")
 SECRET_KEYS = (
@@ -23,6 +27,7 @@ SECRET_KEYS = (
 )
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 TOKEN = re.compile(r"(?:v1|eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+INTERNAL_MEDIA_FIELDS = {"storageKey", "storagePath", "filePath", "diskPath", "path", "absolutePath"}
 
 
 class CheckFailed(Exception):
@@ -60,12 +65,15 @@ class Response:
         return self
 
     def data(self):
-        try:
-            payload = json.loads(self.body)
-        except (ValueError, UnicodeError):
-            raise CheckFailed(f"{self.route} → HTTP {self.status}, body không phải JSON") from None
+        payload = self.json_body()
         require(isinstance(payload, dict), f"{self.route} → body không phải JSON object")
         return payload
+
+    def json_body(self):
+        try:
+            return json.loads(self.body)
+        except (ValueError, UnicodeError):
+            raise CheckFailed(f"{self.route} → HTTP {self.status}, body không phải JSON") from None
 
     def header(self, name, expected):
         values = self.headers.get_all(name, [])
@@ -146,6 +154,48 @@ def read_cookie(response, media_id):
     raise CheckFailed(f"{response.route} → thiếu Set-Cookie cho media")
 
 
+def response_id(data, field):
+    value = data.get(field)
+    require(isinstance(value, str) and re.fullmatch(UUID, value), f"{field} không phải UUID")
+    return value
+
+
+def version(data):
+    value = data.get("version")
+    require(type(value) is int and value >= 0, "Phản hồi thiếu version hợp lệ")
+    return value
+
+
+def item_by_id(response, identifier):
+    items = response.data().get("items")
+    require(isinstance(items, list) and all(isinstance(item, dict) for item in items),
+            f"{response.route} → thiếu danh sách items")
+    return next((item for item in items if item.get("id") == identifier), None)
+
+
+def require_hidden(data, fields, message):
+    # Kiểm tra cả DTO lồng nhau như source.media.
+    if isinstance(data, dict):
+        require(fields.isdisjoint(data), message)
+        for value in data.values():
+            require_hidden(value, fields, message)
+    elif isinstance(data, list):
+        for value in data:
+            require_hidden(value, fields, message)
+    elif isinstance(data, str):
+        require("/var/toeic/listening" not in data, message)
+
+
+def fixture_auth(endpoint, payload):
+    # register và login chia sẻ burst theo IP. Chỉ thử lại khi Gateway trả 429.
+    deadline = time.monotonic() + 20
+    response = request("POST", IDENTITY + endpoint, payload=payload)
+    while response.status == 429 and time.monotonic() < deadline:
+        time.sleep(2)
+        response = request("POST", IDENTITY + endpoint, payload=payload)
+    return response.expect(200, 201).data()
+
+
 def failure_logs():
     try:
         raw = compose("logs", "--no-color", "--tail=300", *SERVICES)
@@ -171,6 +221,8 @@ class ListeningSmoke:
         self.cookie = None
         self.query_probe = "smoke_probe=" + secrets.token_hex(8)
         self.small_mp4 = mp4(5 * 1024 * 1024)
+        self.last_fixture_auth = None
+        self.lesson_cookies = []
 
     def authorized(self, method, path, **kwargs):
         require(self.token, "Thiếu JWT từ R02")
@@ -395,6 +447,168 @@ class ListeningSmoke:
                     and not re.search(r"cookie", line, re.IGNORECASE) for line in media_lines),
                 "Log media Gateway chứa query string hoặc Cookie")
 
+    def fixture_account(self, role):
+        account = ListeningSmoke()
+        credentials = {"email": account.email, "password": os.environ["SMOKE_LEARNER_PASSWORD"]}
+        session = fixture_auth("/register", {**credentials, "displayName": "Listening Lesson Smoke"})
+        user_id = response_id(session.get("user", {}), "userId")
+        require(session.get("user", {}).get("role") == "LEARNER", "Fixture đăng ký thiếu role LEARNER")
+        # role phục vụ hồ sơ; identity_user_roles cấp quyền cho JWT mới.
+        if role in ("TEACHER", "ADMIN"):
+            updated = psql("identity-db",
+                           "WITH updated_user AS ("
+                           f"UPDATE identity_users SET role='{role}' WHERE user_id='{user_id}' RETURNING user_id) "
+                           f"UPDATE identity_user_roles SET role_code='{role}' "
+                           "WHERE user_id IN (SELECT user_id FROM updated_user) AND role_code='LEARNER' "
+                           "RETURNING role_code")
+            require(updated == role, f"Identity chưa gán role {role} cho fixture")
+            session = fixture_auth("/login", credentials)
+        self.last_fixture_auth = time.monotonic()
+        token = session.get("accessToken")
+        require(isinstance(token, str) and TOKEN.fullmatch(token), f"Fixture {role} thiếu JWT hợp lệ")
+        require(session.get("user", {}).get("userId") == user_id and session["user"].get("role") == role,
+                f"Phiên đăng nhập thiếu đúng tài khoản và role {role}")
+        account.token = token
+        account.user_id = user_id
+        access = account.authorized("GET", IDENTITY + "/rbac/me").expect(200).data()
+        permission = {"LEARNER": PERMISSION, "TEACHER": "content:write", "ADMIN": "rbac:manage"}[role]
+        require(access.get("roles") == [role] and permission in access.get("permissions", []),
+                f"RBAC của fixture {role} thiếu role hoặc quyền cần thiết")
+        return account
+
+    def upload_fixture(self, account):
+        account.media_id = account.reserved_id(len(self.small_mp4))
+        account.uploaded(account.media_id, self.small_mp4, True)
+        return account.media_id
+
+    def lesson_cookie(self, viewer, lesson_path, media_id, kind):
+        response = viewer.authorized("POST", lesson_path + "/playback").expect(200)
+        name, value, attrs = read_cookie(response, media_id)
+        require(TOKEN.fullmatch(value) and value.startswith("v1."), "Cookie bài nghe sai định dạng")
+        self.lesson_cookies.append(value)
+        encoded = value.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+        require(claims.get("kind") == kind and claims.get("lid") == lesson_path.rsplit("/", 1)[1]
+                and claims.get("mid") == media_id and claims.get("sub") == viewer.user_id,
+                f"Cookie bài nghe thiếu kind {kind} hoặc không khớp bài, media, người xem")
+        media_path = f"{LISTENING}/media/{media_id}/"
+        require("httponly" in attrs and attrs.get("samesite", "").lower() == "strict"
+                and attrs.get("path") == media_path and "secure" not in attrs,
+                "Cookie bài nghe có thuộc tính HttpOnly, SameSite, Path hoặc Secure sai")
+        age = attrs.get("max-age", "")
+        require(age.isdecimal() and 0 < int(age) <= 300, "Cookie bài nghe có Max-Age ngoài 1–300")
+        require(value.encode() not in response.body, "Body playback bài nghe chứa giá trị cookie")
+        data = response.data()
+        stream = data.get("stream", {})
+        require(data.get("sourceType") == "UPLOAD" and stream.get("credential") == "COOKIE"
+                and stream.get("url") == media_path + "stream", "Phản hồi playback bài nghe sai nguồn hoặc URL")
+        return name, value
+
+    def verify_lesson_stream(self, media_owner, cookie):
+        # Giữ cookie của từng người xem riêng để kiểm tra lại sau takedown và DELETE.
+        media_owner.cookie = cookie
+        response = media_owner.stream(byte_range="bytes=0-1023", query="?" + self.query_probe).expect(206)
+        response.header("Content-Range", f"bytes 0-1023/{len(self.small_mp4)}")
+        require(hashlib.sha256(response.body).digest() == hashlib.sha256(self.small_mp4[:1024]).digest(),
+                "SHA-256 của Range bài nghe khác fixture MP4")
+
+    def r17(self):
+        # R12 đã dùng hết slot của tài khoản cũ. Dùng fixture riêng cho luồng bài nghe.
+        self.learner_a = self.fixture_account("LEARNER")
+        self.learner_b = self.fixture_account("LEARNER")
+        self.teacher = self.fixture_account("TEACHER")
+        self.admin = self.fixture_account("ADMIN")
+        learner = self.learner_a
+        media_id = self.upload_fixture(learner)
+        lesson = learner.authorized("POST", LESSONS, payload={
+            "scope": "PRIVATE", "title": "Smoke Private Lesson", "description": "Private fixture",
+            "sourceType": "UPLOAD", "mediaId": media_id, "rightsConfirmed": True,
+        }).expect(201).data()
+        self.private_id = response_id(lesson, "id")
+        self.private_path = f"{LESSONS}/{self.private_id}"
+        require(lesson.get("scope") == "PRIVATE" and lesson.get("status") == "PUBLISHED"
+                and lesson.get("source", {}).get("media", {}).get("mediaId") == media_id,
+                "Bài PRIVATE mới thiếu trạng thái PUBLISHED hoặc media đính kèm")
+        require_hidden(lesson, INTERNAL_MEDIA_FIELDS | {"ownerUserId"},
+                       "Phản hồi tạo PRIVATE chứa chủ bài hoặc đường dẫn nội bộ")
+        mine = item_by_id(learner.authorized("GET", LESSONS + "/mine").expect(200), self.private_id)
+        require(mine and mine.get("scope") == "PRIVATE", "Danh sách mặc định thiếu bài PRIVATE")
+        detail = learner.authorized("GET", self.private_path).expect(200).data()
+        require(detail.get("id") == self.private_id and detail.get("isOwner") is True,
+                "GET bài PRIVATE trả sai bài hoặc không nhận diện chủ bài")
+        conflict = learner.authorized("DELETE", learner.media_path().rstrip("/")).expect(409).data()
+        require(conflict.get("code") == "MEDIA_IN_USE", "Xóa media đính kèm thiếu lỗi MEDIA_IN_USE")
+        youtube = learner.authorized("POST", LESSONS, payload={
+            "scope": "PRIVATE", "title": "Smoke YouTube Disabled", "sourceType": "YOUTUBE",
+            "youtubeUrl": "https://www.youtube.com/watch?v=abcdefghijk", "rightsConfirmed": True,
+        }).expect(409).data()
+        require(youtube.get("code") == "YOUTUBE_DISABLED", "Tạo bài YouTube thiếu lỗi YOUTUBE_DISABLED")
+
+    def r18(self):
+        learner = self.learner_a
+        cookie = self.lesson_cookie(learner, self.private_path, learner.media_id, "PUBLISHED")
+        self.verify_lesson_stream(learner, cookie)
+        response = learner.stream().expect(200)
+        require(hashlib.sha256(response.body).digest() == hashlib.sha256(self.small_mp4).digest(),
+                "SHA-256 của toàn bộ stream PRIVATE khác fixture MP4")
+        request("GET", learner.media_path() + "stream", headers={"Range": "bytes=0-1023"}).expect(401)
+
+    def r19(self):
+        learner = self.learner_a
+        progress = f"{INTERACTION}/progress/{self.private_id}"
+        payload = {"lastPositionMs": -20, "maxPositionMs": 1500, "playbackRate": 99, "ended": False}
+        first = learner.authorized("PUT", progress, payload=payload).expect(200).data()
+        require(first.get("lastPositionMs") == 0 and first.get("maxPositionMs") == 1500
+                and first.get("playbackRate") == 4, "Tiến độ không kẹp đúng vị trí âm hoặc tốc độ tối đa")
+        later = {**payload, "lastPositionMs": 500, "maxPositionMs": 700, "playbackRate": -3, "ended": True}
+        updated = learner.authorized("PUT", progress, payload=later).expect(200).data()
+        stored = learner.authorized("GET", progress).expect(200).data()
+        require(stored == updated and stored.get("lessonId") == self.private_id
+                and stored.get("lastPositionMs") == 500 and stored.get("maxPositionMs") == 1500
+                and stored.get("playbackRate") == 0.25 and stored.get("completed") is True,
+                "Tiến độ lưu không đúng hoặc maxPositionMs bị giảm")
+
+        notes = f"{INTERACTION}/lessons/{self.private_id}/notes"
+        created = learner.authorized("POST", notes, payload={
+            "positionMs": 500, "body": "Smoke note",
+        }).expect(201).data()
+        note_id = response_id(created, "noteId")
+        require(created.get("lessonId") == self.private_id and created.get("positionMs") == 500
+                and created.get("body") == "Smoke note", "Tạo ghi chú trả sai bài hoặc nội dung")
+        require(learner.authorized("GET", notes).expect(200).json_body() == [created],
+                "Danh sách ghi chú thiếu bản ghi vừa tạo")
+        self.learner_b.authorized("PUT", progress, payload=payload).expect(404)
+        self.learner_b.authorized("GET", notes).expect(404)
+        request("PUT", progress, payload=payload).expect(401)
+        request("GET", notes).expect(401)
+        note_path = f"{INTERACTION}/notes/{note_id}"
+        note_version = version(created)
+        edited = learner.authorized("PUT", note_path, payload={
+            "version": note_version, "positionMs": 700, "body": "Smoke note updated",
+        }).expect(200).data()
+        require(edited.get("noteId") == note_id and edited.get("positionMs") == 700
+                and edited.get("body") == "Smoke note updated" and version(edited) == note_version + 1,
+                "Sửa ghi chú không cập nhật nội dung, vị trí hoặc version")
+        require(learner.authorized("GET", notes).expect(200).json_body() == [edited],
+                "Danh sách ghi chú không phản ánh bản sửa")
+        learner.authorized("DELETE", note_path).expect(204)
+        require(learner.authorized("GET", notes).expect(200).json_body() == [],
+                "Danh sách còn ghi chú đã xóa")
+
+    def r20(self):
+        self.learner_b.authorized("GET", self.private_path).expect(404)
+        for viewer in (self.learner_b, self.admin):
+            viewer.authorized("POST", self.private_path + "/playback").expect(404)
+        path = ADMIN + "/lessons"
+        response = self.admin.authorized("GET", path + "?ownerId=" + self.learner_a.user_id).expect(200)
+        item = item_by_id(response, self.private_id)
+        require(item and item.get("ownerUserId") == self.learner_a.user_id and item.get("scope") == "PRIVATE"
+                and item.get("title") == "Smoke Private Lesson" and item.get("sizeBytes") == len(self.small_mp4),
+                "Admin không thấy đúng chủ bài, metadata hoặc kích thước của bài PRIVATE")
+        require_hidden(response.data(), INTERNAL_MEDIA_FIELDS | {"playback", "stream", "mediaId", "url"},
+                       "Danh sách Admin chứa trường phát hoặc đường dẫn nội bộ")
+        self.learner_a.authorized("GET", path).expect(403)
+
     def r15(self):
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
         args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
@@ -405,6 +619,9 @@ class ListeningSmoke:
         # R16 chỉ dùng Identity. Giữ container Content để lấy log trước khi dọn stack.
 
     def r16(self):
+        if self.last_fixture_auth is not None:
+            # 10 lượt/phút: để ít nhất một lượt hợp lệ trước khi làm đầy burst.
+            time.sleep(max(0, self.last_fixture_auth + 6.1 - time.monotonic()))
         invalid = {"email": self.email, "password": "incorrect-" + secrets.token_hex(8)}
         statuses = []
         start = time.monotonic()
@@ -435,6 +652,10 @@ CHECKS = (
     ("R12", "Ba slot, slot thứ tư bị chặn và hoàn quota đúng một lần"),
     ("R13", "UID 10001 tạo và xóa tệp trên named volume"),
     ("R14", "Log không chứa bí mật, query string hay Cookie"),
+    ("R17", "Fixture Identity, bài PRIVATE, media đang dùng và YouTube bị tắt"),
+    ("R18", "Cookie PUBLISHED của bài PRIVATE, Range và SHA-256"),
+    ("R19", "Tiến độ kẹp biên, ghi chú và quyền truy cập qua Interaction"),
+    ("R20", "Cô lập bài PRIVATE và metadata kiểm duyệt của Admin"),
     ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
     ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
 )
