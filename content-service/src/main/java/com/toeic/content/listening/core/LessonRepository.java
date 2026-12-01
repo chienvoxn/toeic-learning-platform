@@ -9,7 +9,7 @@ public interface LessonRepository {
     record LinkedQuiz(UUID quizId, String title, int part) {}
     record CatalogFilter(String topic, String level, Lesson.SourceType source, String query) {}
     record CatalogEntry(UUID id, Lesson.Metadata metadata, Lesson.SourceType source, Instant publishedAt,
-                        boolean hasTranscript, boolean hasLinkedQuiz) {}
+                        boolean hasTranscript, boolean hasLinkedQuiz, boolean hasExercises) {}
     record AdminFilter(String scope, LessonAccessPort.LessonPlaybackState status, UUID ownerId, String query) {}
     record AdminEntry(Lesson lesson, Long sizeBytes) {}
 
@@ -34,4 +34,8 @@ public interface LessonRepository {
     int segmentCount(UUID id);
     List<Lesson.Segment> transcript(UUID id);
     void replaceTranscript(UUID id, List<Lesson.Segment> segments);
+    int exerciseQuestionCount(UUID id);
+    List<ExerciseQuestion> exerciseQuestions(UUID id);
+    void replaceExerciseQuestions(UUID id, List<ExerciseQuestion> questions);
+    void updateExerciseVersion(UUID id, long version, Instant now);
 }

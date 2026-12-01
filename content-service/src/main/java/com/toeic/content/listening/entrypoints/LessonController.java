@@ -185,7 +185,7 @@ public final class LessonController {
         return node != null && node.isIntegralNumber() && node.canConvertToLong() ? node.asLong() : null;
     }
 
-    private static UUID uuid(String value, String field) {
+    static UUID uuid(String value, String field) {
         try {
             if (value != null && value.length() == 36) {
                 UUID parsed = UUID.fromString(value);

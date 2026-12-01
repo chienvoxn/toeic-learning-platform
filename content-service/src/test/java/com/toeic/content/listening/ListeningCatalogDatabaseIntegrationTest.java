@@ -104,7 +104,7 @@ class ListeningCatalogDatabaseIntegrationTest {
 
     @BeforeEach
     void setup() throws Exception {
-        jdbc.execute("TRUNCATE listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
+        jdbc.execute("TRUNCATE listening_exercise_questions, listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
         var auth = new TokenService(signingKey(), JSON);
         teacherJwt = "Bearer " + auth.issue(owner, "TEACHER");
         otherJwt = "Bearer " + auth.issue(other, "TEACHER");
@@ -315,7 +315,7 @@ class ListeningCatalogDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.items[0].id").value(literal.toString())).andReturn().getResponse();
         var item = JSON.readTree(list.getContentAsString()).path("items").get(0);
         assertThat(item.propertyNames()).containsExactlyInAnyOrder("id", "title", "description", "topic", "level",
-                "source", "publishedAt", "hasTranscript", "hasLinkedQuiz");
+                "source", "publishedAt", "hasTranscript", "hasLinkedQuiz", "hasExercises");
         assertThat(item.path("source").propertyNames()).containsExactly("type");
         assertThat(item.path("hasTranscript").asBoolean()).isTrue();
         for (String query : List.of("%_", "\\!", "100%_pLaN\\!")) {

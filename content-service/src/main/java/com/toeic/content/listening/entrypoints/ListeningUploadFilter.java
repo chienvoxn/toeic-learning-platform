@@ -22,6 +22,8 @@ import org.springframework.web.util.pattern.PathPatternParser;
 public final class ListeningUploadFilter extends OncePerRequestFilter implements Ordered {
     private static final PathPattern UPLOAD_PATH = PathPatternParser.defaultInstance.parse(
             ListeningController.BASE + ListeningController.UPLOAD_CONTENT_PATH);
+    private static final PathPattern EXERCISES_PATH = PathPatternParser.defaultInstance.parse(
+            ListeningController.BASE + ExerciseController.EXERCISES_PATH);
 
     @Override
     public int getOrder() {
@@ -30,15 +32,17 @@ public final class ListeningUploadFilter extends OncePerRequestFilter implements
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"PUT".equals(request.getMethod()) || !isFormContent(request.getContentType())
-                || !UPLOAD_PATH.matches(RequestPath.parse(request.getRequestURI(), request.getContextPath())
-                        .pathWithinApplication());
+        if (!"PUT".equals(request.getMethod()) || !isFormContent(request.getContentType())) {
+            return true;
+        }
+        var path = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
+        return !UPLOAD_PATH.matches(path) && !EXERCISES_PATH.matches(path);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        // Prevent form parsing before authentication and upload state checks.
+        // Prevent form parsing before authentication and the controller's state or ownership checks.
         // The original Content-Type header remains available to the controller.
         chain.doFilter(new HttpServletRequestWrapper(request) {
             @Override

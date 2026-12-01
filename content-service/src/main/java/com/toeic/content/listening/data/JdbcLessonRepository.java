@@ -1,11 +1,14 @@
 package com.toeic.content.listening.data;
 
+import com.toeic.content.listening.core.ExerciseQuestion;
 import com.toeic.content.listening.core.Lesson;
 import com.toeic.content.listening.core.LessonAccessPort;
 import com.toeic.content.listening.core.LessonRepository;
+import com.toeic.content.listening.core.ListeningException;
 import com.toeic.content.listening.core.YoutubeVideoStatusChecker;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCallback;
 
 public final class JdbcLessonRepository implements LessonRepository, LessonAccessPort {
     private static final String OWNED = " FROM listening_lessons WHERE owner_user_id = ? AND status <> 'DELETED'";
@@ -96,11 +100,14 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
                     EXISTS (SELECT 1 FROM listening_transcript_segments t WHERE t.lesson_id = l.lesson_id)
                         AS has_transcript,
                     EXISTS (SELECT 1 FROM toeic_quizzes q WHERE q.quiz_id = l.linked_quiz_id
-                        AND q.owner_user_id = l.owner_user_id AND %s) AS has_linked_quiz
+                        AND q.owner_user_id = l.owner_user_id AND %s) AS has_linked_quiz,
+                    EXISTS (SELECT 1 FROM listening_exercise_questions e WHERE e.lesson_id = l.lesson_id)
+                        AS has_exercises
                 """.formatted(VALID_QUIZ) + where + " ORDER BY published_at DESC NULLS LAST, lesson_id LIMIT ? OFFSET ?",
                 (rs, row) -> new CatalogEntry(rs.getObject("lesson_id", UUID.class), metadata(rs),
                         Lesson.SourceType.valueOf(rs.getString("source_type")), instant(rs, "published_at"),
-                        rs.getBoolean("has_transcript"), rs.getBoolean("has_linked_quiz")), args.toArray());
+                        rs.getBoolean("has_transcript"), rs.getBoolean("has_linked_quiz"),
+                        rs.getBoolean("has_exercises")), args.toArray());
     }
 
     @Override
@@ -289,6 +296,72 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
                     updated_at = ?, deleted_at = ? WHERE lesson_id = ?
                 """, time(now), time(now), id);
         jdbc.update("DELETE FROM listening_transcript_segments WHERE lesson_id = ?", id);
+        deleteExerciseQuestions(id);
+    }
+
+    @Override
+    public int exerciseQuestionCount(UUID id) {
+        return jdbc.queryForObject("SELECT count(*) FROM listening_exercise_questions WHERE lesson_id = ?",
+                Integer.class, id);
+    }
+
+    @Override
+    public List<ExerciseQuestion> exerciseQuestions(UUID id) {
+        return jdbc.query("""
+                SELECT question_id, position, prompt, option_a, option_b, option_c, option_d,
+                    correct_choice, explanation, start_ms, end_ms
+                FROM listening_exercise_questions WHERE lesson_id = ? ORDER BY position
+                """, (rs, row) -> new ExerciseQuestion(rs.getObject("question_id", UUID.class),
+                rs.getInt("position"), rs.getString("prompt"), new ExerciseQuestion.Options(rs.getString("option_a"),
+                rs.getString("option_b"), rs.getString("option_c"), rs.getString("option_d")).asMap(),
+                rs.getString("correct_choice"), rs.getString("explanation"), rs.getObject("start_ms", Integer.class),
+                rs.getObject("end_ms", Integer.class)), id);
+    }
+
+    @Override
+    public void replaceExerciseQuestions(UUID id, List<ExerciseQuestion> questions) {
+        deleteExerciseQuestions(id);
+        if (!questions.isEmpty()) {
+            jdbc.execute("""
+                    INSERT INTO listening_exercise_questions (question_id, lesson_id, position, prompt,
+                        option_a, option_b, option_c, option_d, correct_choice, explanation, start_ms, end_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (PreparedStatementCallback<Void>) statement -> {
+                try {
+                    // Bind directly so Spring's parameter trace does not record prompts or answers.
+                    for (var question : questions) {
+                        statement.setObject(1, question.questionId());
+                        statement.setObject(2, id);
+                        statement.setInt(3, question.position());
+                        statement.setString(4, question.prompt());
+                        statement.setString(5, question.options().get("A"));
+                        statement.setString(6, question.options().get("B"));
+                        statement.setString(7, question.options().get("C"));
+                        statement.setString(8, question.options().get("D"));
+                        statement.setString(9, question.correctChoice());
+                        statement.setString(10, question.explanation());
+                        statement.setObject(11, question.startMs(), Types.INTEGER);
+                        statement.setObject(12, question.endMs(), Types.INTEGER);
+                        statement.addBatch();
+                    }
+                    statement.executeBatch();
+                } catch (SQLException e) {
+                    // PostgreSQL may include failed row values in the exception.
+                    throw new ListeningException(500, "INTERNAL_ERROR", "Could not save Listening exercises");
+                }
+                return null;
+            });
+        }
+    }
+
+    @Override
+    public void updateExerciseVersion(UUID id, long version, Instant now) {
+        jdbc.update("UPDATE listening_lessons SET version = ?, updated_at = ? WHERE lesson_id = ?",
+                version, time(now), id);
+    }
+
+    private void deleteExerciseQuestions(UUID id) {
+        jdbc.update("DELETE FROM listening_exercise_questions WHERE lesson_id = ?", id);
     }
 
     @Override
