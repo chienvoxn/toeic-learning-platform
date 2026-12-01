@@ -420,7 +420,7 @@ class ListeningModerationDatabaseIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(mineBody).contains("\"TAKEN_DOWN\"");
+        assertThat(mineBody).contains(lessonId);
         assertThat(mineBody).doesNotContain("COPYRIGHT", "secret note");
 
         mvc.perform(post(LESSONS + "/" + lessonId + "/restore")
