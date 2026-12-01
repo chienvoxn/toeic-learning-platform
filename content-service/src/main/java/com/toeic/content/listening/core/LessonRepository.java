@@ -6,10 +6,20 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface LessonRepository {
+    record LinkedQuiz(UUID quizId, String title, int part) {}
+    record CatalogFilter(String topic, String level, Lesson.SourceType source, String query) {}
+    record CatalogEntry(UUID id, Lesson.Metadata metadata, Lesson.SourceType source, Instant publishedAt,
+                        boolean hasTranscript, boolean hasLinkedQuiz) {}
+
     void lockOwner(UUID owner);
-    Optional<Lesson> findOwnedPrivate(UUID owner, UUID id, boolean lock);
-    long count(UUID owner, LessonAccessPort.LessonPlaybackState status);
-    List<Lesson> mine(UUID owner, LessonAccessPort.LessonPlaybackState status, long offset, int size);
+    Optional<Lesson> findOwned(UUID owner, UUID id, boolean lock);
+    Optional<Lesson> findReadable(UUID actor, UUID id);
+    long count(UUID owner, String scope, LessonAccessPort.LessonPlaybackState status);
+    long countActiveCatalog(UUID owner);
+    List<Lesson> mine(UUID owner, String scope, LessonAccessPort.LessonPlaybackState status, long offset, int size);
+    List<CatalogEntry> catalog(CatalogFilter filter, long offset, int size);
+    long countCatalog(CatalogFilter filter);
+    Optional<LinkedQuiz> linkedQuiz(UUID owner, UUID quiz, boolean lock);
     List<Lesson> summaries(UUID owner, List<UUID> ids);
     void insert(Lesson lesson);
     void update(Lesson lesson);

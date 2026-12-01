@@ -4,6 +4,7 @@ import com.toeic.content.adapters.security.TokenService;
 import com.toeic.content.listening.adapters.PlaybackToken;
 import com.toeic.content.listening.core.Lesson;
 import com.toeic.content.listening.core.LessonService;
+import com.toeic.content.listening.core.LessonService.Transition;
 import com.toeic.content.listening.core.ListeningException;
 import com.toeic.content.listening.core.MediaSettings;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,14 +51,16 @@ public final class LessonController {
     public record CreateRequest(String scope, String title, String description, String topic, String level,
                                 String sourceType, UUID mediaId, String youtubeUrl, JsonNode rightsConfirmed) {}
     public record UpdateRequest(JsonNode version, String title, String description, String topic, String level,
-                                UUID mediaId, String youtubeUrl) {}
+                                UUID mediaId, String youtubeUrl, JsonNode linkedQuizId) {}
+    public record VersionRequest(JsonNode version) {}
     public record TranscriptRequest(JsonNode version, List<Lesson.Segment> segments) {}
     public record YoutubeResponse(String sourceType, LessonService.YoutubePlayback youtube) {}
 
     @PostMapping("/lessons")
     ResponseEntity<LessonService.Detail> create(HttpServletRequest request, @RequestBody CreateRequest body) {
         var actor = ListeningController.authenticated(auth, request);
-        if (!actor.can("listening:private:write") && !actor.can("content:write")) {
+        if (!actor.can("content:write")
+                && (Lesson.CATALOG.equals(body.scope()) || !actor.can("listening:private:write"))) {
             throw new ListeningException(403, "FORBIDDEN", "Missing permission to create Listening lessons");
         }
         JsonNode rights = body.rightsConfirmed();
@@ -65,6 +68,15 @@ public final class LessonController {
         return ResponseEntity.status(201).body(lessons.create(actor.userId(), body.scope(), confirmed,
                 new Lesson.Metadata(body.title(), body.description(), body.topic(), body.level()),
                 body.sourceType(), body.mediaId(), body.youtubeUrl()));
+    }
+
+    @GetMapping("/lessons")
+    LessonService.CatalogPage catalog(@RequestParam(required = false) String topic,
+                                      @RequestParam(required = false) String level,
+                                      @RequestParam(required = false) String source,
+                                      @RequestParam(required = false) String q,
+                                      @RequestParam(defaultValue = "0") int page) {
+        return lessons.catalog(topic, level, source, q, page);
     }
 
     @GetMapping("/lessons/mine")
@@ -80,9 +92,31 @@ public final class LessonController {
 
     @PutMapping("/lessons/{id}")
     LessonService.Detail update(HttpServletRequest request, @PathVariable UUID id, @RequestBody UpdateRequest body) {
+        JsonNode quiz = body.linkedQuizId();
+        String quizId = null;
+        if (quiz != null && !quiz.isNull()) {
+            quizId = quiz.isTextual() ? quiz.asText() : "";
+        }
         return lessons.update(owner(request), id, integerVersion(body.version()),
                 new Lesson.Metadata(body.title(), body.description(), body.topic(), body.level()),
-                body.mediaId(), body.youtubeUrl());
+                body.mediaId(), body.youtubeUrl(), quiz != null, quizId);
+    }
+
+    @PostMapping("/lessons/{id}/publish")
+    LessonService.Detail publish(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
+        var actor = ListeningController.authenticated(auth, request);
+        return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.PUBLISH,
+                actor.can("content:write"));
+    }
+
+    @PostMapping("/lessons/{id}/archive")
+    LessonService.Detail archive(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
+        return lessons.transition(owner(request), id, integerVersion(body.version()), Transition.ARCHIVE, false);
+    }
+
+    @PostMapping("/lessons/{id}/restore")
+    LessonService.Detail restore(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
+        return lessons.transition(owner(request), id, integerVersion(body.version()), Transition.RESTORE, false);
     }
 
     @DeleteMapping("/lessons/{id}")
@@ -104,14 +138,16 @@ public final class LessonController {
 
     @PostMapping("/lessons/{id}/playback")
     ResponseEntity<?> playback(HttpServletRequest request, @PathVariable UUID id) {
-        UUID owner = owner(request);
-        Lesson.Source source = lessons.playback(owner, id);
+        UUID actor = owner(request);
+        var playback = lessons.playback(actor, id);
+        Lesson.Source source = playback.source();
         if (source.type() == Lesson.SourceType.YOUTUBE) {
             return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
                     .body(new YoutubeResponse("YOUTUBE", lessons.youtubePlayback(source.youtubeVideoId())));
         }
-        return ListeningController.uploadPlayback(request, source.mediaId(),
-                tokens.issuePublished(source.mediaId(), id, owner), settings);
+        var credential = playback.draftPreview() ? tokens.issueDraftPreview(source.mediaId(), id, actor)
+                : tokens.issuePublished(source.mediaId(), id, actor);
+        return ListeningController.uploadPlayback(request, source.mediaId(), credential, settings);
     }
 
     @GetMapping("/lessons/summaries")

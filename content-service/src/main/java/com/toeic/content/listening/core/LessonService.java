@@ -1,11 +1,16 @@
 package com.toeic.content.listening.core;
 
+import static com.toeic.content.listening.core.Lesson.CATALOG;
+import static com.toeic.content.listening.core.Lesson.PRIVATE;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.toeic.content.listening.core.Lesson.Metadata;
 import com.toeic.content.listening.core.Lesson.Segment;
 import com.toeic.content.listening.core.Lesson.Source;
 import com.toeic.content.listening.core.Lesson.SourceType;
 import com.toeic.content.listening.core.LessonAccessPort.LessonPlaybackState;
+import com.toeic.content.listening.core.LessonRepository.CatalogFilter;
+import com.toeic.content.listening.core.LessonRepository.LinkedQuiz;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -15,7 +20,6 @@ import java.util.UUID;
 import org.springframework.transaction.support.TransactionOperations;
 
 public final class LessonService {
-    private static final String PRIVATE = "PRIVATE";
     private static final int PAGE_SIZE = 20;
     private static final Set<String> TOPICS = Set.of("BUSINESS", "TRAVEL", "OFFICE", "DAILY_LIFE",
             "TECHNOLOGY", "HEALTH", "EDUCATION", "OTHER");
@@ -27,16 +31,22 @@ public final class LessonService {
     private final MediaService mediaService;
     private final YoutubeVideoStatusChecker youtube;
     private final boolean youtubeEnabled;
-    private final int limit;
+    private final int privateLimit;
+    private final int catalogLimit;
+    private final int catalogPageSize;
     private final TransactionOperations writes;
     private final TransactionOperations reads;
     private final Clock clock;
 
     public LessonService(LessonRepository lessons, LessonAccessPort access, MediaRepository media,
                          MediaService mediaService, YoutubeVideoStatusChecker youtube, boolean youtubeEnabled,
-                         int limit, TransactionOperations writes, TransactionOperations reads, Clock clock) {
-        if (limit <= 0) {
+                         int privateLimit, int catalogLimit, int catalogPageSize, TransactionOperations writes,
+                         TransactionOperations reads, Clock clock) {
+        if (privateLimit <= 0) {
             throw new IllegalArgumentException("LISTENING_MAX_PRIVATE_LESSONS must be positive");
+        }
+        if (catalogLimit <= 0 || catalogPageSize <= 0 || catalogPageSize > 50) {
+            throw new IllegalArgumentException("Invalid Listening catalog limit or page size");
         }
         this.lessons = lessons;
         this.access = access;
@@ -44,7 +54,9 @@ public final class LessonService {
         this.mediaService = mediaService;
         this.youtube = youtube;
         this.youtubeEnabled = youtubeEnabled;
-        this.limit = limit;
+        this.privateLimit = privateLimit;
+        this.catalogLimit = catalogLimit;
+        this.catalogPageSize = catalogPageSize;
         this.writes = writes;
         this.reads = reads;
         this.clock = clock;
@@ -56,20 +68,40 @@ public final class LessonService {
                              YoutubeVideoStatusChecker.Reason reason) {}
     public record TranscriptInfo(boolean available, int segmentCount) {}
     public record Detail(UUID id, String scope, LessonPlaybackState status, String title, String description,
-                         String topic, String level, SourceView source, TranscriptInfo transcript, UUID linkedQuiz,
+                         String topic, String level, SourceView source, TranscriptInfo transcript, LinkedQuiz linkedQuiz,
                          boolean isOwner, long version, Instant createdAt, Instant updatedAt, Instant publishedAt) {}
     public record Summary(UUID id, String title, String scope, LessonPlaybackState status, SourceType sourceType,
                           String topic, String level, Instant updatedAt) {}
     public record Page(List<Detail> items, long total, int page, int size) {}
+    public record CatalogSource(SourceType type) {}
+    public record CatalogItem(UUID id, String title, String description, String topic, String level,
+                              CatalogSource source, Instant publishedAt, boolean hasTranscript, boolean hasLinkedQuiz) {}
+    public record CatalogPage(List<CatalogItem> items, long total, int page, int size) {}
+    public enum Transition {
+        PUBLISH(LessonPlaybackState.DRAFT, LessonPlaybackState.PUBLISHED),
+        ARCHIVE(LessonPlaybackState.PUBLISHED, LessonPlaybackState.ARCHIVED),
+        RESTORE(LessonPlaybackState.ARCHIVED, LessonPlaybackState.PUBLISHED);
+
+        private final LessonPlaybackState from;
+        private final LessonPlaybackState to;
+
+        Transition(LessonPlaybackState from, LessonPlaybackState to) {
+            this.from = from;
+            this.to = to;
+        }
+    }
+
     public record Transcript(long version, List<Segment> segments) {}
     public record Access(boolean accessible, String scope, LessonPlaybackState status) {}
+    public record Playback(Source source, boolean draftPreview) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record YoutubePlayback(String videoId, boolean embed, YoutubeVideoStatusChecker.Reason reason,
                                   String watchUrl) {}
 
     public Detail create(UUID owner, String scope, Boolean confirmed, Metadata metadata,
                          String type, UUID mediaId, String youtubeUrl) {
-        if (!PRIVATE.equals(scope)) {
+        boolean catalog = CATALOG.equals(scope);
+        if (!catalog && !PRIVATE.equals(scope)) {
             throw invalid("scope");
         }
         if (!Boolean.TRUE.equals(confirmed)) {
@@ -93,33 +125,64 @@ public final class LessonService {
         };
         return writes.execute(tx -> {
             lessons.lockOwner(owner);
-            if (lessons.count(owner, null) >= limit) {
-                throw new ListeningException(409, "LIMIT_REACHED", "Private lesson limit has been reached");
+            long count = catalog ? lessons.countActiveCatalog(owner) : lessons.count(owner, PRIVATE, null);
+            if (count >= (catalog ? catalogLimit : privateLimit)) {
+                throw new ListeningException(409, "LIMIT_REACHED", catalog
+                        ? "Catalog lesson limit has been reached" : "Private lesson limit has been reached");
             }
             attach(owner, null, source);
             Instant now = clock.instant();
-            Lesson lesson = new Lesson(UUID.randomUUID(), owner, PRIVATE, LessonPlaybackState.PUBLISHED,
-                    metadata, source, 0, now, now, now);
+            Lesson lesson = new Lesson(UUID.randomUUID(), owner, scope,
+                    catalog ? LessonPlaybackState.DRAFT : LessonPlaybackState.PUBLISHED,
+                    metadata, source, null, now, 0, now, now, catalog ? null : now);
             lessons.insert(lesson);
-            return detail(lesson);
+            return detail(lesson, owner);
         });
     }
 
-    public Detail get(UUID owner, UUID id) {
-        return reads.execute(tx -> detail(owned(owner, id, false)));
+    public Detail get(UUID actor, UUID id) {
+        return reads.execute(tx -> detail(readable(actor, id), actor));
     }
 
     public Page mine(UUID owner, String scope, String status, int page) {
-        if (scope != null && !PRIVATE.equals(scope)) {
+        if (scope != null && !PRIVATE.equals(scope) && !CATALOG.equals(scope)) {
             throw invalid("scope");
         }
         if (page < 0) {
             throw invalid("page");
         }
+        String selectedScope = scope == null ? PRIVATE : scope;
         LessonPlaybackState filter = parseStatus(status);
         return reads.execute(tx -> new Page(
-                lessons.mine(owner, filter, (long) page * PAGE_SIZE, PAGE_SIZE).stream().map(this::detail).toList(),
-                lessons.count(owner, filter), page, PAGE_SIZE));
+                lessons.mine(owner, selectedScope, filter, (long) page * PAGE_SIZE, PAGE_SIZE).stream()
+                        .map(lesson -> detail(lesson, owner)).toList(),
+                lessons.count(owner, selectedScope, filter), page, PAGE_SIZE));
+    }
+
+    public CatalogPage catalog(String topic, String level, String source, String query, int page) {
+        validateTopicAndLevel(topic, level);
+        SourceType sourceType = null;
+        if (source != null) {
+            try {
+                sourceType = SourceType.valueOf(source);
+            } catch (IllegalArgumentException e) {
+                throw invalid("source");
+            }
+        }
+        if (query != null && invalidText(query, 120)) {
+            throw invalid("q");
+        }
+        if (page < 0) {
+            throw invalid("page");
+        }
+        var filter = new CatalogFilter(topic, level, sourceType, query);
+        return reads.execute(tx -> new CatalogPage(
+                lessons.catalog(filter, (long) page * catalogPageSize, catalogPageSize).stream().map(entry -> {
+                    Metadata meta = entry.metadata();
+                    return new CatalogItem(entry.id(), meta.title(), meta.description(), meta.topic(), meta.level(),
+                            new CatalogSource(entry.source()), entry.publishedAt(), entry.hasTranscript(),
+                            entry.hasLinkedQuiz());
+                }).toList(), lessons.countCatalog(filter), page, catalogPageSize));
     }
 
     public List<Summary> summaries(UUID owner, List<UUID> ids) {
@@ -132,28 +195,72 @@ public final class LessonService {
                         lesson.updatedAt())).toList());
     }
 
-    public Detail update(UUID owner, UUID id, Long version, Metadata metadata, UUID mediaId, String youtubeUrl) {
-        requireVersion(editable(owner, id, false), version);
+    public Detail update(UUID owner, UUID id, Long version, Metadata metadata, UUID mediaId, String youtubeUrl,
+                         boolean replaceLinkedQuiz, String linkedQuizId) {
+        Lesson initial = owned(owner, id, false);
+        requireMetadataEditable(initial, version, mediaId, youtubeUrl);
         validate(metadata);
-        if (mediaId != null && youtubeUrl != null) {
-            throw invalid("mediaId");
-        }
-        Source requested = youtubeUrl != null ? youtubeSource(youtubeUrl) : mediaId != null ? upload(mediaId) : null;
+        boolean lockedSource = CATALOG.equals(initial.scope()) && initial.status() != LessonPlaybackState.DRAFT;
+        Source requested = lockedSource ? null
+                : youtubeUrl != null ? youtubeSource(youtubeUrl) : mediaId != null ? upload(mediaId) : null;
         return writes.execute(tx -> {
             lessons.lockOwner(owner);
-            Lesson old = editable(owner, id, true);
-            requireVersion(old, version);
+            Lesson old = owned(owner, id, true);
+            requireMetadataEditable(old, version, mediaId, youtubeUrl);
+            if (CATALOG.equals(old.scope()) && old.status() == LessonPlaybackState.PUBLISHED) {
+                requireTopicAndLevel(metadata);
+            }
             Source source = requested == null ? old.source() : requested;
             if (requested != null) {
                 attach(owner, id, source);
             }
-            Lesson next = revise(old, metadata, source);
+            UUID quiz = old.linkedQuizId();
+            if (CATALOG.equals(old.scope()) && replaceLinkedQuiz) {
+                quiz = parseLinkedQuiz(linkedQuizId);
+                requireLinkedQuiz(owner, quiz);
+            }
+            Lesson next = revise(old, old.status(), metadata, source, quiz, old.publishedAt());
             lessons.update(next);
             UUID detached = old.source().mediaId();
             if (detached != null && !detached.equals(source.mediaId())) {
                 mediaService.retireDetachedMedia(owner, detached);
             }
-            return detail(next);
+            return detail(next, owner);
+        });
+    }
+
+    public Detail transition(UUID owner, UUID id, Long version, Transition action, boolean canWriteContent) {
+        return writes.execute(tx -> {
+            Lesson old = owned(owner, id, true);
+            if (!CATALOG.equals(old.scope()) || old.status() == LessonPlaybackState.TAKEN_DOWN) {
+                throw notFound();
+            }
+            if (action == Transition.PUBLISH && !canWriteContent) {
+                throw new ListeningException(403, "FORBIDDEN", "Missing permission to publish Listening lessons");
+            }
+            requireVersion(old, version);
+            if (old.status() != action.from) {
+                throw invalidState();
+            }
+            Instant publishedAt = old.publishedAt();
+            if (action == Transition.PUBLISH) {
+                Metadata meta = old.metadata();
+                validate(meta);
+                requireTopicAndLevel(meta);
+                if (old.rightsConfirmedAt() == null) {
+                    throw invalid("rightsConfirmed");
+                }
+                if (!hasPublishableSource(old)) {
+                    throw invalid(old.source().type() == SourceType.UPLOAD ? "mediaId" : "youtubeUrl");
+                }
+                requireLinkedQuiz(owner, old.linkedQuizId());
+                publishedAt = clock.instant();
+            } else if (action == Transition.RESTORE && !hasPublishableSource(old)) {
+                throw invalidState();
+            }
+            Lesson next = revise(old, action.to, old.metadata(), old.source(), old.linkedQuizId(), publishedAt);
+            lessons.update(next);
+            return detail(next, owner);
         });
     }
 
@@ -168,34 +275,40 @@ public final class LessonService {
         });
     }
 
-    public Transcript transcript(UUID owner, UUID id) {
+    public Transcript transcript(UUID actor, UUID id) {
         return reads.execute(tx -> {
-            Lesson lesson = owned(owner, id, false);
+            Lesson lesson = readable(actor, id);
             return new Transcript(lesson.version(), lessons.transcript(id));
         });
     }
 
     public Transcript replaceTranscript(UUID owner, UUID id, Long version, List<Segment> segments) {
         return writes.execute(tx -> {
-            Lesson old = editable(owner, id, true);
+            Lesson old = owned(owner, id, true);
+            requireEditable(old);
             requireVersion(old, version);
             TranscriptValidation.validate(segments);
-            Lesson next = revise(old, old.metadata(), old.source());
+            Lesson next = revise(old, old.status(), old.metadata(), old.source(), old.linkedQuizId(), old.publishedAt());
             lessons.update(next);
             lessons.replaceTranscript(id, segments);
             return new Transcript(next.version(), segments);
         });
     }
 
-    public Source playback(UUID owner, UUID id) {
+    public Playback playback(UUID actor, UUID id) {
         return reads.execute(tx -> {
-            Lesson lesson = editable(owner, id, false);
+            Lesson lesson = readable(actor, id);
+            boolean preview = CATALOG.equals(lesson.scope()) && lesson.status() == LessonPlaybackState.DRAFT;
+            if (!preview && lesson.status() != LessonPlaybackState.PUBLISHED) {
+                throw notFound();
+            }
             if (lesson.source().type() == SourceType.UPLOAD) {
                 media.find(lesson.source().mediaId(), false)
-                        .filter(record -> record.status() == MediaRecord.Status.READY && record.owner().equals(owner))
+                        .filter(record -> record.status() == MediaRecord.Status.READY
+                                && record.owner().equals(lesson.owner()))
                         .orElseThrow(MediaPlayback::unavailable);
             }
-            return lesson.source();
+            return new Playback(lesson.source(), preview);
         });
     }
 
@@ -208,13 +321,14 @@ public final class LessonService {
 
     public Access access(UUID user, UUID id) {
         return reads.execute(tx -> access.playbackBinding(id)
-                .filter(binding -> PRIVATE.equals(binding.scope()) && user.equals(binding.owner()))
+                .filter(binding -> CATALOG.equals(binding.scope())
+                        || (PRIVATE.equals(binding.scope()) && user.equals(binding.owner())))
                 .map(binding -> new Access(binding.status() == LessonPlaybackState.PUBLISHED,
                         binding.scope(), binding.status()))
                 .orElseGet(() -> new Access(false, null, null)));
     }
 
-    private Detail detail(Lesson lesson) {
+    private Detail detail(Lesson lesson, UUID actor) {
         Source source = lesson.source();
         MediaView mediaView = source.mediaId() == null ? null : media.find(source.mediaId(), false)
                 .map(record -> new MediaView(record.id(), record.sizeBytes(), record.faststart())).orElse(null);
@@ -223,21 +337,81 @@ public final class LessonService {
                 snapshot == null ? null : snapshot.embed(), snapshot == null ? null : snapshot.reason());
         int segments = lessons.segmentCount(lesson.id());
         Metadata meta = lesson.metadata();
+        LinkedQuiz quiz = CATALOG.equals(lesson.scope())
+                ? lessons.linkedQuiz(lesson.owner(), lesson.linkedQuizId(), false).orElse(null) : null;
         return new Detail(lesson.id(), lesson.scope(), lesson.status(), meta.title(), meta.description(), meta.topic(),
-                meta.level(), sourceView, new TranscriptInfo(segments > 0, segments), null, true, lesson.version(),
+                meta.level(), sourceView, new TranscriptInfo(segments > 0, segments), quiz,
+                lesson.owner().equals(actor), lesson.version(),
                 lesson.createdAt(), lesson.updatedAt(), lesson.publishedAt());
     }
 
     private Lesson owned(UUID owner, UUID id, boolean lock) {
-        return lessons.findOwnedPrivate(owner, id, lock).orElseThrow(LessonService::notFound);
+        return lessons.findOwned(owner, id, lock).orElseThrow(LessonService::notFound);
     }
 
-    private Lesson editable(UUID owner, UUID id, boolean lock) {
-        Lesson lesson = owned(owner, id, lock);
-        if (lesson.status() != LessonPlaybackState.PUBLISHED) {
+    private Lesson readable(UUID actor, UUID id) {
+        return lessons.findReadable(actor, id).orElseThrow(LessonService::notFound);
+    }
+
+    private static void requireEditable(Lesson lesson) {
+        if (lesson.status() == LessonPlaybackState.PUBLISHED) {
+            return;
+        }
+        if (!CATALOG.equals(lesson.scope())) {
             throw notFound();
         }
-        return lesson;
+        if (lesson.status() != LessonPlaybackState.DRAFT) {
+            throw invalidState();
+        }
+    }
+
+    private static void requireMetadataEditable(Lesson lesson, Long version, UUID mediaId, String youtubeUrl) {
+        if (lesson.status() == LessonPlaybackState.PUBLISHED || lesson.status() == LessonPlaybackState.DRAFT) {
+            requireVersion(lesson, version);
+        }
+        if (CATALOG.equals(lesson.scope()) && (lesson.status() == LessonPlaybackState.ARCHIVED
+                || lesson.status() == LessonPlaybackState.PUBLISHED)) {
+            var source = lesson.source();
+            if ((mediaId != null && !mediaId.equals(source.mediaId()))
+                    || (youtubeUrl != null && (source.type() != SourceType.YOUTUBE
+                    || !YoutubeUrl.videoId(youtubeUrl).equals(source.youtubeVideoId())))) {
+                throw new ListeningException(409, "SOURCE_LOCKED", "Lesson source cannot be changed");
+            }
+        }
+        requireEditable(lesson);
+        if (mediaId != null && youtubeUrl != null) {
+            throw invalid("mediaId");
+        }
+    }
+
+    private boolean hasPublishableSource(Lesson lesson) {
+        Source source = lesson.source();
+        if (source.type() == SourceType.UPLOAD) {
+            return media.find(source.mediaId(), true).filter(record -> record.status() == MediaRecord.Status.READY
+                    && lesson.owner().equals(record.owner())).isPresent();
+        }
+        return youtubeEnabled && source.checkedAt() != null && source.youtubeStatus() != null;
+    }
+
+    private void requireLinkedQuiz(UUID owner, UUID quiz) {
+        if (quiz != null && lessons.linkedQuiz(owner, quiz, true).isEmpty()) {
+            throw new ListeningException(409, "LINKED_QUIZ_INVALID", "Linked quiz is not available");
+        }
+    }
+
+    private static UUID parseLinkedQuiz(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            UUID id = UUID.fromString(value);
+            if (id.toString().equalsIgnoreCase(value)) {
+                return id;
+            }
+        } catch (IllegalArgumentException e) {
+            throw invalid("linkedQuizId");
+        }
+        throw invalid("linkedQuizId");
     }
 
     private void attach(UUID owner, UUID id, Source source) {
@@ -253,9 +427,10 @@ public final class LessonService {
         }
     }
 
-    private Lesson revise(Lesson old, Metadata metadata, Source source) {
-        return new Lesson(old.id(), old.owner(), old.scope(), old.status(), metadata, source,
-                old.version() + 1, old.createdAt(), clock.instant(), old.publishedAt());
+    private Lesson revise(Lesson old, LessonPlaybackState status, Metadata metadata, Source source, UUID quiz,
+                          Instant publishedAt) {
+        return new Lesson(old.id(), old.owner(), old.scope(), status, metadata, source, quiz, old.rightsConfirmedAt(),
+                old.version() + 1, old.createdAt(), clock.instant(), publishedAt);
     }
 
     private static Source upload(UUID mediaId) {
@@ -297,10 +472,23 @@ public final class LessonService {
         if (metadata.description() != null && invalidText(metadata.description(), 2000)) {
             throw invalid("description");
         }
-        if (metadata.topic() != null && !TOPICS.contains(metadata.topic())) {
+        validateTopicAndLevel(metadata.topic(), metadata.level());
+    }
+
+    private static void validateTopicAndLevel(String topic, String level) {
+        if (topic != null && !TOPICS.contains(topic)) {
             throw invalid("topic");
         }
-        if (metadata.level() != null && !LEVELS.contains(metadata.level())) {
+        if (level != null && !LEVELS.contains(level)) {
+            throw invalid("level");
+        }
+    }
+
+    private static void requireTopicAndLevel(Metadata metadata) {
+        if (metadata.topic() == null) {
+            throw invalid("topic");
+        }
+        if (metadata.level() == null) {
             throw invalid("level");
         }
     }
@@ -315,5 +503,9 @@ public final class LessonService {
 
     private static ListeningException notFound() {
         return new ListeningException(404, "NOT_FOUND", "Listening lesson or media was not found");
+    }
+
+    private static ListeningException invalidState() {
+        return new ListeningException(409, "INVALID_STATE", "Lesson is not in the required state");
     }
 }

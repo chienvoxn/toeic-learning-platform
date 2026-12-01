@@ -97,6 +97,8 @@ public class ListeningConfiguration {
         reads.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         return new LessonService(repository, access, media, mediaService, youtube, youtubeEnabled(env),
                 env.getProperty("listening.max-private-lessons", Integer.class, 50),
+                env.getProperty("listening.max-catalog-lessons-per-owner", Integer.class, 200),
+                env.getProperty("listening.catalog-page-size", Integer.class, 20),
                 new TransactionTemplate(manager), reads, Clock.systemUTC());
     }
 
