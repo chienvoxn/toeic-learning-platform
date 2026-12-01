@@ -330,4 +330,170 @@ describe('Wave 10D-4b Dictation Integration (AT-X18, AT-X34, AT-X36)', () => {
       'typed answer'
     );
   });
+
+  it.each([404, 410, 401, 403])(
+    'AT-X36 (d): invalidates session and clears input when getLesson rejects with %i',
+    async (status) => {
+      const fake = createFakeAdapter();
+      const onExit = vi.fn();
+
+      render(
+        <DictationModePanel
+          lessonId="lesson-dict-1"
+          lessonVersion={3}
+          mediaId="media-1"
+          sourceType="UPLOAD"
+          adapter={fake.adapter}
+          durationSec={30}
+          segments={sampleTranscript.segments}
+          onExit={onExit}
+        />
+      );
+
+      const input = screen.getByLabelText(/Nội dung bạn nghe được/i);
+      fireEvent.change(input, { target: { value: 'typed answer' } });
+
+      vi.mocked(getLesson).mockRejectedValueOnce(new ApiError(status, 'Error', 'ERROR'));
+
+      act(() => {
+        fake.emitError();
+      });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Bài nghe đã được cập nhật/không còn khả dụng, hãy bắt đầu lại'
+      );
+      expect(screen.queryByLabelText(/Nội dung bạn nghe được/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Tổng kết phiên/i)).not.toBeInTheDocument();
+    }
+  );
+
+  it('AT-X36 (f): preserves session when startLessonPlayback rejects with 503', async () => {
+    const fake = createFakeAdapter();
+    const onExit = vi.fn();
+
+    render(
+      <DictationModePanel
+        lessonId="lesson-dict-1"
+        lessonVersion={3}
+        mediaId="media-1"
+        sourceType="UPLOAD"
+        adapter={fake.adapter}
+        durationSec={30}
+        segments={sampleTranscript.segments}
+        onExit={onExit}
+      />
+    );
+
+    const input = screen.getByLabelText(/Nội dung bạn nghe được/i);
+    fireEvent.change(input, { target: { value: 'keep my answer' } });
+
+    vi.mocked(getLesson).mockResolvedValueOnce(sampleLesson);
+    vi.mocked(startLessonPlayback).mockRejectedValueOnce(
+      new ApiError(503, 'Service Unavailable', 'DEPENDENCY_UNAVAILABLE')
+    );
+
+    act(() => {
+      fake.emitError();
+    });
+
+    await waitFor(() => {
+      expect(startLessonPlayback).toHaveBeenCalled();
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect((screen.getByLabelText(/Nội dung bạn nghe được/i) as HTMLTextAreaElement).value).toBe(
+      'keep my answer'
+    );
+  });
+
+  it.each([404, 403])(
+    'AT-X36 (f): invalidates session when startLessonPlayback rejects with %i',
+    async (status) => {
+      const fake = createFakeAdapter();
+      const onExit = vi.fn();
+
+      render(
+        <DictationModePanel
+          lessonId="lesson-dict-1"
+          lessonVersion={3}
+          mediaId="media-1"
+          sourceType="UPLOAD"
+          adapter={fake.adapter}
+          durationSec={30}
+          segments={sampleTranscript.segments}
+          onExit={onExit}
+        />
+      );
+
+      vi.mocked(getLesson).mockResolvedValueOnce(sampleLesson);
+      vi.mocked(startLessonPlayback).mockRejectedValueOnce(new ApiError(status, 'Denied', 'ERROR'));
+
+      act(() => {
+        fake.emitError();
+      });
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'Bài nghe đã được cập nhật/không còn khả dụng, hãy bắt đầu lại'
+      );
+    }
+  );
+
+  it('AT-X36 (e): invalidates session when lessonVersion changes', async () => {
+    const fake = createFakeAdapter();
+    const onExit = vi.fn();
+
+    render(
+      <DictationModePanel
+        lessonId="lesson-dict-1"
+        lessonVersion={3}
+        mediaId="media-1"
+        sourceType="UPLOAD"
+        adapter={fake.adapter}
+        durationSec={30}
+        segments={sampleTranscript.segments}
+        onExit={onExit}
+      />
+    );
+
+    vi.mocked(getLesson).mockResolvedValueOnce({ ...sampleLesson, version: 4 });
+
+    act(() => {
+      fake.emitError();
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Bài nghe đã được cập nhật/không còn khả dụng, hãy bắt đầu lại'
+    );
+  });
+
+  it('AT-X35 (a): pauses pending play and does not increment replay count when switching segment before playing event', async () => {
+    const fake = createFakeAdapter();
+    vi.mocked(fake.adapter.play).mockImplementation(() => {
+      // Pending play: 'playing' event has not fired yet
+    });
+    const onExit = vi.fn();
+
+    render(
+      <DictationModePanel
+        lessonId="lesson-dict-1"
+        lessonVersion={3}
+        mediaId="media-1"
+        sourceType="UPLOAD"
+        adapter={fake.adapter}
+        durationSec={30}
+        segments={sampleTranscript.segments}
+        onExit={onExit}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phát đoạn' }));
+    expect(fake.adapter.play).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đoạn tiếp theo' }));
+    expect(fake.adapter.pause).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Nghe lại còn: 3 \/ 3/i)).toBeInTheDocument();
+  });
 });
