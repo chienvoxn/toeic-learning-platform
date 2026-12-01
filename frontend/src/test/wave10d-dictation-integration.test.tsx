@@ -57,8 +57,7 @@ vi.mock('@/api/listening', async () => {
 });
 
 const sampleLesson: LessonDetail = {
-  lessonId: 'lesson-dict-1',
-  ownerId: 'user-learner-1',
+  id: 'lesson-dict-1',
   scope: 'PRIVATE',
   status: 'PUBLISHED',
   title: 'Dictation Sample Lesson',
@@ -66,22 +65,23 @@ const sampleLesson: LessonDetail = {
   topic: 'BUSINESS',
   level: 'BEGINNER',
   version: 3,
+  transcript: {} as never,
+  linkedQuiz: null,
+  isOwner: true,
+  publishedAt: '2026-12-01T00:00:00Z',
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
   source: {
     type: 'UPLOAD',
     media: {
       mediaId: 'media-1',
-      status: 'READY',
-      mimeType: 'video/mp4',
       sizeBytes: 1024,
-      durationMs: 30000,
+      faststart: true,
     },
   },
 };
 
 const sampleTranscript: LessonTranscript = {
-  lessonId: 'lesson-dict-1',
   version: 3,
   segments: [
     { startMs: 1000, endMs: 4000, text: 'Hello world' },
@@ -155,11 +155,9 @@ describe('Wave 10D-4b Dictation Integration (AT-X18, AT-X34, AT-X36)', () => {
     vi.mocked(getLesson).mockResolvedValue(sampleLesson);
     vi.mocked(getTranscript).mockResolvedValue(sampleTranscript);
     vi.mocked(startLessonPlayback).mockResolvedValue({
-      mediaId: 'media-1',
-      url: 'https://cdn.example.com/media-1.mp4',
       expiresAt: '2026-12-01T10:00:00Z',
       renewAfter: '2026-12-01T09:55:00Z',
-    });
+    } as never);
     vi.mocked(getProgress).mockResolvedValue({
       lessonId: 'lesson-dict-1',
       lastPositionMs: 2000,
@@ -284,7 +282,7 @@ describe('Wave 10D-4b Dictation Integration (AT-X18, AT-X34, AT-X36)', () => {
     // Case 1: getLesson returns 200 with same version, but playback is denied (410)
     vi.mocked(getLesson).mockResolvedValueOnce(sampleLesson);
     vi.mocked(startLessonPlayback).mockRejectedValueOnce(
-      new ApiError('Gone', 410, 'MEDIA_UNAVAILABLE')
+      new ApiError(410, 'Gone', 'MEDIA_UNAVAILABLE')
     );
 
     act(() => {
