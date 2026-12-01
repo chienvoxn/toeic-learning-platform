@@ -3,6 +3,7 @@ package com.toeic.content.listening;
 import com.toeic.content.listening.adapters.DiskMediaStorage;
 import com.toeic.content.listening.adapters.PlaybackToken;
 import com.toeic.content.listening.adapters.YoutubeDataApiChecker;
+import com.toeic.content.listening.core.ExerciseService;
 import com.toeic.content.listening.core.LessonAccessPort;
 import com.toeic.content.listening.core.LessonRepository;
 import com.toeic.content.listening.core.LessonService;
@@ -92,14 +93,25 @@ public class ListeningConfiguration {
     LessonService lessonService(LessonRepository repository, LessonAccessPort access, MediaRepository media,
                                 MediaService mediaService, YoutubeVideoStatusChecker youtube, Environment env,
                                 PlatformTransactionManager manager) {
-        TransactionTemplate reads = new TransactionTemplate(manager);
-        reads.setReadOnly(true);
-        reads.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         return new LessonService(repository, access, media, mediaService, youtube, youtubeEnabled(env),
                 env.getProperty("listening.max-private-lessons", Integer.class, 50),
                 env.getProperty("listening.max-catalog-lessons-per-owner", Integer.class, 200),
                 env.getProperty("listening.catalog-page-size", Integer.class, 20),
-                new TransactionTemplate(manager), reads, Clock.systemUTC());
+                new TransactionTemplate(manager), repeatableReads(manager), Clock.systemUTC());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "listening.enabled", havingValue = "true")
+    ExerciseService exerciseService(LessonRepository lessons, PlatformTransactionManager manager) {
+        return new ExerciseService(lessons, new TransactionTemplate(manager), repeatableReads(manager),
+                Clock.systemUTC());
+    }
+
+    private static TransactionTemplate repeatableReads(PlatformTransactionManager manager) {
+        TransactionTemplate reads = new TransactionTemplate(manager);
+        reads.setReadOnly(true);
+        reads.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        return reads;
     }
 
     private static boolean youtubeEnabled(Environment env) {

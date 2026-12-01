@@ -67,15 +67,18 @@ public final class LessonService {
     public record SourceView(SourceType type, MediaView media, String youtubeVideoId, Boolean embed,
                              YoutubeVideoStatusChecker.Reason reason) {}
     public record TranscriptInfo(boolean available, int segmentCount) {}
+    public record ExerciseInfo(boolean available, int questionCount) {}
     public record Detail(UUID id, String scope, LessonPlaybackState status, String title, String description,
                          String topic, String level, SourceView source, TranscriptInfo transcript, LinkedQuiz linkedQuiz,
-                         boolean isOwner, long version, Instant createdAt, Instant updatedAt, Instant publishedAt) {}
+                         ExerciseInfo exercises, boolean isOwner, long version, Instant createdAt, Instant updatedAt,
+                         Instant publishedAt) {}
     public record Summary(UUID id, String title, String scope, LessonPlaybackState status, SourceType sourceType,
                           String topic, String level, Instant updatedAt) {}
     public record Page(List<Detail> items, long total, int page, int size) {}
     public record CatalogSource(SourceType type) {}
     public record CatalogItem(UUID id, String title, String description, String topic, String level,
-                              CatalogSource source, Instant publishedAt, boolean hasTranscript, boolean hasLinkedQuiz) {}
+                              CatalogSource source, Instant publishedAt, boolean hasTranscript, boolean hasLinkedQuiz,
+                              boolean hasExercises) {}
     public record CatalogPage(List<CatalogItem> items, long total, int page, int size) {}
     public enum Transition {
         PUBLISH(LessonPlaybackState.DRAFT, LessonPlaybackState.PUBLISHED),
@@ -181,7 +184,7 @@ public final class LessonService {
                     Metadata meta = entry.metadata();
                     return new CatalogItem(entry.id(), meta.title(), meta.description(), meta.topic(), meta.level(),
                             new CatalogSource(entry.source()), entry.publishedAt(), entry.hasTranscript(),
-                            entry.hasLinkedQuiz());
+                            entry.hasLinkedQuiz(), entry.hasExercises());
                 }).toList(), lessons.countCatalog(filter), page, catalogPageSize));
     }
 
@@ -341,12 +344,13 @@ public final class LessonService {
         var sourceView = new SourceView(source.type(), mediaView, source.youtubeVideoId(),
                 snapshot == null ? null : snapshot.embed(), snapshot == null ? null : snapshot.reason());
         int segments = lessons.segmentCount(lesson.id());
+        int questionCount = CATALOG.equals(lesson.scope()) ? lessons.exerciseQuestionCount(lesson.id()) : 0;
         Metadata meta = lesson.metadata();
         LinkedQuiz quiz = CATALOG.equals(lesson.scope())
                 ? lessons.linkedQuiz(lesson.owner(), lesson.linkedQuizId(), false).orElse(null) : null;
         return new Detail(lesson.id(), lesson.scope(), lesson.status(), meta.title(), meta.description(), meta.topic(),
                 meta.level(), sourceView, new TranscriptInfo(segments > 0, segments), quiz,
-                lesson.owner().equals(actor), lesson.version(),
+                new ExerciseInfo(questionCount > 0, questionCount), lesson.owner().equals(actor), lesson.version(),
                 lesson.createdAt(), lesson.updatedAt(), lesson.publishedAt());
     }
 
@@ -456,7 +460,7 @@ public final class LessonService {
         return new Source(SourceType.YOUTUBE, null, id, youtube.check(id), clock.instant());
     }
 
-    private static void requireVersion(Lesson lesson, Long version) {
+    static void requireVersion(Lesson lesson, Long version) {
         if (version == null || version < 0) {
             throw invalid("version");
         }
@@ -512,11 +516,11 @@ public final class LessonService {
         return new ListeningException(400, "VALIDATION_FAILED", "Invalid request field", Map.of("field", field));
     }
 
-    private static ListeningException notFound() {
+    static ListeningException notFound() {
         return new ListeningException(404, "NOT_FOUND", "Listening lesson or media was not found");
     }
 
-    private static ListeningException invalidState() {
+    static ListeningException invalidState() {
         return new ListeningException(409, "INVALID_STATE", "Lesson is not in the required state");
     }
 }
