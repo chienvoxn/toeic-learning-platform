@@ -53,6 +53,7 @@ function ListeningPlayerPageContent() {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
   const [isDictationMode, setIsDictationMode] = useState(false);
+  const [dictationRestorePositionSec, setDictationRestorePositionSec] = useState(0);
   const [unavailableMessage, setUnavailableMessage] = useState<string | null>(null);
   const [loop, setLoop] = useState<LoopState>({
     startSec: null,
@@ -337,13 +338,25 @@ function ListeningPlayerPageContent() {
             Tiếp tục từ {formatTimeSeconds(initialProgress.lastPositionMs / 1000)}
           </Badge>
         )}
-        {transcriptSegments.length >= 1 && !isDictationMode && (
+        {transcriptQuery.isSuccess &&
+          transcriptQuery.data?.version === lesson.version &&
+          transcriptSegments.length >= 1 &&
+          !isDictationMode && (
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={async () => {
               await flushProgressNow(false);
+              const fallbackSec =
+                initialProgress && initialProgress.lastPositionMs > 0
+                  ? initialProgress.lastPositionMs / 1000
+                  : 0;
+              const capturedSec =
+                adapter && Number.isFinite(adapter.currentTime)
+                  ? adapter.currentTime
+                  : fallbackSec;
+              setDictationRestorePositionSec(capturedSec);
               setIsDictationMode(true);
             }}
           >
@@ -385,6 +398,7 @@ function ListeningPlayerPageContent() {
           adapter={adapter}
           durationSec={durationSec}
           segments={transcriptSegments}
+          restorePositionSec={dictationRestorePositionSec}
           onExit={() => setIsDictationMode(false)}
         />
       )}

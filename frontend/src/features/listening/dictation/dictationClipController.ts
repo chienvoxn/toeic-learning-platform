@@ -57,8 +57,6 @@ export function createDictationClipController(
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let destroyed = false;
 
-  const toleranceSec = getDictationStopToleranceSec(adapter.sourceType);
-
   const getState = (): DictationClipState => {
     const canPlay = !hasPlayedInitial || replaysUsed < MAX_DICTATION_REPLAYS;
     return {
@@ -103,7 +101,7 @@ export function createDictationClipController(
         clearPoll();
         return;
       }
-      if (adapter.currentTime >= activeEndSec - toleranceSec) {
+      if (adapter.currentTime >= activeEndSec) {
         stop();
       }
     }, DICTATION_POLL_INTERVAL_MS);
