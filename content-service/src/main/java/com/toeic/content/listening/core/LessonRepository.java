@@ -10,6 +10,8 @@ public interface LessonRepository {
     record CatalogFilter(String topic, String level, Lesson.SourceType source, String query) {}
     record CatalogEntry(UUID id, Lesson.Metadata metadata, Lesson.SourceType source, Instant publishedAt,
                         boolean hasTranscript, boolean hasLinkedQuiz) {}
+    record AdminFilter(String scope, LessonAccessPort.LessonPlaybackState status, UUID ownerId, String query) {}
+    record AdminEntry(Lesson lesson, Long sizeBytes) {}
 
     void lockOwner(UUID owner);
     Optional<Lesson> findOwned(UUID owner, UUID id, boolean lock);
@@ -19,6 +21,11 @@ public interface LessonRepository {
     List<Lesson> mine(UUID owner, String scope, LessonAccessPort.LessonPlaybackState status, long offset, int size);
     List<CatalogEntry> catalog(CatalogFilter filter, long offset, int size);
     long countCatalog(CatalogFilter filter);
+    List<AdminEntry> adminLessons(AdminFilter filter, long offset, int size);
+    long countAdminLessons(AdminFilter filter);
+    Optional<Lesson> findById(UUID id, boolean lock);
+    boolean takedown(UUID id, long expectedVersion, Instant now);
+    boolean restoreFromTakedown(UUID id, long expectedVersion, Instant now);
     Optional<LinkedQuiz> linkedQuiz(UUID owner, UUID quiz, boolean lock);
     List<Lesson> summaries(UUID owner, List<UUID> ids);
     void insert(Lesson lesson);

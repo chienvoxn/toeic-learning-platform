@@ -109,6 +109,91 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
         return jdbc.queryForObject("SELECT count(*)" + catalogWhere(filter, args), Long.class, args.toArray());
     }
 
+    @Override
+    public List<AdminEntry> adminLessons(AdminFilter filter, long offset, int size) {
+        var args = new ArrayList<>();
+        String where = adminWhere(filter, args);
+        args.add(size);
+        args.add(offset);
+        return jdbc.query("""
+                SELECT l.*, CASE WHEN l.source_type = 'UPLOAD' THEN m.size_bytes ELSE NULL END AS media_size_bytes
+                FROM listening_lessons l
+                LEFT JOIN listening_media m ON m.media_id = l.media_id
+                """ + where + " ORDER BY l.updated_at DESC, l.lesson_id DESC LIMIT ? OFFSET ?",
+                (rs, row) -> {
+                    long rawSize = rs.getLong("media_size_bytes");
+                    Long sizeBytes = rs.wasNull() ? null : rawSize;
+                    return new AdminEntry(map(rs, row), sizeBytes);
+                }, args.toArray());
+    }
+
+    @Override
+    public long countAdminLessons(AdminFilter filter) {
+        var args = new ArrayList<>();
+        return jdbc.queryForObject("SELECT count(*) FROM listening_lessons l" + adminWhere(filter, args),
+                Long.class, args.toArray());
+    }
+
+    private static String adminWhere(AdminFilter filter, List<Object> args) {
+        var sql = new StringBuilder(" WHERE 1=1");
+        if (filter.status() != null) {
+            sql.append(" AND l.status = ?");
+            args.add(filter.status().name());
+        } else {
+            sql.append(" AND l.status <> 'DELETED'");
+        }
+        if (filter.scope() != null) {
+            sql.append(" AND l.scope = ?");
+            args.add(filter.scope());
+        }
+        if (filter.ownerId() != null) {
+            sql.append(" AND l.owner_user_id = ?");
+            args.add(filter.ownerId());
+        }
+        if (filter.query() != null && !filter.query().isEmpty()) {
+            sql.append(" AND l.title ILIKE ? ESCAPE '!'");
+            args.add(literalContainsPattern(filter.query()));
+        }
+        return sql.toString();
+    }
+
+    @Override
+    public Optional<Lesson> findById(UUID id, boolean lock) {
+        return jdbc.query("SELECT * FROM listening_lessons WHERE lesson_id = ?" + (lock ? " FOR UPDATE" : ""),
+                JdbcLessonRepository::map, id).stream().findFirst();
+    }
+
+    @Override
+    public boolean takedown(UUID id, long expectedVersion, Instant now) {
+        int rows = jdbc.update("""
+                UPDATE listening_lessons
+                SET status_before_takedown = status,
+                    status = 'TAKEN_DOWN',
+                    version = version + 1,
+                    updated_at = ?
+                WHERE lesson_id = ?
+                  AND version = ?
+                  AND status IN ('DRAFT', 'PUBLISHED', 'ARCHIVED')
+                """, java.sql.Timestamp.from(now), id, expectedVersion);
+        return rows == 1;
+    }
+
+    @Override
+    public boolean restoreFromTakedown(UUID id, long expectedVersion, Instant now) {
+        int rows = jdbc.update("""
+                UPDATE listening_lessons
+                SET status = status_before_takedown,
+                    status_before_takedown = NULL,
+                    version = version + 1,
+                    updated_at = ?
+                WHERE lesson_id = ?
+                  AND version = ?
+                  AND status = 'TAKEN_DOWN'
+                  AND status_before_takedown IN ('DRAFT', 'PUBLISHED', 'ARCHIVED')
+                """, java.sql.Timestamp.from(now), id, expectedVersion);
+        return rows == 1;
+    }
+
     private static String catalogWhere(CatalogFilter filter, List<Object> args) {
         var sql = new StringBuilder(" FROM listening_lessons l WHERE " + PUBLISHED_CATALOG);
         if (filter.topic() != null) {

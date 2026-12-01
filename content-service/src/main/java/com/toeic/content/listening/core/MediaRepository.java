@@ -12,6 +12,9 @@ public interface MediaRepository {
 
     Account account(UUID userId);
     Account lockAccount(UUID userId, Instant now);
+    Account upsertQuotaOverrides(UUID userId, boolean setMaxVideos, Integer maxVideos,
+                                 boolean setMaxFileBytes, Long maxFileBytes,
+                                 boolean setMaxTotalBytes, Long maxTotalBytes, Instant now);
     void adjust(UUID userId, int videos, long bytes, Instant now);
     void lockCapacity();
     StorageUsage storageUsage(int purgeMaxAttempts);
