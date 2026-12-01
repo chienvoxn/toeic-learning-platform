@@ -110,7 +110,7 @@ class ListeningLessonDatabaseIntegrationTest {
 
     @BeforeEach
     void setup() throws Exception {
-        jdbc.execute("TRUNCATE listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
+        jdbc.execute("TRUNCATE listening_exercise_questions, listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
         auth = new TokenService(jwtSecret, JSON);
         ownerJwt = learner(owner, List.of("listening:private:write"));
         otherJwt = learner(other, List.of("listening:private:write"));

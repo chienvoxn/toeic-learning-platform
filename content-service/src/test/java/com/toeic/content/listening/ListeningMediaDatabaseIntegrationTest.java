@@ -124,7 +124,7 @@ class ListeningMediaDatabaseIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        jdbc.execute("TRUNCATE listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
+        jdbc.execute("TRUNCATE listening_exercise_questions, listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
         storage = spy(new DiskMediaStorage(root));
         doReturn(2 * CAP).when(storage).usableSpace();
         lessons = new JdbcLessonRepository(jdbc);

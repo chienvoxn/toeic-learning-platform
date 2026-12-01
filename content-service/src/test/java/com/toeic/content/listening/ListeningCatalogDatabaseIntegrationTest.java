@@ -104,7 +104,7 @@ class ListeningCatalogDatabaseIntegrationTest {
 
     @BeforeEach
     void setup() throws Exception {
-        jdbc.execute("TRUNCATE listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
+        jdbc.execute("TRUNCATE listening_exercise_questions, listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
         var auth = new TokenService(signingKey(), JSON);
         teacherJwt = "Bearer " + auth.issue(owner, "TEACHER");
         otherJwt = "Bearer " + auth.issue(other, "TEACHER");
