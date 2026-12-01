@@ -152,7 +152,8 @@ public final class ListeningController {
     void stream(HttpServletRequest request, HttpServletResponse response, @PathVariable UUID mediaId) {
         var claims = playbackToken.require(readCookie(request, mediaId), mediaId);
         MediaRecord record = claims.lid() == null ? playback.requireStream(claims.sub(), mediaId)
-                : playback.requirePublishedStream(claims.sub(), mediaId, claims.lid());
+                : playback.requireLessonStream(claims.sub(), mediaId, claims.lid(),
+                        PlaybackToken.PREVIEW_DRAFT.equals(claims.kind()));
         long size = record.sizeBytes();
         String etag = "\"" + record.sha256().substring(0, 16) + "\"";
         var ranges = Collections.list(request.getHeaders(HttpHeaders.RANGE));

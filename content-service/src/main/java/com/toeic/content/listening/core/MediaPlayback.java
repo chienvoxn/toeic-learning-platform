@@ -1,6 +1,7 @@
 package com.toeic.content.listening.core;
 
 import com.toeic.content.listening.core.MediaRecord.Status;
+import com.toeic.content.listening.core.LessonAccessPort.LessonPlaybackState;
 import java.util.UUID;
 
 public final class MediaPlayback {
@@ -34,19 +35,27 @@ public final class MediaPlayback {
         return media;
     }
 
-    public MediaRecord requirePublishedStream(UUID owner, UUID mediaId, UUID lessonId) {
+    public MediaRecord requireLessonStream(UUID viewer, UUID mediaId, UUID lessonId, boolean draftPreview) {
         var binding = lessons.playbackBinding(lessonId).orElseThrow(MediaPlayback::invalid);
-        if (!"PRIVATE".equals(binding.scope()) || !owner.equals(binding.owner())) {
+        boolean catalog = Lesson.CATALOG.equals(binding.scope());
+        if (draftPreview ? !catalog || !viewer.equals(binding.owner())
+                : !catalog && !(Lesson.PRIVATE.equals(binding.scope()) && viewer.equals(binding.owner()))) {
             throw invalid();
         }
         if (!mediaId.equals(binding.mediaId())) {
+            if (catalog && repository.find(mediaId, false)
+                    .filter(media -> media.status() == Status.DELETED && binding.owner().equals(media.owner()))
+                    .isPresent()) {
+                throw unavailable();
+            }
             throw invalid();
         }
-        if (binding.status() != LessonAccessPort.LessonPlaybackState.PUBLISHED) {
+        var requiredStatus = draftPreview ? LessonPlaybackState.DRAFT : LessonPlaybackState.PUBLISHED;
+        if (binding.status() != requiredStatus) {
             throw new ListeningException(410, "LESSON_UNAVAILABLE", "Listening lesson is no longer available");
         }
         return repository.find(mediaId, false)
-                .filter(media -> media.status() == Status.READY && owner.equals(media.owner()))
+                .filter(media -> media.status() == Status.READY && binding.owner().equals(media.owner()))
                 .orElseThrow(MediaPlayback::unavailable);
     }
 

@@ -17,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class PlaybackToken {
     static final String PREVIEW = "PREVIEW_UNATTACHED";
     static final String PUBLISHED = "PUBLISHED";
+    public static final String PREVIEW_DRAFT = "PREVIEW_DRAFT";
     private static final Base64.Encoder ENCODE = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DECODE = Base64.getUrlDecoder();
     private final SecretKeySpec key;
@@ -53,6 +54,10 @@ public final class PlaybackToken {
         return issue(mediaId, java.util.Objects.requireNonNull(lessonId), PUBLISHED, owner);
     }
 
+    public Credential issueDraftPreview(UUID mediaId, UUID lessonId, UUID owner) {
+        return issue(mediaId, java.util.Objects.requireNonNull(lessonId), PREVIEW_DRAFT, owner);
+    }
+
     private Credential issue(UUID mediaId, UUID lessonId, String kind, UUID owner) {
         long now = clock.instant().getEpochSecond();
         long expiration = now + ttl.toSeconds();
@@ -83,7 +88,8 @@ public final class PlaybackToken {
         }
         long now = clock.instant().getEpochSecond();
         if (claims == null || !mediaId.equals(claims.mid())
-                || !(claims.lid() == null ? PREVIEW.equals(claims.kind()) : PUBLISHED.equals(claims.kind()))
+                || !(claims.lid() == null ? PREVIEW.equals(claims.kind())
+                        : PUBLISHED.equals(claims.kind()) || PREVIEW_DRAFT.equals(claims.kind()))
                 || claims.sub() == null || claims.jti() == null || claims.iat() > now || claims.exp() <= claims.iat()) {
             throw invalid();
         }
