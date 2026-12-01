@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { archiveLesson, deleteLesson, listMyCatalogLessons, publishLesson, restoreLesson } from '@/api/listening';
+import { archiveLesson, deleteLesson, getLesson, getQuota, listMyCatalogLessons, publishLesson, restoreLesson } from '@/api/listening';
 import { router } from '@/app/router';
+import { apiRequest } from '@/lib/api-client';
 import { ApiError } from '@/types/api';
-import type { CatalogLessonDetail } from '@/types/listening';
+import type { CatalogLessonDetail, LessonDetail } from '@/types/listening';
 
 const auth = vi.hoisted(() => ({ role: 'TEACHER' }));
 vi.mock('@/features/auth/AuthContext', () => ({
@@ -17,8 +18,14 @@ vi.mock('@/features/auth/AuthContext', () => ({
     logout: vi.fn(),
   }),
 }));
+vi.mock('@/lib/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-client')>()),
+  apiRequest: vi.fn(),
+}));
 vi.mock('@/api/listening', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/listening')>()),
+  getLesson: vi.fn(),
+  getQuota: vi.fn(),
   listMyCatalogLessons: vi.fn(),
   publishLesson: vi.fn(),
   archiveLesson: vi.fn(),
@@ -159,9 +166,20 @@ describe('Danh sách bài nghe của giảng viên', () => {
     expect(mockMine).not.toHaveBeenCalled();
   });
 
-  it.each(['/teacher/listening/new', '/teacher/listening/mau/edit'])('hiển thị trang chờ tại %s', async (path) => {
+  it.each([
+    ['/teacher/listening/new', 'Soạn bài nghe mới', 'Lưu nháp'],
+    ['/teacher/listening/mau/edit', 'Chỉnh sửa bài nghe', 'Lưu thông tin'],
+  ])('hiển thị trình soạn bài tại %s', async (path, title, saveLabel) => {
+    vi.mocked(getLesson).mockResolvedValue(draft as unknown as LessonDetail);
+    vi.mocked(getQuota).mockResolvedValue({
+      tier: 'TEACHER',
+      limits: { maxVideos: 10, maxFileBytes: 1024, maxTotalBytes: 10240 },
+      usage: { videoCount: 0, usedBytes: 0 },
+    });
+    vi.mocked(apiRequest).mockResolvedValue([]);
     renderTeacher(path);
-    expect(await screen.findByRole('heading', { name: 'Trình soạn bài nghe đang được hoàn thiện' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: saveLabel })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Quay lại bài nghe' })).toHaveAttribute('href', '/teacher/listening');
     expect(mockMine).not.toHaveBeenCalled();
   });
