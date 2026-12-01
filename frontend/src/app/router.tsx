@@ -31,6 +31,9 @@ const FlashcardPreviewPage = lazy(() => import('@/pages/learner/FlashcardPreview
 const ListeningLibraryPage = lazy(() => import('@/pages/learner/listening/ListeningLibraryPage').then(m => ({ default: m.ListeningLibraryPage })));
 const ListeningNewPage = lazy(() => import('@/pages/learner/listening/ListeningNewPage').then(m => ({ default: m.ListeningNewPage })));
 const ListeningPlayerPage = lazy(() => import('@/pages/learner/listening/ListeningPlayerPage').then(m => ({ default: m.ListeningPlayerPage })));
+const ListeningExercisePage = lazy(() => import('@/pages/learner/listening/ListeningExercisePage').then(m => ({ default: m.ListeningExercisePage })));
+const ExerciseResultPage = lazy(() => import('@/pages/learner/listening/ExerciseResultPage').then(m => ({ default: m.ExerciseResultPage })));
+const ListeningStatsPage = lazy(() => import('@/pages/learner/listening/ListeningStatsPage').then(m => ({ default: m.ListeningStatsPage })));
 const ExamHistoryPage = lazy(() => import('@/pages/learner/ExamHistoryPage').then(m => ({ default: m.ExamHistoryPage })));
 const ExamResultDetailPage = lazy(() => import('@/pages/learner/ExamResultDetailPage').then(m => ({ default: m.ExamResultDetailPage })));
 const ProfilePage = lazy(() => import('@/pages/learner/ProfilePage').then(m => ({ default: m.ProfilePage })));
@@ -96,6 +99,9 @@ export const router = createBrowserRouter([
       { path: 'vocabulary/preview/:deckId', element: <FlashcardPreviewPage /> },
       { path: 'listening', element: <ListeningLibraryPage /> },
       { path: 'listening/new', element: <ListeningNewPage /> },
+      { path: 'listening/stats', element: <ListeningStatsPage /> },
+      { path: 'listening/exercises/attempts/:attemptId', element: <ExerciseResultPage /> },
+      { path: 'listening/exercises/:lessonId', element: <ListeningExercisePage /> },
       { path: 'listening/:lessonId', element: <ListeningPlayerPage /> },
       { path: 'quizzes', element: <CatalogPage /> },
       { path: 'history', element: <ExamHistoryPage /> },

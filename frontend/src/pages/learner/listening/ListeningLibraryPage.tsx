@@ -92,13 +92,21 @@ function ListeningLibraryPageContent() {
         title="Thư viện video của tôi"
         description="Quản lý bài luyện nghe cá nhân từ video MP4 hoặc liên kết YouTube, theo dõi tiến độ và ghi chú theo mốc thời gian."
         actions={
-          <Link
-            to="/learner/listening/new"
-            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Thêm video
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/learner/listening/stats"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-white text-sm font-bold text-ink shadow-brutal-sm hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Thống kê luyện nghe
+            </Link>
+            <Link
+              to="/learner/listening/new"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Thêm video
+            </Link>
+          </div>
         }
       />
 
