@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Car
 import { SkeletonLoader } from '@/components/atoms/SkeletonLoader';
 import { Alert } from '@/components/molecules/Alert';
 import { PageHeroBanner } from '@/components/organisms/PageHeroBanner';
+import { DictationModePanel } from '@/features/listening/dictation/DictationModePanel';
 import { getListeningErrorMessage } from '@/features/listening/errors';
 import {
   formatTimeSeconds,
@@ -51,6 +52,7 @@ function ListeningPlayerPageContent() {
   const [availableRates, setAvailableRates] = useState<readonly number[]>([]);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
+  const [isDictationMode, setIsDictationMode] = useState(false);
   const [unavailableMessage, setUnavailableMessage] = useState<string | null>(null);
   const [loop, setLoop] = useState<LoopState>({
     startSec: null,
@@ -76,15 +78,20 @@ function ListeningPlayerPageContent() {
     queryFn: () => getTranscript(lessonId),
   });
 
+  useEffect(() => {
+    setIsDictationMode(false);
+  }, [lessonId]);
+
   const {
     initialProgress,
     saveWarning,
     recordRateChange,
     recordUserSeek,
+    flushProgressNow,
   } = useListeningProgress({
     lessonId,
     adapter,
-    enabled: lessonQuery.isSuccess && !unavailableMessage,
+    enabled: lessonQuery.isSuccess && !unavailableMessage && !isDictationMode,
   });
 
   useEffect(() => {
@@ -330,6 +337,19 @@ function ListeningPlayerPageContent() {
             Tiếp tục từ {formatTimeSeconds(initialProgress.lastPositionMs / 1000)}
           </Badge>
         )}
+        {transcriptSegments.length >= 1 && !isDictationMode && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await flushProgressNow(false);
+              setIsDictationMode(true);
+            }}
+          >
+            Chép chính tả
+          </Button>
+        )}
       </div>
 
       {saveWarning && (
@@ -355,6 +375,19 @@ function ListeningPlayerPageContent() {
         onAdapterReady={setAdapter}
         onUnavailable={(msg) => setUnavailableMessage(msg)}
       />
+
+      {isDictationMode && transcriptSegments.length >= 1 && (
+        <DictationModePanel
+          lessonId={lessonId}
+          lessonVersion={lesson.version}
+          mediaId={lesson.source.media?.mediaId ?? null}
+          sourceType={lesson.source.type}
+          adapter={adapter}
+          durationSec={durationSec}
+          segments={transcriptSegments}
+          onExit={() => setIsDictationMode(false)}
+        />
+      )}
 
       {/* Playback controls strictly OUTSIDE the player region (never overlapping iframe/video) */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4 items-center">
