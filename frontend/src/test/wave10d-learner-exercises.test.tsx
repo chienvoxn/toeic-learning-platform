@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ListeningExercisePage } from '@/pages/learner/listening/ListeningExercisePage';
@@ -20,6 +20,7 @@ function makeClient() {
 
 describe('ListeningExercisePage & ExerciseResultPage (10D-4a)', () => {
   beforeEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -27,6 +28,10 @@ describe('ListeningExercisePage & ExerciseResultPage (10D-4a)', () => {
       isAuthenticated: true,
       user: { userId: 'u1', email: 'learner@test.com' },
     });
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it('starts new attempt (201), strips any leaked answer fields, and submits summary only', async () => {

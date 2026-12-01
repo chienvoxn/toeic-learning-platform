@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ListeningStatsPage } from '@/pages/learner/listening/ListeningStatsPage';
@@ -12,11 +12,16 @@ vi.mock('@/features/auth/AuthContext', () => ({
 
 describe('ListeningStatsPage (10D-4a)', () => {
   beforeEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       user: { userId: 'u1', email: 'learner@test.com' },
     });
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it('renders statistics DTO, ascending SVG trend, retention label, and no listening progress', async () => {
