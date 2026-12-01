@@ -80,6 +80,7 @@ class ListeningModerationDatabaseIntegrationTest {
     private final UUID owner = UUID.randomUUID();
     private final UUID learner = UUID.randomUUID();
     private final UUID admin = UUID.randomUUID();
+    private final String jwtSecret = signingKey();
     private final String serviceKey = signingKey();
     private final ListeningTestFixtures.TestClock clock = new ListeningTestFixtures.TestClock();
     private String teacherJwt;
@@ -129,7 +130,7 @@ class ListeningModerationDatabaseIntegrationTest {
                 TRUNCATE TABLE listening_moderation_log, listening_transcript_segments,
                     listening_lessons, listening_media, listening_user_usage CASCADE
                 """);
-        var auth = new TokenService(signingKey(), JSON);
+        var auth = new TokenService(jwtSecret, JSON);
         teacherJwt = auth.issue(owner, "TEACHER");
         learnerJwt = learnerToken();
         adminJwt = auth.issue(admin, "ADMIN");
@@ -623,7 +624,7 @@ class ListeningModerationDatabaseIntegrationTest {
                 "permissions", List.of("listening:private:write"), "iat", now, "exp", now + 1800)));
         String unsigned = header + "." + claims;
         Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(signingKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        mac.init(new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return unsigned + "." + encoder.encodeToString(mac.doFinal(unsigned.getBytes(StandardCharsets.US_ASCII)));
     }
 
