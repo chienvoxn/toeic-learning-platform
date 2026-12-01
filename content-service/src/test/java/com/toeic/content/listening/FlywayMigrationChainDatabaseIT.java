@@ -50,15 +50,15 @@ class FlywayMigrationChainDatabaseIT {
 
     private record BaselineEntry(String version, String description, int checksum) {}
 
-    // Baseline V1..V7 tại SHA 410ebb80 (sẽ được khóa chính xác theo flyway_schema_history trên PostgreSQL CI)
+    // Baseline V1..V7 tại SHA 410ebb80 (đã xác nhận khớp flyway_schema_history trên PostgreSQL CI)
     private static final List<BaselineEntry> BASELINE_V1_V7 = List.of(
-            new BaselineEntry("1", "content", 0),
-            new BaselineEntry("2", "quizzes", 0),
-            new BaselineEntry("3", "quiz authoring", 0),
-            new BaselineEntry("4", "toeic domain normalization", 0),
-            new BaselineEntry("5", "listening media", 0),
-            new BaselineEntry("6", "listening lessons", 0),
-            new BaselineEntry("7", "listening moderation", 0)
+            new BaselineEntry("1", "content", -897852672),
+            new BaselineEntry("2", "quizzes", -1298410666),
+            new BaselineEntry("3", "quiz authoring", -734453912),
+            new BaselineEntry("4", "toeic domain normalization", -1105345327),
+            new BaselineEntry("5", "listening media", -1570457466),
+            new BaselineEntry("6", "listening lessons", 900931596),
+            new BaselineEntry("7", "listening moderation", -1298418015)
     );
 
     private static String url;
@@ -200,8 +200,10 @@ class FlywayMigrationChainDatabaseIT {
         String learnerToken = "Bearer " + auth.issue(UUID.randomUUID(), "LEARNER");
         mvc.perform(get(LESSONS + "/" + catalogLessonId).header("Authorization", learnerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.hasExercises").value(false))
                 .andExpect(jsonPath("$.exercises.available").value(false));
+        mvc.perform(get(LESSONS).header("Authorization", learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].hasExercises").value(false));
     }
 
     @Test

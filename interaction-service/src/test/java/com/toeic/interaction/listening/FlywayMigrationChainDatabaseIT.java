@@ -26,11 +26,11 @@ class FlywayMigrationChainDatabaseIT {
 
     private record BaselineEntry(String version, String description, int checksum) {}
 
-    // Baseline V1..V3 tại SHA 410ebb80 (sẽ được khóa chính xác theo flyway_schema_history trên PostgreSQL CI)
+    // Baseline V1..V3 tại SHA 410ebb80 (đã xác nhận khớp flyway_schema_history trên PostgreSQL CI)
     private static final List<BaselineEntry> BASELINE_V1_V3 = List.of(
             new BaselineEntry("1", "interactions", 2145479901),
-            new BaselineEntry("2", "activities", 0),
-            new BaselineEntry("3", "listening progress", 0)
+            new BaselineEntry("2", "activities", 1364072132),
+            new BaselineEntry("3", "listening progress", 1991170754)
     );
 
     private static String url;
