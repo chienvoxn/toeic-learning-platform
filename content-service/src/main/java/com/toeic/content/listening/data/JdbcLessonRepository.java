@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +17,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class JdbcLessonRepository implements LessonRepository, LessonAccessPort {
-    private static final String OWN_PRIVATE = " FROM listening_lessons WHERE owner_user_id = ?"
-            + " AND scope = 'PRIVATE' AND status <> 'DELETED'";
+    private static final String OWNED = " FROM listening_lessons WHERE owner_user_id = ? AND status <> 'DELETED'";
+    private static final String OWNED_SCOPE = OWNED + " AND scope = ?";
+    private static final String PUBLISHED_CATALOG = "scope = 'CATALOG' AND status = 'PUBLISHED'";
+    private static final String VALID_QUIZ = "q.published AND q.part BETWEEN 1 AND 4";
     private final JdbcTemplate jdbc;
 
     public JdbcLessonRepository(JdbcTemplate jdbc) {
@@ -31,9 +34,17 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
     }
 
     @Override
-    public Optional<Lesson> findOwnedPrivate(UUID owner, UUID id, boolean lock) {
-        return jdbc.query("SELECT *" + OWN_PRIVATE + " AND lesson_id = ?" + (lock ? " FOR UPDATE" : ""),
+    public Optional<Lesson> findOwned(UUID owner, UUID id, boolean lock) {
+        return jdbc.query("SELECT *" + OWNED + " AND lesson_id = ?" + (lock ? " FOR UPDATE" : ""),
                 JdbcLessonRepository::map, owner, id).stream().findFirst();
+    }
+
+    @Override
+    public Optional<Lesson> findReadable(UUID actor, UUID id) {
+        return jdbc.query("SELECT * FROM listening_lessons WHERE lesson_id = ? AND ("
+                        + PUBLISHED_CATALOG + " OR (owner_user_id = ? AND status <> 'DELETED'"
+                        + " AND (scope = 'PRIVATE' OR status IN ('DRAFT', 'ARCHIVED'))))",
+                JdbcLessonRepository::map, id, actor).stream().findFirst();
     }
 
     @Override
@@ -51,20 +62,91 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
     }
 
     @Override
-    public long count(UUID owner, LessonPlaybackState status) {
-        return jdbc.queryForObject("SELECT count(*)" + OWN_PRIVATE + statusFilter(status), Long.class,
-                status == null ? new Object[]{owner} : new Object[]{owner, status.name()});
+    public long count(UUID owner, String scope, LessonPlaybackState status) {
+        return jdbc.queryForObject("SELECT count(*)" + OWNED_SCOPE + statusFilter(status), Long.class,
+                status == null ? new Object[]{owner, scope} : new Object[]{owner, scope, status.name()});
     }
 
     @Override
-    public List<Lesson> mine(UUID owner, LessonPlaybackState status, long offset, int size) {
-        return jdbc.query("SELECT *" + OWN_PRIVATE + statusFilter(status)
+    public long countActiveCatalog(UUID owner) {
+        return jdbc.queryForObject("SELECT count(*)" + OWNED
+                + " AND scope = 'CATALOG' AND status IN ('DRAFT', 'PUBLISHED', 'ARCHIVED')", Long.class, owner);
+    }
+
+    @Override
+    public List<Lesson> mine(UUID owner, String scope, LessonPlaybackState status, long offset, int size) {
+        return jdbc.query("SELECT *" + OWNED_SCOPE + statusFilter(status)
                         + " ORDER BY updated_at DESC, lesson_id DESC LIMIT ? OFFSET ?", JdbcLessonRepository::map,
-                status == null ? new Object[]{owner, size, offset} : new Object[]{owner, status.name(), size, offset});
+                status == null ? new Object[]{owner, scope, size, offset}
+                        : new Object[]{owner, scope, status.name(), size, offset});
     }
 
     private static String statusFilter(LessonPlaybackState status) {
         return status == null ? "" : " AND status = ?";
+    }
+
+    @Override
+    public List<CatalogEntry> catalog(CatalogFilter filter, long offset, int size) {
+        var args = new ArrayList<>();
+        String where = catalogWhere(filter, args);
+        args.add(size);
+        args.add(offset);
+        return jdbc.query("""
+                SELECT l.lesson_id, l.title, l.description, l.topic, l.level, l.source_type, l.published_at,
+                    EXISTS (SELECT 1 FROM listening_transcript_segments t WHERE t.lesson_id = l.lesson_id)
+                        AS has_transcript,
+                    EXISTS (SELECT 1 FROM toeic_quizzes q WHERE q.quiz_id = l.linked_quiz_id
+                        AND q.owner_user_id = l.owner_user_id AND %s) AS has_linked_quiz
+                """.formatted(VALID_QUIZ) + where + " ORDER BY published_at DESC NULLS LAST, lesson_id LIMIT ? OFFSET ?",
+                (rs, row) -> new CatalogEntry(rs.getObject("lesson_id", UUID.class), metadata(rs),
+                        Lesson.SourceType.valueOf(rs.getString("source_type")), instant(rs, "published_at"),
+                        rs.getBoolean("has_transcript"), rs.getBoolean("has_linked_quiz")), args.toArray());
+    }
+
+    @Override
+    public long countCatalog(CatalogFilter filter) {
+        var args = new ArrayList<>();
+        return jdbc.queryForObject("SELECT count(*)" + catalogWhere(filter, args), Long.class, args.toArray());
+    }
+
+    private static String catalogWhere(CatalogFilter filter, List<Object> args) {
+        var sql = new StringBuilder(" FROM listening_lessons l WHERE " + PUBLISHED_CATALOG);
+        if (filter.topic() != null) {
+            sql.append(" AND topic = ?");
+            args.add(filter.topic());
+        }
+        if (filter.level() != null) {
+            sql.append(" AND level = ?");
+            args.add(filter.level());
+        }
+        if (filter.source() != null) {
+            sql.append(" AND source_type = ?");
+            args.add(filter.source().name());
+        }
+        if (filter.query() != null && !filter.query().isEmpty()) {
+            sql.append(" AND (title ILIKE ? ESCAPE '!' OR description ILIKE ? ESCAPE '!')");
+            var pattern = literalContainsPattern(filter.query());
+            args.add(pattern);
+            args.add(pattern);
+        }
+        return sql.toString();
+    }
+
+    static String literalContainsPattern(String query) {
+        // With an explicit escape character, backslashes are literal too.
+        return "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+    }
+
+    @Override
+    public Optional<LinkedQuiz> linkedQuiz(UUID owner, UUID quiz, boolean lock) {
+        if (quiz == null) {
+            return Optional.empty();
+        }
+        return jdbc.query("SELECT q.quiz_id, q.title, q.part FROM toeic_quizzes q"
+                        + " WHERE q.quiz_id = ? AND q.owner_user_id = ? AND " + VALID_QUIZ
+                        + (lock ? " FOR SHARE" : ""),
+                (rs, row) -> new LinkedQuiz(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3)),
+                quiz, owner).stream().findFirst();
     }
 
     @Override
@@ -77,7 +159,8 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
         for (int index = 0; index < ids.size(); index++) {
             arguments[index + 1] = ids.get(index);
         }
-        return jdbc.query("SELECT *" + OWN_PRIVATE + " AND status = 'PUBLISHED' AND lesson_id IN ("
+        return jdbc.query("SELECT * FROM listening_lessons WHERE status = 'PUBLISHED'"
+                + " AND (scope = 'CATALOG' OR (scope = 'PRIVATE' AND owner_user_id = ?)) AND lesson_id IN ("
                 + String.join(",", Collections.nCopies(ids.size(), "?")) + ") ORDER BY lesson_id",
                 JdbcLessonRepository::map, arguments);
     }
@@ -90,10 +173,11 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
                 INSERT INTO listening_lessons (lesson_id, owner_user_id, scope, status, source_type, media_id,
                     youtube_video_id, youtube_embed_checked_at, youtube_embeddable, youtube_embed_reason,
                     title, description, topic, level, rights_confirmed_at, version, created_at, updated_at, published_at)
-                VALUES (?, ?, 'PRIVATE', 'PUBLISHED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, lesson.id(), lesson.owner(), source.type().name(), source.mediaId(), source.youtubeVideoId(),
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, lesson.id(), lesson.owner(), lesson.scope(), lesson.status().name(),
+                source.type().name(), source.mediaId(), source.youtubeVideoId(),
                 time(source.checkedAt()), embed(source), reason(source), metadata.title(), metadata.description(),
-                metadata.topic(), metadata.level(), time(lesson.createdAt()), lesson.version(),
+                metadata.topic(), metadata.level(), time(lesson.rightsConfirmedAt()), lesson.version(),
                 time(lesson.createdAt()), time(lesson.updatedAt()), time(lesson.publishedAt()));
     }
 
@@ -104,11 +188,13 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
         jdbc.update("""
                 UPDATE listening_lessons SET source_type = ?, media_id = ?, youtube_video_id = ?,
                     youtube_embed_checked_at = ?, youtube_embeddable = ?, youtube_embed_reason = ?,
-                    title = ?, description = ?, topic = ?, level = ?, version = ?, updated_at = ?
+                    title = ?, description = ?, topic = ?, level = ?, version = ?, updated_at = ?,
+                    linked_quiz_id = ?, status = ?, published_at = ?
                 WHERE lesson_id = ?
                 """, source.type().name(), source.mediaId(), source.youtubeVideoId(), time(source.checkedAt()),
                 embed(source), reason(source), metadata.title(), metadata.description(), metadata.topic(),
-                metadata.level(), lesson.version(), time(lesson.updatedAt()), lesson.id());
+                metadata.level(), lesson.version(), time(lesson.updatedAt()), lesson.linkedQuizId(),
+                lesson.status().name(), time(lesson.publishedAt()), lesson.id());
     }
 
     @Override
@@ -158,11 +244,15 @@ public final class JdbcLessonRepository implements LessonRepository, LessonAcces
         var source = new Lesson.Source(Lesson.SourceType.valueOf(rs.getString("source_type")),
                 rs.getObject("media_id", UUID.class), rs.getString("youtube_video_id"), result,
                 instant(rs, "youtube_embed_checked_at"));
-        var metadata = new Lesson.Metadata(rs.getString("title"), rs.getString("description"),
-                rs.getString("topic"), rs.getString("level"));
         return new Lesson(rs.getObject("lesson_id", UUID.class), rs.getObject("owner_user_id", UUID.class),
-                rs.getString("scope"), LessonPlaybackState.valueOf(rs.getString("status")), metadata, source,
+                rs.getString("scope"), LessonPlaybackState.valueOf(rs.getString("status")), metadata(rs), source,
+                rs.getObject("linked_quiz_id", UUID.class), instant(rs, "rights_confirmed_at"),
                 rs.getLong("version"), instant(rs, "created_at"), instant(rs, "updated_at"), instant(rs, "published_at"));
+    }
+
+    private static Lesson.Metadata metadata(ResultSet rs) throws SQLException {
+        return new Lesson.Metadata(rs.getString("title"), rs.getString("description"),
+                rs.getString("topic"), rs.getString("level"));
     }
 
     private static Boolean embed(Lesson.Source source) {
