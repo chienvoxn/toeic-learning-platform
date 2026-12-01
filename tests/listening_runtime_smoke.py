@@ -796,6 +796,199 @@ class ListeningSmoke:
             require(any(f'"GET {owner.media_path()}stream" 206 ' in line for line in gateway_lines),
                     "Gateway thiếu access log Range 206 của fixture bài nghe")
 
+    def r26(self):
+        internal = f"/internal/lessons/{self.catalog_id}"
+        routes = (internal + "/exercise-snapshot",
+                  internal + f"/access?userId={self.learner_a.user_id}")
+        for route in routes:
+            request("GET", "/ms/v1/contents" + route).expect(404)
+            blocked = request("GET", LISTENING + route).expect(404)
+            require(blocked.headers.get_content_type() == "text/html",
+                    "Gateway không chặn đường nội bộ Listening bằng trang lỗi Nginx")
+
+        # Alpine của Gateway có BusyBox wget. Đọc key qua stdin và bỏ body nội bộ.
+        key = os.environ.get("INTERNAL_SERVICE_KEY")
+        require(key, "Thiếu khóa dịch vụ của runner")
+        command = (
+            'IFS= read -r key; '
+            'if [ -n "$key" ]; then set -- --header "X-Service-Key: $key" "$1"; fi; '
+            'wget -S -O /dev/null "$@" 2>&1 || :'
+        )
+        for supplied, expected in (("", "403"), ("smoke-invalid-key", "403"), (key, "200")):
+            for route in routes:
+                try:
+                    result = subprocess.run(
+                        ["docker", "compose", "exec", "-T", "gateway", "sh", "-c", command,
+                         "sh", "http://content-service:8085" + LISTENING + route],
+                        input=supplied + "\n", capture_output=True, text=True, timeout=45,
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    raise CheckFailed("Không hoàn tất kiểm tra HTTP nội bộ Content") from None
+                statuses = re.findall(
+                    r"(?m)^[ \t]*(?:wget: server returned error: )?HTTP/\S+ (\d{3})\b", result.stdout)
+                require(result.returncode == 0 and statuses and set(statuses) == {expected},
+                        "Content trả mã HTTP khác hợp đồng khi kiểm tra X-Service-Key")
+
+    def exercise_in_progress(self, response):
+        response.header("Cache-Control", "no-store")
+        data = response.data()
+        require(set(data) == {"attemptId", "status", "expiresAt", "totalQuestions", "questions"}
+                and data["status"] == "IN_PROGRESS" and data["totalQuestions"] == 3,
+                "Attempt đang làm trả sai DTO hoặc trạng thái")
+        questions = data["questions"]
+        require(isinstance(questions, list) and len(questions) == 3
+                and all(isinstance(question, dict)
+                        and set(question) == {"position", "prompt", "options", "startMs", "endMs"}
+                        and isinstance(question["options"], dict)
+                        and set(question["options"]) == {"A", "B", "C"}
+                        and all(isinstance(option, str) for option in question["options"].values())
+                        for question in questions),
+                "Câu hỏi đang làm có trường ngoài hợp đồng hoặc sai cấu trúc")
+        require(all(canary.encode() not in response.body for canary in self.exercise_canaries),
+                "Attempt đang làm chứa canary giải thích")
+        return response_id(data, "attemptId")
+
+    def exercise_submit(self, path, attempt_id):
+        response = self.learner_a.authorized("POST", path + "/submit", payload={
+            "answers": [{"position": 1, "choice": "B"}],
+        }).expect(200)
+        response.header("Cache-Control", "no-store")
+        data = response.data()
+        require(set(data) == {"attemptId", "status", "correctCount", "totalQuestions",
+                              "scorePercent", "submittedAt"}
+                and data["attemptId"] == attempt_id and data["status"] == "SUBMITTED"
+                and data["correctCount"] == 1 and data["totalQuestions"] == 3
+                and data["scorePercent"] == 33.3,
+                "Nộp bài trả sai DTO tóm tắt hoặc kết quả chấm điểm")
+        return data
+
+    def exercise_history(self, submissions):
+        response = self.learner_a.authorized("GET", self.exercise_history_path).expect(200)
+        response.header("Cache-Control", "no-store")
+        items = response.data().get("items")
+        require(isinstance(items, list) and len(items) == len(submissions)
+                and all(isinstance(item, dict) and item.get("lessonId") == self.catalog_id
+                        for item in items)
+                and {item.get("attemptId") for item in items} == set(submissions),
+                "Lịch sử không khớp các attempt đã nộp của bài CATALOG")
+
+    def exercise_stats(self, count):
+        response = self.learner_a.authorized("GET", self.exercise_stats_path).expect(200)
+        response.header("Cache-Control", "no-store")
+        stats = response.data()
+        require_hidden(stats, {"selfReported"}, "Thống kê bài tập chứa trường selfReported")
+        require(stats.get("attemptCount") == count and stats.get("lessonsPracticed") == 1
+                and stats.get("averageScorePercent") == 33.3,
+                "Thống kê không khớp kết quả attempt đã nộp")
+
+    def r27(self):
+        learner = self.learner_a
+        exercises = f"{INTERACTION}/exercises"
+        self.exercise_start_path = f"{exercises}/lessons/{self.catalog_id}/attempts"
+        self.exercise_history_path = f"{exercises}/attempts?lessonId={self.catalog_id}"
+        self.exercise_stats_path = f"{exercises}/stats/me"
+        self.exercise_author_path = f"{self.catalog_path}/exercises"
+        current = self.teacher.authorized("GET", self.exercise_author_path).expect(200).data()
+        require(current.get("questions") == [], "Fixture CATALOG đã có bộ câu hỏi")
+
+        self.exercise_canaries = [f"smoke-x19-{secrets.token_hex(16)}" for _ in range(3)]
+        self.exercise_answer_texts = [f"Smoke answer {secrets.token_hex(16)}" for _ in range(3)]
+        questions = [
+            {"position": position, "prompt": f"Listening smoke question {position}",
+             "options": {"A": "First distractor", "B": answer, "C": "Second distractor"},
+             "correctChoice": "B", "explanation": canary, "startMs": 0, "endMs": 1000}
+            for position, (canary, answer) in enumerate(
+                zip(self.exercise_canaries, self.exercise_answer_texts), 1)
+        ]
+        authored = self.teacher.authorized("PUT", self.exercise_author_path, payload={
+            "version": version(current), "questions": questions,
+        }).expect(200)
+        authored.header("Cache-Control", "no-store")
+        self.exercise_version = version(authored.data())
+
+        self.exercise_submitted_id = self.exercise_in_progress(
+            learner.authorized("POST", self.exercise_start_path).expect(201))
+        self.exercise_submitted_path = f"{exercises}/attempts/{self.exercise_submitted_id}"
+        require(self.exercise_in_progress(learner.authorized("GET", self.exercise_submitted_path).expect(200))
+                == self.exercise_submitted_id, "GET đang làm trả sai attempt")
+        self.learner_b.authorized("GET", self.exercise_submitted_path).expect(404)
+        self.exercise_submitted_summary = self.exercise_submit(self.exercise_submitted_path,
+                                                               self.exercise_submitted_id)
+        detail = learner.authorized("GET", self.exercise_submitted_path).expect(200)
+        detail.header("Cache-Control", "no-store")
+        self.exercise_submitted_detail = detail.data()
+        grades = self.exercise_submitted_detail.get("questions")
+        require(self.exercise_submitted_detail.get("attemptId") == self.exercise_submitted_id
+                and self.exercise_submitted_detail.get("status") == "SUBMITTED"
+                and isinstance(grades, list) and len(grades) == len(questions)
+                and all(isinstance(grade, dict) and grade.get("position") == question["position"]
+                        and grade.get("correctChoice") == question["correctChoice"]
+                        and grade.get("explanation") == question["explanation"]
+                        for grade, question in zip(grades, questions)),
+                "GET đã nộp thiếu câu hỏi, đáp án hoặc giải thích theo snapshot")
+        self.learner_b.authorized("GET", self.exercise_submitted_path).expect(404)
+        self.exercise_history((self.exercise_submitted_id,))
+        self.exercise_stats(1)
+
+        self.exercise_pending_id = self.exercise_in_progress(
+            learner.authorized("POST", self.exercise_start_path).expect(201))
+        require(self.exercise_pending_id != self.exercise_submitted_id,
+                "Attempt mới trùng attempt đã nộp")
+        self.exercise_pending_path = f"{exercises}/attempts/{self.exercise_pending_id}"
+        note = learner.authorized("POST", f"{INTERACTION}/lessons/{self.catalog_id}/notes", payload={
+            "positionMs": 300, "body": "Smoke note before Listening disabled",
+        }).expect(201).data()
+        self.exercise_note_path = f"{INTERACTION}/notes/{response_id(note, 'noteId')}"
+        self.exercise_note_version = version(note)
+
+    def r28(self):
+        cleared = self.teacher.authorized("PUT", self.exercise_author_path, payload={
+            "version": self.exercise_version, "questions": [],
+        }).expect(200).data()
+        require(cleared.get("questions") == [], "Teacher chưa xóa hết câu hỏi")
+        detail = self.learner_a.authorized("GET", self.exercise_submitted_path).expect(200).data()
+        require(detail == self.exercise_submitted_detail,
+                "Xóa bộ câu hỏi làm thay đổi chi tiết attempt đã nộp")
+        denied = self.learner_a.authorized("POST", self.exercise_start_path).expect(404).data()
+        require(denied.get("code") == "NOT_FOUND", "Start không trả NOT_FOUND khi bài hết câu hỏi")
+
+    def r29(self):
+        logs = compose("logs", "--no-color", "gateway", "content-service", "interaction-service")
+        require(all(value not in logs for value in self.exercise_canaries + self.exercise_answer_texts)
+                and not re.search(r"\b(?:correctChoice|explanation)\s*[\x22']?\s*[:=]", logs),
+                "Log Gateway/Content/Interaction chứa canary, đáp án hoặc giải thích")
+        tokens = (self.token, self.learner_a.token, self.learner_b.token, self.teacher.token, self.admin.token)
+        cookies = [self.cookie[1], *self.lesson_cookies]
+        require(all(value and value not in logs for value in (*tokens, *cookies)) and TOKEN.search(logs) is None,
+                "Log Gateway/Content/Interaction chứa JWT hoặc cookie phát")
+
+    def r30(self):
+        learner = self.learner_a
+        for method, path in (("POST", self.exercise_start_path),
+                             ("GET", self.exercise_pending_path),
+                             ("GET", self.exercise_submitted_path)):
+            error = learner.authorized(method, path).expect(503).data()
+            require(error.get("code") == "DEPENDENCY_UNAVAILABLE",
+                    "Start hoặc GET attempt thiếu DEPENDENCY_UNAVAILABLE khi tắt Listening")
+
+        self.exercise_submit(self.exercise_pending_path, self.exercise_pending_id)
+        require(self.exercise_submit(self.exercise_submitted_path, self.exercise_submitted_id)
+                == self.exercise_submitted_summary, "Nộp lại attempt đã chấm trả sai tóm tắt")
+        self.exercise_history((self.exercise_submitted_id, self.exercise_pending_id))
+        self.exercise_stats(2)
+
+        progress = self.learner_b.authorized("GET", f"{INTERACTION}/progress/me").expect(200).data()
+        items = progress.get("items", [])
+        require(any(item.get("lessonId") == self.catalog_id and item.get("lastPositionMs") == 300
+                    for item in items), "Thiếu tiến độ CATALOG đã lưu khi tắt Listening")
+        self.learner_b.authorized("PUT", f"{INTERACTION}/progress/{self.catalog_id}", payload={
+            "lastPositionMs": 300, "maxPositionMs": 300, "playbackRate": 1, "ended": False,
+        }).expect(503)
+        learner.authorized("PUT", self.exercise_note_path, payload={
+            "version": self.exercise_note_version,
+            "positionMs": 300, "body": "Smoke note after Listening disabled",
+        }).expect(503)
+
     def r15(self):
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
         args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
@@ -848,7 +1041,12 @@ CHECKS = (
     ("R23", "Admin usage, hạn mức ghi đè, khôi phục mặc định và dung lượng"),
     ("R24", "Xóa PRIVATE, thu hồi cookie và hoàn quota đúng một lần"),
     ("R25", "Log Gateway và Content sạch JWT, cookie, khóa, note và query media"),
+    ("R26", "Gateway chặn route nội bộ; Content kiểm tra khóa dịch vụ"),
+    ("R27", "Teacher soạn bài tập, Learner làm bài, xem kết quả và thống kê"),
+    ("R28", "Xóa bộ câu hỏi, giữ chi tiết bài đã nộp và chặn start"),
+    ("R29", "Log Gateway, Content và Interaction sạch đáp án, canary, JWT và cookie"),
     ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
+    ("R30", "Ma trận bài tập, tiến độ và ghi chú khi Content tắt Listening"),
     ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
 )
 
