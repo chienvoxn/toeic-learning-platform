@@ -314,6 +314,54 @@ describe('wave10c AdminListeningPage', () => {
     });
   });
 
+  it('does not resend unchanged rounded MB overrides when editing another quota field', async () => {
+    vi.mocked(listeningApi.adminListLessons).mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalItems: 0,
+      totalPages: 0,
+    });
+    const nonWholeUsage: UserUsageResponse = {
+      ...sampleUsage,
+      overrides: {
+        maxVideos: 5,
+        maxFileBytes: 1_500_000,
+        maxTotalBytes: 3_500_000,
+      },
+    };
+    vi.mocked(listeningApi.adminGetUserUsage).mockResolvedValueOnce(nonWholeUsage);
+    vi.mocked(listeningApi.adminUpdateUserQuota).mockResolvedValueOnce({
+      ...nonWholeUsage,
+      overrides: {
+        ...nonWholeUsage.overrides,
+        maxVideos: 8,
+      },
+    });
+
+    render(<AdminListeningPage />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hạn mức người dùng' }));
+
+    fireEvent.change(screen.getByLabelText('Mã người dùng (UUID)'), {
+      target: { value: nonWholeUsage.userId },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
+
+    await screen.findByText('Hạn mức hiệu lực — LEARNER');
+
+    fireEvent.change(screen.getByLabelText('Số video tối đa'), {
+      target: { value: '8' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu hạn mức' }));
+
+    await waitFor(() => {
+      expect(listeningApi.adminUpdateUserQuota).toHaveBeenCalledWith(
+        nonWholeUsage.userId,
+        { maxVideos: 8 }
+      );
+    });
+  });
+
   it('displays storage usage, percentage, refresh, and 503 error', async () => {
     vi.mocked(listeningApi.adminListLessons).mockResolvedValue({
       items: [],
