@@ -337,7 +337,10 @@ function ListeningPlayerPageContent() {
             Tiếp tục từ {formatTimeSeconds(initialProgress.lastPositionMs / 1000)}
           </Badge>
         )}
-        {transcriptSegments.length >= 1 && !isDictationMode && (
+        {transcriptQuery.isSuccess &&
+          transcriptQuery.data?.version === lesson.version &&
+          transcriptSegments.length >= 1 &&
+          !isDictationMode && (
           <Button
             type="button"
             variant="outline"
@@ -385,6 +388,11 @@ function ListeningPlayerPageContent() {
           adapter={adapter}
           durationSec={durationSec}
           segments={transcriptSegments}
+          restorePositionSec={
+            initialProgress && initialProgress.lastPositionMs > 0
+              ? initialProgress.lastPositionMs / 1000
+              : 0
+          }
           onExit={() => setIsDictationMode(false)}
         />
       )}

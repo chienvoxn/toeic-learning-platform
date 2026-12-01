@@ -110,6 +110,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
     }
+    if (isSwitchingAccount) {
+      clearPrivateQueryCache();
+    }
     setAuthToken(session.accessToken);
     setUser(session.user);
     await fetchRbacAndProfile();

@@ -161,7 +161,7 @@ describe('dictationClipController', () => {
     ctrl.destroy();
   });
 
-  it('stops at segment end within tolerance for MP4 (250ms) and YouTube (500ms)', async () => {
+  it('stops at currentTime >= end (with 250ms MP4 / 500ms YouTube tolerance constants preserved)', async () => {
     expect(getDictationStopToleranceSec('UPLOAD')).toBe(0.25);
     expect(getDictationStopToleranceSec('YOUTUBE')).toBe(0.5);
 
@@ -170,6 +170,9 @@ describe('dictationClipController', () => {
     await mp4Ctrl.playSegment(0, 10);
     mp4.setTime(9.75);
     vi.advanceTimersByTime(DICTATION_POLL_INTERVAL_MS);
+    expect(mp4.adapter.pause).not.toHaveBeenCalled();
+    mp4.setTime(10.0);
+    vi.advanceTimersByTime(DICTATION_POLL_INTERVAL_MS);
     expect(mp4.adapter.pause).toHaveBeenCalledTimes(1);
     mp4Ctrl.destroy();
 
@@ -177,6 +180,9 @@ describe('dictationClipController', () => {
     const ytCtrl = createDictationClipController(yt.adapter);
     await ytCtrl.playSegment(0, 10);
     yt.setTime(9.5);
+    vi.advanceTimersByTime(DICTATION_POLL_INTERVAL_MS);
+    expect(yt.adapter.pause).not.toHaveBeenCalled();
+    yt.setTime(10.0);
     vi.advanceTimersByTime(DICTATION_POLL_INTERVAL_MS);
     expect(yt.adapter.pause).toHaveBeenCalledTimes(1);
     ytCtrl.destroy();

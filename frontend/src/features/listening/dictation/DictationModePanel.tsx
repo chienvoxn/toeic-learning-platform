@@ -35,6 +35,7 @@ export interface DictationModePanelProps {
   adapter: PlayerAdapter | null;
   durationSec: number;
   segments: readonly TranscriptSegment[];
+  restorePositionSec?: number;
   onExit: () => void;
 }
 
@@ -48,6 +49,7 @@ export function DictationModePanel({
   adapter,
   durationSec,
   segments,
+  restorePositionSec,
   onExit,
 }: DictationModePanelProps) {
   const { isAuthenticated, user } = useAuth();
@@ -87,12 +89,20 @@ export function DictationModePanel({
     setSessionError(SESSION_INVALID_MESSAGE);
   }, [clearAllSessionData]);
 
-  // Reset when lessonId changes
+  // Reset only when lessonId changes
   useEffect(() => {
     initialVersionRef.current = lessonVersion;
     setSessionError(null);
     clearAllSessionData();
-  }, [lessonId, lessonVersion, clearAllSessionData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonId, clearAllSessionData]);
+
+  // Invalidate session if lessonVersion changes within the same lessonId
+  useEffect(() => {
+    if (lessonVersion !== initialVersionRef.current) {
+      invalidateSession();
+    }
+  }, [lessonVersion, invalidateSession]);
 
   // Logout or account switch cleanup
   useEffect(() => {
@@ -239,7 +249,12 @@ export function DictationModePanel({
 
   const handleExit = () => {
     clearAllSessionData();
-    onExit();
+    if (adapter && typeof restorePositionSec === 'number') {
+      adapter.seek(restorePositionSec);
+    }
+    setTimeout(() => {
+      onExit();
+    }, 0);
   };
 
   const summary = useMemo(() => {
