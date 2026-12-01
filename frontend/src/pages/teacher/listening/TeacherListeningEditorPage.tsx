@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createLesson, extractListeningErrorPayload, putTranscript, updateLesson } from '@/api/listening';
+import { createLesson, extractListeningErrorPayload, publishLesson, putTranscript, updateLesson } from '@/api/listening';
 import { Button } from '@/components/atoms/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
 import { Alert } from '@/components/molecules/Alert';
@@ -19,6 +19,8 @@ import { WithListeningQueryClient } from '@/features/listening/WithListeningQuer
 import { StudioMetadata, studioMetadataSchema } from '@/features/listening/studio/StudioMetadata';
 import type { StudioMetadataValues } from '@/features/listening/studio/StudioMetadata';
 import { StudioNavigationGuard } from '@/features/listening/studio/StudioNavigationGuard';
+import { StudioPreview } from '@/features/listening/studio/StudioPreview';
+import { StudioPublishActions } from '@/features/listening/studio/StudioPublishActions';
 import { StudioQuizSelect } from '@/features/listening/studio/StudioQuizSelect';
 import { StudioSource, useStudioSource } from '@/features/listening/studio/StudioSource';
 import { getStudioError } from '@/features/listening/studio/studioErrors';
@@ -98,10 +100,18 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
 
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [publishedNow, setPublishedNow] = useState(false);
   const published = lesson?.status === 'PUBLISHED';
   const quizDirty = quizId !== originalQuiz || forceUnlink;
   const metadataDirty = form.formState.isDirty || source.hasChanges || quizDirty;
   const dirty = metadataDirty || transcriptDirty;
+  const hasSource = lesson?.source.type === 'UPLOAD'
+    ? Boolean(lesson.source.media?.mediaId) : Boolean(lesson?.source.youtubeVideoId);
+  const metadata = form.watch();
+  const readyToPublish = Boolean(lesson?.topic && lesson.level && hasSource
+    && studioMetadataSchema.safeParse(metadata).success);
 
   function invalidateLessons(id: string) {
     void queryClient.invalidateQueries({ queryKey: ['listening', 'lessons', 'mine', 'CATALOG', user?.userId] });
@@ -184,6 +194,7 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
       }
       if (source.mediaId) source.markAttached();
       setHiddenQuiz(!quizDirty && Boolean(originalQuiz || hiddenQuiz) && !next.linkedQuiz);
+      if (Object.keys(replacement).length) setPreviewOpen(false);
       applyLesson(next);
       invalidateLessons(next.id);
       setSaved(true);
@@ -211,6 +222,18 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
     });
   }
 
+  function publish() {
+    if (!lesson || lesson.status !== 'DRAFT' || !canWrite || dirty || !readyToPublish) return;
+    setConfirmPublish(false);
+    setPreviewOpen(false);
+    return runWrite(async () => {
+      const next = await publishLesson(lesson.id, currentVersion.current);
+      applyLesson(next);
+      invalidateLessons(next.id);
+      setPublishedNow(true);
+    });
+  }
+
   async function reloadLatest() {
     if (!lesson) return;
     await runWrite(async () => {
@@ -224,6 +247,7 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
         return;
       }
       setHiddenQuiz(Boolean(hiddenQuiz || originalQuiz) && !next.lesson.linkedQuiz);
+      setPreviewOpen(false);
       applyLesson(next.lesson);
       setSegments(next.segments);
       closeTranscript();
@@ -291,6 +315,14 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
           </>}
         </CardContent>
       </Card>}
+      {lesson && <StudioPublishActions title={lesson.title} draft={!published} dirty={dirty}
+        ready={readyToPublish} disabled={busy || source.isUploading || stale || !canWrite}
+        busy={busy} published={publishedNow} confirmOpen={confirmPublish}
+        onPreview={() => setPreviewOpen(true)} onOpenConfirm={() => setConfirmPublish(true)}
+        onCloseConfirm={() => setConfirmPublish(false)} onPublish={() => void publish()} />}
+      {lesson && previewOpen && (
+        <StudioPreview lesson={lesson} segments={segments} onClose={() => setPreviewOpen(false)} />
+      )}
       <ConfirmDialog isOpen={discardTranscript} onClose={() => setDiscardTranscript(false)}
         onConfirm={closeTranscript} title="Bỏ thay đổi bản chép lời?"
         description="Bản chép lời sẽ trở về nội dung đã lưu." confirmText="Bỏ thay đổi" variant="destructive" />
