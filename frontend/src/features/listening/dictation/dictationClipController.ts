@@ -83,12 +83,15 @@ export function createDictationClipController(
 
   const stop = () => {
     clearPoll();
-    waitingForPlayingEvent = false;
     activeEndSec = null;
-    if (isPlaying) {
+    if (isPlaying || waitingForPlayingEvent) {
+      const wasPlaying = isPlaying;
       isPlaying = false;
+      waitingForPlayingEvent = false;
       adapter.pause();
-      emit();
+      if (wasPlaying) {
+        emit();
+      }
     }
   };
 

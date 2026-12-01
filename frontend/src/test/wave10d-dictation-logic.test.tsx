@@ -146,6 +146,21 @@ describe('dictationClipController', () => {
     ctrl.destroy();
   });
 
+  it('pauses pending play when stop() is called before playing event arrives', async () => {
+    const fake = createFakeAdapter('UPLOAD');
+    vi.mocked(fake.adapter.play).mockImplementation(() => {
+      // Simulate slow buffer: play() called, but 'playing' event has not fired yet
+    });
+    const ctrl = createDictationClipController(fake.adapter);
+
+    await ctrl.playSegment(2, 5);
+    ctrl.stop();
+
+    expect(fake.adapter.pause).toHaveBeenCalledTimes(1);
+    expect(ctrl.getState().hasPlayedInitial).toBe(false);
+    ctrl.destroy();
+  });
+
   it('stops at segment end within tolerance for MP4 (250ms) and YouTube (500ms)', async () => {
     expect(getDictationStopToleranceSec('UPLOAD')).toBe(0.25);
     expect(getDictationStopToleranceSec('YOUTUBE')).toBe(0.5);
