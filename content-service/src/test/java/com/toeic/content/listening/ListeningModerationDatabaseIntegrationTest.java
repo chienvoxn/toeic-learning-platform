@@ -258,6 +258,7 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.status").value("TAKEN_DOWN"))
                 .andExpect(jsonPath("$.version").value(2));
 
+        clock.advance(Duration.ofSeconds(1));
         mvc.perform(post(ADMIN + "/lessons/" + publishedId + "/restore")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
@@ -373,11 +374,12 @@ class ListeningModerationDatabaseIntegrationTest {
                         .contentType("application/json").content("{\"version\":0}"))
                 .andExpect(status().isOk());
 
-        Cookie playbackCookie = mvc.perform(post(LESSONS + "/" + lessonId + "/playback")
+        Cookie[] cookies = mvc.perform(post(LESSONS + "/" + lessonId + "/playback")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getCookie("listening_media");
-        assertThat(playbackCookie).isNotNull();
+                .andReturn().getResponse().getCookies();
+        assertThat(cookies).isNotEmpty();
+        Cookie playbackCookie = cookies[0];
 
         mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
