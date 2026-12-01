@@ -115,7 +115,10 @@ export function AdminQuotaSection() {
       if (orig.maxFileBytes !== null) {
         payload.maxFileBytes = null;
       }
-    } else if (form.maxFileMb.trim() !== '') {
+    } else if (
+      form.maxFileMb.trim() !== '' &&
+      form.maxFileMb.trim() !== bytesToMbInput(orig.maxFileBytes)
+    ) {
       const mb = Number(form.maxFileMb.trim());
       if (!Number.isFinite(mb) || mb <= 0) {
         setFormError('Dung lượng tối đa mỗi tệp (MB) phải lớn hơn 0.');
@@ -135,7 +138,10 @@ export function AdminQuotaSection() {
       if (orig.maxTotalBytes !== null) {
         payload.maxTotalBytes = null;
       }
-    } else if (form.maxTotalMb.trim() !== '') {
+    } else if (
+      form.maxTotalMb.trim() !== '' &&
+      form.maxTotalMb.trim() !== bytesToMbInput(orig.maxTotalBytes)
+    ) {
       const mb = Number(form.maxTotalMb.trim());
       if (!Number.isFinite(mb) || mb <= 0) {
         setFormError('Tổng dung lượng tối đa (MB) phải lớn hơn 0.');
