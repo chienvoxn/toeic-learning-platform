@@ -32,10 +32,19 @@ export function CatalogLessonCard({ lesson }: { lesson: CatalogEntry }) {
           {lesson.hasLinkedQuiz && <span className="inline-flex items-center gap-1"><ListChecks className="h-4 w-4" aria-hidden="true" /> Có bài thi liên kết</span>}
         </div>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="flex-wrap gap-2">
         <Link to={`/listening/${encodeURIComponent(lesson.id)}`} className={catalogActionLinkClass} aria-label={`Xem bài nghe ${lesson.title}`}>
           <Headphones className="h-4 w-4" aria-hidden="true" /> Xem bài nghe
         </Link>
+        {lesson.hasExercises === true && (
+          <Link
+            to={`/learner/listening/exercises/${encodeURIComponent(lesson.id)}`}
+            className={catalogActionLinkClass}
+            aria-label={`Làm bài tập ${lesson.title}`}
+          >
+            <ListChecks className="h-4 w-4" aria-hidden="true" /> Làm bài tập
+          </Link>
+        )}
       </CardFooter>
     </Card>
   );
