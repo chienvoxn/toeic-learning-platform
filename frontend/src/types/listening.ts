@@ -281,3 +281,78 @@ export interface ListeningErrorBody {
   message: string;
   details?: Record<string, unknown> | null;
 }
+
+export type TakedownReasonCode = 'COPYRIGHT' | 'ABUSE' | 'ILLEGAL' | 'OTHER';
+
+export interface AdminLessonSourceSummary {
+  type: LessonSourceType;
+}
+
+export interface AdminLessonItem {
+  id: string;
+  scope: LessonScope;
+  status: LessonStatus;
+  title: string;
+  description: string | null;
+  topic: LessonTopic;
+  level: LessonLevel;
+  source: AdminLessonSourceSummary;
+  sizeBytes: number | null;
+  ownerUserId: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface AdminLessonPage {
+  items: AdminLessonItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface AdminListLessonsParams {
+  scope?: LessonScope;
+  status?: LessonStatus;
+  ownerId?: string;
+  q?: string;
+  page?: number;
+}
+
+export interface AdminTakedownRequest {
+  version: number;
+  reasonCode: TakedownReasonCode;
+  note?: string;
+}
+
+export interface QuotaOverrides {
+  maxVideos: number | null;
+  maxFileBytes: number | null;
+  maxTotalBytes: number | null;
+}
+
+export interface EffectiveLimits {
+  LEARNER: MediaQuotaLimits;
+  TEACHER: MediaQuotaLimits;
+}
+
+export interface UserUsageResponse {
+  userId: string;
+  usage: MediaQuotaUsage;
+  overrides: QuotaOverrides;
+  effectiveLimits: EffectiveLimits;
+}
+
+export interface UpdateUserQuotaRequest {
+  maxVideos?: number | null;
+  maxFileBytes?: number | null;
+  maxTotalBytes?: number | null;
+}
+
+export interface AdminStorageResponse {
+  usedBytes: number;
+  capBytes: number;
+  diskFreeBytes: number;
+}

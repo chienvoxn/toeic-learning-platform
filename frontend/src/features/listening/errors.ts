@@ -51,6 +51,8 @@ export function mapListeningErrorCode(
       return 'Không tìm thấy nội dung yêu cầu hoặc bạn không có quyền truy cập.';
     case 'STALE_VERSION':
       return 'Dữ liệu đã được cập nhật ở nơi khác. Vui lòng tải lại trang và thử lại.';
+    case 'INVALID_STATE':
+      return 'Trạng thái bài nghe hiện tại không cho phép thực hiện thao tác này.';
     case 'QUOTA_EXCEEDED': {
       const limit = typeof details?.limit === 'string' ? details.limit : undefined;
       if (limit === 'VIDEO_COUNT') {

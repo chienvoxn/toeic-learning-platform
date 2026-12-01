@@ -27,6 +27,13 @@ import {
   UpdateLessonRequest,
   UpdateListeningNoteRequest,
   UploadReservation,
+  AdminLessonItem,
+  AdminLessonPage,
+  AdminListLessonsParams,
+  AdminStorageResponse,
+  AdminTakedownRequest,
+  UpdateUserQuotaRequest,
+  UserUsageResponse,
 } from '@/types/listening';
 
 export const LISTENING_CONTENT_BASE = '/ms/v1/contents/listening';
@@ -421,4 +428,81 @@ export async function deleteNote(noteId: string): Promise<void> {
       method: 'DELETE',
     }
   );
+}
+
+// ============================================================================
+// Admin Moderation & Quota (/ms/v1/contents/listening/admin)
+// ============================================================================
+
+export async function adminListLessons(
+  params: AdminListLessonsParams = {}
+): Promise<AdminLessonPage> {
+  const query = new URLSearchParams();
+  if (params.scope) {
+    query.set('scope', params.scope);
+  }
+  if (params.status) {
+    query.set('status', params.status);
+  }
+  if (params.ownerId) {
+    query.set('ownerId', params.ownerId);
+  }
+  if (params.q && params.q.trim().length > 0) {
+    query.set('q', params.q.trim());
+  }
+  if (params.page !== undefined) {
+    query.set('page', String(params.page));
+  }
+  const qs = query.toString();
+  const suffix = qs ? `?${qs}` : '';
+  return apiRequest<AdminLessonPage>(`${LISTENING_CONTENT_BASE}/admin/lessons${suffix}`);
+}
+
+export async function adminTakedownLesson(
+  id: string,
+  input: AdminTakedownRequest
+): Promise<AdminLessonItem> {
+  return apiRequest<AdminLessonItem>(
+    `${LISTENING_CONTENT_BASE}/admin/lessons/${encodeURIComponent(id)}/takedown`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export async function adminRestoreLesson(
+  id: string,
+  version: number
+): Promise<AdminLessonItem> {
+  return apiRequest<AdminLessonItem>(
+    `${LISTENING_CONTENT_BASE}/admin/lessons/${encodeURIComponent(id)}/restore`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }
+  );
+}
+
+export async function adminGetUserUsage(userId: string): Promise<UserUsageResponse> {
+  return apiRequest<UserUsageResponse>(
+    `${LISTENING_CONTENT_BASE}/admin/users/${encodeURIComponent(userId)}/usage`
+  );
+}
+
+export async function adminUpdateUserQuota(
+  userId: string,
+  body: UpdateUserQuotaRequest
+): Promise<UserUsageResponse> {
+  return apiRequest<UserUsageResponse>(
+    `${LISTENING_CONTENT_BASE}/admin/users/${encodeURIComponent(userId)}/quota`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }
+  );
+}
+
+export async function adminGetStorage(): Promise<AdminStorageResponse> {
+  return apiRequest<AdminStorageResponse>(`${LISTENING_CONTENT_BASE}/admin/storage`);
 }
