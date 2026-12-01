@@ -105,6 +105,8 @@ beforeEach(() => {
     },
     isAuthenticated: true,
     isLoading: false,
+    hasRole: (role: string) => role === 'ADMIN',
+    hasPermission: () => true,
     logout: vi.fn(),
   });
 });
@@ -366,6 +368,8 @@ describe('wave10c AdminListeningPage', () => {
       },
       isAuthenticated: true,
       isLoading: false,
+      hasRole: (role: string) => role === 'LEARNER',
+      hasPermission: () => false,
       logout: vi.fn(),
     });
 
