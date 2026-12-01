@@ -984,10 +984,15 @@ class ListeningSmoke:
         self.learner_b.authorized("PUT", f"{INTERACTION}/progress/{self.catalog_id}", payload={
             "lastPositionMs": 300, "maxPositionMs": 300, "playbackRate": 1, "ended": False,
         }).expect(503)
+        self.learner_b.authorized("POST", f"{INTERACTION}/lessons/{self.catalog_id}/notes", payload={
+            "positionMs": 300, "body": "Smoke note after Listening disabled",
+        }).expect(503)
+        self.learner_b.authorized("GET", f"{INTERACTION}/lessons/{self.catalog_id}/notes").expect(503)
+        # updateNote không gọi Content, chỉ kiểm tra chủ sở hữu nên vẫn trả 200 với ghi chú có sẵn.
         learner.authorized("PUT", self.exercise_note_path, payload={
             "version": self.exercise_note_version,
             "positionMs": 300, "body": "Smoke note after Listening disabled",
-        }).expect(503)
+        }).expect(200)
 
     def r15(self):
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
