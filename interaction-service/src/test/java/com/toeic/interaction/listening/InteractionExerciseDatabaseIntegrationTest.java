@@ -1061,7 +1061,8 @@ class InteractionExerciseDatabaseIntegrationTest {
     }
 
     private static String jwtWithoutWritePermission() throws Exception {
-        return signedJwt(INITIAL_TIME.getEpochSecond(), INITIAL_TIME.plusSeconds(3600).getEpochSecond());
+        Instant now = Instant.now();
+        return signedJwt(now.getEpochSecond(), now.plusSeconds(3600).getEpochSecond());
     }
 
     private static String signedJwt(long iat, long exp) throws Exception {
