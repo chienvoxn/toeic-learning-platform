@@ -53,7 +53,7 @@ function renderTeacher(path = '/teacher/listening') {
 }
 
 async function openStatus(label: string) {
-  fireEvent.click(await screen.findByRole('button', { name: label, exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: label }));
   await screen.findByRole('heading', { name: draft.title });
 }
 
@@ -76,13 +76,13 @@ describe('Danh sách bài nghe của giảng viên', () => {
   it('hiển thị tab Nháp, mục điều hướng, đường dẫn soạn bài và gửi phiên bản khi xuất bản', async () => {
     renderTeacher();
     expect(await screen.findByRole('heading', { name: draft.title })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Bài nghe', exact: true })).toHaveAttribute('href', '/teacher/listening');
+    expect(screen.getByRole('link', { name: 'Bài nghe' })).toHaveAttribute('href', '/teacher/listening');
     expect(screen.getByRole('link', { name: 'Tạo bài mới' })).toHaveAttribute('href', '/teacher/listening/new');
     expect(screen.getByRole('link', { name: 'Chỉnh sửa' })).toHaveAttribute('href', '/teacher/listening/mau/edit');
     expect(screen.getByRole('button', { name: 'Nháp', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xóa', exact: true })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Xóa' })).toBeEnabled();
     expect(mockMine).toHaveBeenCalledWith({ status: 'DRAFT', page: 0 });
-    fireEvent.click(screen.getByRole('button', { name: 'Xuất bản', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất bản' }));
     expect(await screen.findByText('Đã xuất bản bài nghe.')).toBeInTheDocument();
     expect(mockPublish).toHaveBeenCalledWith(draft.id, draft.version);
     await waitFor(() => expect(mockMine).toHaveBeenCalledTimes(2));
@@ -101,9 +101,9 @@ describe('Danh sách bài nghe của giảng viên', () => {
     await openStatus('Đã xuất bản');
     expect(mockMine).toHaveBeenLastCalledWith({ status: 'PUBLISHED', page: 0 });
     expect(screen.getByRole('link', { name: 'Chỉnh sửa' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xóa', exact: true })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Xuất bản', exact: true })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ', exact: true }));
+    expect(screen.getByRole('button', { name: 'Xóa' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xuất bản' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
     const dialog = screen.getByRole('dialog', { name: 'Xác nhận lưu trữ bài nghe' });
     expect(mockArchive).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu trữ bài nghe' }));
@@ -116,7 +116,7 @@ describe('Danh sách bài nghe của giảng viên', () => {
     await openStatus('Đã lưu trữ');
     expect(mockMine).toHaveBeenLastCalledWith({ status: 'ARCHIVED', page: 0 });
     expect(screen.queryByRole('link', { name: 'Chỉnh sửa' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Xóa', exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xóa' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Khôi phục' }));
     expect(await screen.findByText('Đã khôi phục bài nghe.')).toBeInTheDocument();
     expect(mockRestore).toHaveBeenCalledWith(archived.id, archived.version);
@@ -130,10 +130,10 @@ describe('Danh sách bài nghe của giảng viên', () => {
     expect(screen.queryByText(/COPYRIGHT|Ghi chú nội bộ/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Chỉnh sửa' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Xuất bản|Lưu trữ|Khôi phục)$/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hủy bỏ' }));
     expect(mockDelete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Xác nhận xóa bài nghe' })).getByRole('button', { name: 'Xóa bài nghe' }));
     expect(await screen.findByText('Đã xóa bài nghe.')).toBeInTheDocument();
     expect(mockDelete).toHaveBeenCalledWith(takenDown.id);
@@ -143,10 +143,10 @@ describe('Danh sách bài nghe của giảng viên', () => {
     mockPublish.mockRejectedValueOnce(new ApiError(409, 'Stale', { code: 'STALE_VERSION' }));
     mockMine.mockResolvedValueOnce(page(draft)).mockResolvedValueOnce(page({ ...draft, version: 9, title: 'Tiêu đề mới' }));
     renderTeacher();
-    fireEvent.click(await screen.findByRole('button', { name: 'Xuất bản', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất bản' }));
     expect(await screen.findByText(/Bài nghe đã được cập nhật ở nơi khác/)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Tiêu đề mới' })).toBeInTheDocument();
-    const publish = screen.getByRole('button', { name: 'Xuất bản', exact: true });
+    const publish = screen.getByRole('button', { name: 'Xuất bản' });
     await waitFor(() => expect(publish).toBeEnabled());
     fireEvent.click(publish);
     await waitFor(() => expect(mockPublish).toHaveBeenLastCalledWith(draft.id, 9));

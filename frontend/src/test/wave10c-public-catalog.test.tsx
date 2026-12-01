@@ -107,7 +107,7 @@ describe('Thư viện luyện nghe công khai', () => {
     const { container } = renderPublic('/listening/mau-01?nguon=thu-vien');
     const heading = await screen.findByRole('heading', { name: 'Đăng nhập để nghe bài này' });
     expect(heading).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Đăng nhập', exact: true }))
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Đăng nhập' }))
       .toHaveAttribute('href', '/login?redirect=%2Flistening%2Fmau-01%3Fnguon%3Dthu-vien');
     expect(screen.getByRole('link', { name: 'Quay lại thư viện' })).toHaveAttribute('href', '/listening');
     expect(container.querySelector('video, audio, iframe')).toBeNull();
