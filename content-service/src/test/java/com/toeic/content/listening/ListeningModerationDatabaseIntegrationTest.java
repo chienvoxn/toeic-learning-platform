@@ -534,7 +534,7 @@ class ListeningModerationDatabaseIntegrationTest {
         payload.put("title", title);
         if ("CATALOG".equals(scope)) {
             payload.put("topic", "TRAVEL");
-            payload.put("level", "B1");
+            payload.put("level", "BEGINNER");
         }
         payload.put("sourceType", sourceType);
         if (mediaId != null) {
