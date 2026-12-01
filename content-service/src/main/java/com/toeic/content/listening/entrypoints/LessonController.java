@@ -92,14 +92,16 @@ public final class LessonController {
 
     @PutMapping("/lessons/{id}")
     LessonService.Detail update(HttpServletRequest request, @PathVariable UUID id, @RequestBody UpdateRequest body) {
+        var actor = ListeningController.authenticated(auth, request);
         JsonNode quiz = body.linkedQuizId();
         String quizId = null;
         if (quiz != null && !quiz.isNull()) {
             quizId = quiz.isTextual() ? quiz.asText() : "";
         }
-        return lessons.update(owner(request), id, integerVersion(body.version()),
+        return lessons.update(actor.userId(), id, integerVersion(body.version()),
                 new Lesson.Metadata(body.title(), body.description(), body.topic(), body.level()),
-                body.mediaId(), body.youtubeUrl(), quiz != null, quizId);
+                body.mediaId(), body.youtubeUrl(), quiz != null, quizId,
+                actor.can("content:write"), actor.can("listening:private:write"));
     }
 
     @PostMapping("/lessons/{id}/publish")
@@ -111,12 +113,16 @@ public final class LessonController {
 
     @PostMapping("/lessons/{id}/archive")
     LessonService.Detail archive(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
-        return lessons.transition(owner(request), id, integerVersion(body.version()), Transition.ARCHIVE, false);
+        var actor = ListeningController.authenticated(auth, request);
+        return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.ARCHIVE,
+                actor.can("content:write"));
     }
 
     @PostMapping("/lessons/{id}/restore")
     LessonService.Detail restore(HttpServletRequest request, @PathVariable UUID id, @RequestBody VersionRequest body) {
-        return lessons.transition(owner(request), id, integerVersion(body.version()), Transition.RESTORE, false);
+        var actor = ListeningController.authenticated(auth, request);
+        return lessons.transition(actor.userId(), id, integerVersion(body.version()), Transition.RESTORE,
+                actor.can("content:write"));
     }
 
     @DeleteMapping("/lessons/{id}")
@@ -133,7 +139,9 @@ public final class LessonController {
     @PutMapping("/lessons/{id}/transcript")
     LessonService.Transcript replaceTranscript(HttpServletRequest request, @PathVariable UUID id,
                                                @RequestBody TranscriptRequest body) {
-        return lessons.replaceTranscript(owner(request), id, integerVersion(body.version()), body.segments());
+        var actor = ListeningController.authenticated(auth, request);
+        return lessons.replaceTranscript(actor.userId(), id, integerVersion(body.version()), body.segments(),
+                actor.can("content:write"), actor.can("listening:private:write"));
     }
 
     @PostMapping("/lessons/{id}/playback")

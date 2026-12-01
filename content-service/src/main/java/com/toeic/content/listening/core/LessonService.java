@@ -196,8 +196,10 @@ public final class LessonService {
     }
 
     public Detail update(UUID owner, UUID id, Long version, Metadata metadata, UUID mediaId, String youtubeUrl,
-                         boolean replaceLinkedQuiz, String linkedQuizId) {
+                         boolean replaceLinkedQuiz, String linkedQuizId, boolean canWriteContent,
+                         boolean canWritePrivate) {
         Lesson initial = owned(owner, id, false);
+        requireEditPermission(initial, canWriteContent, canWritePrivate);
         requireMetadataEditable(initial, version, mediaId, youtubeUrl);
         validate(metadata);
         boolean lockedSource = CATALOG.equals(initial.scope()) && initial.status() != LessonPlaybackState.DRAFT;
@@ -232,11 +234,12 @@ public final class LessonService {
     public Detail transition(UUID owner, UUID id, Long version, Transition action, boolean canWriteContent) {
         return writes.execute(tx -> {
             Lesson old = owned(owner, id, true);
-            if (!CATALOG.equals(old.scope()) || old.status() == LessonPlaybackState.TAKEN_DOWN) {
+            if (!CATALOG.equals(old.scope())) {
                 throw notFound();
             }
-            if (action == Transition.PUBLISH && !canWriteContent) {
-                throw new ListeningException(403, "FORBIDDEN", "Missing permission to publish Listening lessons");
+            requireEditPermission(old, canWriteContent, false);
+            if (old.status() == LessonPlaybackState.TAKEN_DOWN) {
+                throw notFound();
             }
             requireVersion(old, version);
             if (old.status() != action.from) {
@@ -282,9 +285,11 @@ public final class LessonService {
         });
     }
 
-    public Transcript replaceTranscript(UUID owner, UUID id, Long version, List<Segment> segments) {
+    public Transcript replaceTranscript(UUID owner, UUID id, Long version, List<Segment> segments,
+                                        boolean canWriteContent, boolean canWritePrivate) {
         return writes.execute(tx -> {
             Lesson old = owned(owner, id, true);
+            requireEditPermission(old, canWriteContent, canWritePrivate);
             requireEditable(old);
             requireVersion(old, version);
             TranscriptValidation.validate(segments);
@@ -351,6 +356,12 @@ public final class LessonService {
 
     private Lesson readable(UUID actor, UUID id) {
         return lessons.findReadable(actor, id).orElseThrow(LessonService::notFound);
+    }
+
+    private static void requireEditPermission(Lesson lesson, boolean canWriteContent, boolean canWritePrivate) {
+        if (!canWriteContent && !(PRIVATE.equals(lesson.scope()) && canWritePrivate)) {
+            throw new ListeningException(403, "FORBIDDEN", "Missing permission to modify Listening lessons");
+        }
     }
 
     private static void requireEditable(Lesson lesson) {

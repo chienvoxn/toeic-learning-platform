@@ -145,7 +145,7 @@ jobs:
             ' "$report" || { echo "Expected at least $minimum $class tests with 0 failures, errors, and skips."; exit 1; }
           }
           verify_report ListeningMediaDatabaseIntegrationTest 31
-          verify_report ListeningLessonDatabaseIntegrationTest 15
+          verify_report ListeningLessonDatabaseIntegrationTest 17
           verify_report ListeningCatalogDatabaseIntegrationTest 14
           verify_report ListeningModerationDatabaseIntegrationTest 10
 
