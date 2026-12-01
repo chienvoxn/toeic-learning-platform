@@ -1038,7 +1038,7 @@ class InteractionExerciseDatabaseIntegrationTest {
         request("POST", BASE + "/lessons/" + UUID.randomUUID() + "/attempts", readOnlyJwt, null)
                 .error(403, "FORBIDDEN");
         assertThat(CONTENT_CALLS.get()).isZero();
-        assertThat(attemptCount("")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_exercise_attempts", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_exercise_answers", Integer.class)).isZero();
 
         UUID attemptId = start(UUID.randomUUID()).expect(201).id();
@@ -1046,7 +1046,9 @@ class InteractionExerciseDatabaseIntegrationTest {
         request("POST", attempt(attemptId) + "/submit", readOnlyJwt, VALID)
                 .error(403, "FORBIDDEN");
         assertThat(CONTENT_CALLS.get()).isZero();
-        assertThat(attemptCount("WHERE status='IN_PROGRESS'")).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM listening_exercise_attempts WHERE status='IN_PROGRESS'", Long.class))
+                .isEqualTo(1L);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM listening_exercise_answers WHERE is_correct IS NOT NULL", Integer.class))
                 .isZero();
