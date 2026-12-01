@@ -315,7 +315,7 @@ class ListeningCatalogDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.items[0].id").value(literal.toString())).andReturn().getResponse();
         var item = JSON.readTree(list.getContentAsString()).path("items").get(0);
         assertThat(item.propertyNames()).containsExactlyInAnyOrder("id", "title", "description", "topic", "level",
-                "source", "publishedAt", "hasTranscript", "hasLinkedQuiz");
+                "source", "publishedAt", "hasTranscript", "hasLinkedQuiz", "hasExercises");
         assertThat(item.path("source").propertyNames()).containsExactly("type");
         assertThat(item.path("hasTranscript").asBoolean()).isTrue();
         for (String query : List.of("%_", "\\!", "100%_pLaN\\!")) {
