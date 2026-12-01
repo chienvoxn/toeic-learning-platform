@@ -146,7 +146,7 @@ jobs:
           }
           verify_report ListeningMediaDatabaseIntegrationTest 31
           verify_report ListeningLessonDatabaseIntegrationTest 15
-          verify_report ListeningCatalogDatabaseIntegrationTest 13
+          verify_report ListeningCatalogDatabaseIntegrationTest 14
           verify_report ListeningModerationDatabaseIntegrationTest 10
 
   interaction-listening-integration:
@@ -190,10 +190,10 @@ jobs:
           LISTENING_REQUIRE_DB_TESTS: 'true'
         run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest
 
-      - name: Verify Surefire executed at least 11 tests without failures or skips
+      - name: Verify Surefire executed at least 12 tests without failures or skips
         run: |
           report="target/surefire-reports/com.toeic.interaction.listening.InteractionListeningDatabaseIntegrationTest.txt"
-          minimum=11
+          minimum=12
           test -f "$report"
           cat "$report"
           awk -v min="$minimum" '

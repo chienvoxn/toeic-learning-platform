@@ -151,7 +151,7 @@ class InteractionListeningDatabaseIntegrationTest {
         service = new ListeningService(progressRepo, noteRepo, accessClient, clock);
         var controller = new ListeningController(new IdentityClient(tokens), service);
         mvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new ListeningErrors())
+                .setControllerAdvice(new ListeningErrors(), new ListeningErrors.Routing())
                 .build();
     }
 
@@ -160,6 +160,31 @@ class InteractionListeningDatabaseIntegrationTest {
         if (contentServer != null) {
             contentServer.stop(0);
         }
+    }
+
+    @Test
+    void returnsSanitizedJsonForListeningRoutingErrors() throws Exception {
+        MvcResult wrongMethod = mvc.perform(post(BASE + "/progress/me").header(HttpHeaders.AUTHORIZATION, jwtA))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists(HttpHeaders.ALLOW))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.details").hasJsonPath())
+                .andReturn();
+        assertThat(wrongMethod.getResponse().getHeader(HttpHeaders.ALLOW)).contains("GET");
+        assertThat(wrongMethod.getResponse().getContentAsString())
+                .doesNotContain("Exception", "org.springframework", "stackTrace");
+
+        MvcResult missingRoute = mvc.perform(get(BASE + "/unknown").header(HttpHeaders.AUTHORIZATION, jwtA))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.details").hasJsonPath())
+                .andReturn();
+        assertThat(missingRoute.getResponse().getContentAsString())
+                .doesNotContain("Exception", "org.springframework", "stackTrace");
     }
 
     @Test
