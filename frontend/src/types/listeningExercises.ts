@@ -37,3 +37,129 @@ export interface ExerciseDraft {
   startMs: string;
   endMs: string;
 }
+
+export interface ExercisePromptQuestion {
+  position: number;
+  prompt: string;
+  options: ExerciseOptions;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface ExerciseInProgressAttempt {
+  attemptId: string;
+  status: 'IN_PROGRESS';
+  expiresAt: string;
+  totalQuestions: number;
+  questions: ExercisePromptQuestion[];
+}
+
+export interface ExerciseStartResult {
+  attempt: ExerciseInProgressAttempt;
+  created: boolean;
+}
+
+export interface ExerciseGradeItem {
+  position: number;
+  prompt: string;
+  options: ExerciseOptions;
+  startMs: number | null;
+  endMs: number | null;
+  chosen: ExerciseChoice | null;
+  correctChoice: ExerciseChoice;
+  isCorrect: boolean;
+  explanation: string | null;
+}
+
+export interface ExerciseSubmittedAttempt {
+  attemptId: string;
+  status: 'SUBMITTED';
+  lessonId: string;
+  lessonTitle: string;
+  startedAt: string;
+  submittedAt: string;
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  questions: ExerciseGradeItem[];
+}
+
+export type ExerciseAttemptDetail = ExerciseInProgressAttempt | ExerciseSubmittedAttempt;
+
+export interface ExerciseSubmitSelection {
+  position: number;
+  choice: ExerciseChoice | null;
+}
+
+export interface ExerciseSubmitRequest {
+  answers: ExerciseSubmitSelection[];
+}
+
+export interface ExerciseAttemptSummary {
+  attemptId: string;
+  status: 'SUBMITTED';
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  submittedAt: string;
+}
+
+export interface ExerciseHistoryItem {
+  attemptId: string;
+  lessonId: string;
+  lessonTitle: string;
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  submittedAt: string;
+}
+
+export interface ExerciseHistoryPage {
+  items: ExerciseHistoryItem[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface ExerciseStatsScope {
+  retainedAttemptsOnly: boolean;
+  maxSubmittedPerLesson: number;
+}
+
+export interface ExerciseTrendPoint {
+  attemptId: string;
+  lessonId: string;
+  lessonTitle: string;
+  scorePercent: number;
+  submittedAt: string;
+}
+
+export interface ExerciseLessonBest {
+  lessonId: string;
+  lessonTitle: string;
+  bestScorePercent: number;
+  retainedAttempts: number;
+}
+
+export interface ExerciseTopicStats {
+  topic: string;
+  attemptCount: number;
+  averageScorePercent: number | null;
+}
+
+export interface ExerciseLevelStats {
+  level: string;
+  attemptCount: number;
+  averageScorePercent: number | null;
+}
+
+export interface ExerciseStatistics {
+  scope: ExerciseStatsScope;
+  attemptCount: number;
+  lessonsPracticed: number;
+  averageScorePercent: number | null;
+  trend: ExerciseTrendPoint[];
+  bestByLesson: ExerciseLessonBest[];
+  byTopic: ExerciseTopicStats[];
+  byLevel: ExerciseLevelStats[];
+}
