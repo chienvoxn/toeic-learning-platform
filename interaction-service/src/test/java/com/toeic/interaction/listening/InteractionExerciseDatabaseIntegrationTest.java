@@ -1072,7 +1072,8 @@ class InteractionExerciseDatabaseIntegrationTest {
         request("POST", attempt(UUID.randomUUID()) + "/submit", readOnlyJwt, VALID)
                 .error(404, "NOT_FOUND");
 
-        UUID attemptOfUserB = startAs(jwtB, UUID.randomUUID()).expect(201).id();
+        UUID attemptOfUserB = request("POST", BASE + "/lessons/" + UUID.randomUUID() + "/attempts", jwtB, null)
+                .expect(201).id();
         request("POST", attempt(attemptOfUserB) + "/submit", readOnlyJwt, VALID)
                 .error(404, "NOT_FOUND");
 
