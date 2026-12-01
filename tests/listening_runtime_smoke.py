@@ -581,7 +581,11 @@ class ListeningSmoke:
         note_id = response_id(created, "noteId")
         require(created.get("lessonId") == self.private_id and created.get("positionMs") == 500
                 and created.get("body") == "Smoke note", "Tạo ghi chú trả sai bài hoặc nội dung")
-        require(learner.authorized("GET", notes).expect(200).json_body() == [created],
+        # POST trả Instant của JVM, còn GET đọc timestamp đã lưu với độ chính xác PostgreSQL.
+        listed = learner.authorized("GET", notes).expect(200).json_body()
+        note_fields = ("noteId", "lessonId", "positionMs", "body", "version")
+        require(isinstance(listed, list) and len(listed) == 1 and isinstance(listed[0], dict)
+                and all(listed[0].get(field) == created[field] for field in note_fields),
                 "Danh sách ghi chú thiếu bản ghi vừa tạo")
         self.learner_b.authorized("PUT", progress, payload=payload).expect(404)
         self.learner_b.authorized("GET", notes).expect(404)
