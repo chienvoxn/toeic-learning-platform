@@ -49,8 +49,10 @@ public class ExerciseController {
 
     @PostMapping("/lessons/{lessonId}/attempts")
     ResponseEntity<InProgress> start(HttpServletRequest request, @PathVariable String lessonId) {
-        UUID userId = writeUserId(request);
-        var result = exercises.start(userId, ListeningController.parseUuid(lessonId, "lessonId"));
+        Actor actor = actor(request);
+        UUID parsedLessonId = ListeningController.parseUuid(lessonId, "lessonId");
+        requireWrite(actor);
+        var result = exercises.start(actor.userId(), parsedLessonId);
         return ResponseEntity.status(result.created() ? 201 : 200).body(result.attempt());
     }
 
@@ -62,8 +64,9 @@ public class ExerciseController {
 
     @PostMapping("/attempts/{attemptId}/submit")
     Summary submit(HttpServletRequest request, @PathVariable String attemptId) {
-        UUID userId = writeUserId(request);
-        return exercises.submit(userId, ListeningController.parseUuid(attemptId, "attemptId"),
+        Actor actor = actor(request);
+        UUID parsedAttemptId = ListeningController.parseUuid(attemptId, "attemptId");
+        return exercises.submit(actor.userId(), parsedAttemptId, () -> requireWrite(actor),
                 () -> selections(request));
     }
 
@@ -92,12 +95,10 @@ public class ExerciseController {
         return actor(request).userId();
     }
 
-    private UUID writeUserId(HttpServletRequest request) {
-        Actor actor = actor(request);
+    private static void requireWrite(Actor actor) {
         if (!actor.can("interaction:write")) {
             throw ListeningException.forbidden("Missing permission interaction:write");
         }
-        return actor.userId();
     }
 
     private List<Selection> selections(HttpServletRequest request) {

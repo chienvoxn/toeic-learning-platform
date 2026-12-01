@@ -1056,6 +1056,40 @@ class InteractionExerciseDatabaseIntegrationTest {
         submit(attemptId, VALID).expect(200);
     }
 
+    @Test
+    void writeEndpointsEnforceOrderBeforePermission() throws Exception {
+        String readOnlyJwt = jwtWithoutWritePermission();
+
+        // start: 401 -> 400 (bad lessonId UUID) -> 403 (missing interaction:write)
+        request("POST", BASE + "/lessons/not-a-uuid/attempts", readOnlyJwt, null)
+                .error(400, "VALIDATION_FAILED");
+        request("POST", BASE + "/lessons/" + UUID.randomUUID() + "/attempts", readOnlyJwt, null)
+                .error(403, "FORBIDDEN");
+
+        // submit: 401 -> 400 (bad attemptId UUID) -> 404 (missing or other user's attempt) -> 403 (missing interaction:write)
+        request("POST", BASE + "/attempts/not-a-uuid/submit", readOnlyJwt, VALID)
+                .error(400, "VALIDATION_FAILED");
+        request("POST", attempt(UUID.randomUUID()) + "/submit", readOnlyJwt, VALID)
+                .error(404, "NOT_FOUND");
+
+        UUID attemptOfUserB = request("POST", BASE + "/lessons/" + UUID.randomUUID() + "/attempts", jwtB, null)
+                .expect(201).id();
+        request("POST", attempt(attemptOfUserB) + "/submit", readOnlyJwt, VALID)
+                .error(404, "NOT_FOUND");
+
+        UUID attemptOfUserA = start(UUID.randomUUID()).expect(201).id();
+        request("POST", attempt(attemptOfUserA) + "/submit", readOnlyJwt, VALID)
+                .error(403, "FORBIDDEN");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM listening_exercise_attempts WHERE attempt_id = ? AND status = 'IN_PROGRESS'",
+                Long.class, attemptOfUserA))
+                .isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM listening_exercise_answers WHERE attempt_id = ? AND is_correct IS NOT NULL",
+                Integer.class, attemptOfUserA))
+                .isZero();
+    }
+
     private static String expiredJwt() throws Exception {
         return signedJwt(0, 1);
     }
