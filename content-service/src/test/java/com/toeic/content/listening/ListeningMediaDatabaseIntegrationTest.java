@@ -712,7 +712,8 @@ class ListeningMediaDatabaseIntegrationTest {
         Instant now = clock.instant();
         lessons.insert(new Lesson(UUID.randomUUID(), OWNER, "PRIVATE", LessonAccessPort.LessonPlaybackState.PUBLISHED,
                 new Lesson.Metadata("Attached media", null, null, null),
-                new Lesson.Source(Lesson.SourceType.UPLOAD, record.id(), null, null, null), 0, now, now, now));
+                new Lesson.Source(Lesson.SourceType.UPLOAD, record.id(), null, null, null), null, now,
+                0, now, now, now));
         mvc.perform(get(mediaUrl(record.id()) + "/stream").cookie(cookie)).andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value("MEDIA_UNAVAILABLE"));
         mvc.perform(post(mediaUrl(record.id()) + "/playback").header(HttpHeaders.AUTHORIZATION, ownerJwt))
