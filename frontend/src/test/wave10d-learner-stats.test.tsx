@@ -14,6 +14,7 @@ describe('ListeningStatsPage (10D-4a)', () => {
   beforeEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.spyOn(exerciseApi, 'getExerciseHistory').mockResolvedValue({ items: [], total: 0, page: 0, size: 20 });
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       user: { userId: 'u1', email: 'learner@test.com' },
@@ -32,18 +33,18 @@ describe('ListeningStatsPage (10D-4a)', () => {
       averageScorePercent: 80.5,
       trend: [
         {
-          attemptId: 'a1',
-          lessonId: 'l1',
-          lessonTitle: 'Lesson 1',
-          scorePercent: 60,
-          submittedAt: '2026-12-01T08:00:00Z',
-        },
-        {
           attemptId: 'a2',
           lessonId: 'l2',
           lessonTitle: 'Lesson 2',
           scorePercent: 100,
           submittedAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          attemptId: 'a1',
+          lessonId: 'l1',
+          lessonTitle: 'Lesson 1',
+          scorePercent: 60,
+          submittedAt: '2026-12-01T08:00:00Z',
         },
       ],
       bestByLesson: [
@@ -69,9 +70,13 @@ describe('ListeningStatsPage (10D-4a)', () => {
 
     expect(await screen.findByText('80.5%')).toBeInTheDocument();
     expect(screen.getAllByText(/tính trên các lần làm còn được lưu/i).length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole('img', { name: /Biểu đồ xu hướng điểm số theo thời gian tăng dần/i }),
-    ).toBeInTheDocument();
+    const chart = screen.getByRole('img', { name: /Biểu đồ xu hướng điểm số theo thời gian tăng dần/i });
+    expect(Array.from(chart.querySelectorAll('title'), (title) => title.textContent)).toEqual([
+      expect.stringContaining('Lesson 1: 60%'),
+      expect.stringContaining('Lesson 2: 100%'),
+    ]);
+    expect(screen.getByText(/50 lần\/bài/)).toBeInTheDocument();
+    expect(screen.getByText('Business')).toBeInTheDocument();
     expect(screen.getByText(/UNSPECIFIED/)).toBeInTheDocument();
     expect(screen.queryByText(/tiến độ nghe/i)).not.toBeInTheDocument();
   });

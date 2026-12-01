@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ListeningExercisePage } from '@/pages/learner/listening/ListeningExercisePage';
@@ -200,7 +200,7 @@ describe('ListeningExercisePage & ExerciseResultPage (10D-4a)', () => {
     expect(screen.getByRole('button', { name: 'Bắt đầu lại' })).toBeInTheDocument();
   });
 
-  it('AT-X44: clears cached attempt details when revalidation returns 404/401/503', async () => {
+  it.each([404, 401, 503])('AT-X44: clears cached attempt details when revalidation returns %s', async (status) => {
     const client = makeClient();
     const detailSpy = vi
       .spyOn(exerciseApi, 'getExerciseAttempt')
@@ -228,7 +228,7 @@ describe('ListeningExercisePage & ExerciseResultPage (10D-4a)', () => {
           },
         ],
       })
-      .mockRejectedValueOnce(new ApiError(404, 'Not found', { code: 'NOT_FOUND' }));
+      .mockRejectedValueOnce(new ApiError(status, 'Access check failed'));
 
     vi.spyOn(exerciseApi, 'getExerciseHistory').mockResolvedValue({
       items: [
@@ -261,14 +261,105 @@ describe('ListeningExercisePage & ExerciseResultPage (10D-4a)', () => {
     );
 
     expect(await screen.findByText(/Plain text explanation/)).toBeInTheDocument();
-
-    // Trigger refetch which returns 404
-    await client.refetchQueries({ queryKey: ['listening-exercise-attempt', 'att-1'] });
+    const queryKey = ['listening-exercise-attempt', 'att-1', 'u1'];
+    const query = client.getQueryCache().find({ queryKey });
+    expect(query?.state.data).toBeDefined();
+    await act(() => client.refetchQueries({ queryKey }));
 
     await waitFor(() => {
       expect(screen.queryByText(/Plain text explanation/)).not.toBeInTheDocument();
-      expect(client.getQueryData(['listening-exercise-attempt', 'att-1'])).toBeUndefined();
+      expect(query?.state.data).toBeUndefined();
+      expect(client.getQueryData(queryKey)).toBeUndefined();
     });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem chi tiết' })).toBeInTheDocument();
     expect(detailSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [400, 'VALIDATION_FAILED', /Dữ liệu không hợp lệ/],
+    [409, 'ALREADY_SUBMITTED', /Bài làm đã được nộp/],
+    [413, 'PAYLOAD_TOO_LARGE', /16 KiB/],
+  ])('renders a submit error for status %s', async (status, code, message) => {
+    vi.spyOn(exerciseApi, 'startExerciseAttempt').mockResolvedValue({
+      created: true,
+      attempt: {
+        attemptId: 'att-1', status: 'IN_PROGRESS', expiresAt: '2026-12-02T10:00:00Z', totalQuestions: 1,
+        questions: [{ position: 1, prompt: 'Q1', options: { A: '1', B: '2', C: '3' }, startMs: null, endMs: null }],
+      },
+    });
+    vi.spyOn(exerciseApi, 'submitExerciseAttempt').mockRejectedValue(new ApiError(status, 'Error', { code }));
+    render(
+      <MemoryRouter initialEntries={['/learner/listening/exercises/lesson-1']}>
+        <Routes>
+          <Route path="/learner/listening/exercises/:lessonId" element={<ListeningExercisePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Nộp bài' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('keeps only history summaries and resets pagination on lesson filter', async () => {
+    vi.spyOn(exerciseApi, 'getExerciseAttempt').mockRejectedValue(new ApiError(404, 'Not found'));
+    const history = vi.spyOn(exerciseApi, 'getExerciseHistory').mockImplementation(async (params) => ({
+      items: [{
+        attemptId: 'history-1', lessonId: 'lesson-1', lessonTitle: params?.lessonId ? 'Filtered lesson' : `Page ${params?.page} lesson`,
+        correctCount: 1, totalQuestions: 2, scorePercent: 50, submittedAt: '2026-12-01T00:00:00Z',
+      }],
+      total: 21, page: params?.page ?? 0, size: 20,
+    }));
+    render(
+      <MemoryRouter initialEntries={['/learner/listening/exercises/attempts/unavailable']}>
+        <Routes>
+          <Route path="/learner/listening/exercises/attempts/:attemptId" element={<ExerciseResultPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Page 0 lesson')).toBeInTheDocument();
+    expect(screen.getByText('1/2 (50%)')).toBeInTheDocument();
+    expect(screen.queryByText('Chi tiết từng câu')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    expect(await screen.findByText('Page 1 lesson')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Lọc theo mã bài nghe'), { target: { value: 'lesson-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    expect(await screen.findByText('Filtered lesson')).toBeInTheDocument();
+    expect(history).toHaveBeenLastCalledWith({ lessonId: 'lesson-1', page: 0 });
+  });
+
+  it.each(['account switch', 'logout'])('AT-X44: %s hides old answers and purges the previous account query', async (action) => {
+    const client = makeClient();
+    vi.spyOn(exerciseApi, 'getExerciseAttempt').mockResolvedValueOnce({
+      attemptId: 'att-1', status: 'SUBMITTED', lessonId: 'lesson-1', lessonTitle: 'Lesson',
+      startedAt: '2026-12-01T09:00:00Z', submittedAt: '2026-12-01T09:10:00Z',
+      correctCount: 1, totalQuestions: 1, scorePercent: 100,
+      questions: [{ position: 1, prompt: 'Question', options: { A: 'Yes', B: 'No', C: 'Maybe' },
+        startMs: null, endMs: null, chosen: 'A', correctChoice: 'A', isCorrect: true, explanation: '<b>Private answer</b>' }],
+    }).mockRejectedValue(new ApiError(404, 'Not found'));
+    vi.spyOn(exerciseApi, 'getExerciseHistory').mockResolvedValue({ items: [], total: 0, page: 0, size: 20 });
+    const storageWrite = vi.spyOn(Storage.prototype, 'setItem');
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/learner/listening/exercises/attempts/att-1']}>
+          <Routes>
+            <Route path="/learner/listening/exercises/attempts/:attemptId" element={<ExerciseResultPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const view = render(page());
+    expect(await screen.findByText(/<b>Private answer<\/b>/)).toBeInTheDocument();
+    mockUseAuth.mockReturnValue(action === 'logout'
+      ? { isAuthenticated: false, user: null }
+      : { isAuthenticated: true, user: { userId: 'u2' } });
+    view.rerender(page());
+    expect(screen.queryByText(/Private answer/)).not.toBeInTheDocument();
+    await waitFor(() => expect(client.getQueryData(['listening-exercise-attempt', 'att-1', 'u1'])).toBeUndefined());
+    mockUseAuth.mockReturnValue({ isAuthenticated: true, user: { userId: 'u1' } });
+    view.rerender(page());
+    expect(screen.queryByText(/Private answer/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(storageWrite).not.toHaveBeenCalled();
   });
 });

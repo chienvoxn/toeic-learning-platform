@@ -44,6 +44,22 @@ export function extractExerciseError(error: unknown) {
 
 const INTERACTION_EXERCISES_BASE = `${LISTENING_INTERACTION_BASE}/exercises`;
 
+function publicAttempt(attempt: ExerciseInProgressAttempt): ExerciseInProgressAttempt {
+  return {
+    attemptId: attempt.attemptId,
+    status: attempt.status,
+    expiresAt: attempt.expiresAt,
+    totalQuestions: attempt.totalQuestions,
+    questions: attempt.questions.map(({ position, prompt, options, startMs, endMs }) => ({
+      position,
+      prompt,
+      options: { A: options.A, B: options.B, C: options.C, ...(options.D ? { D: options.D } : {}) },
+      startMs,
+      endMs,
+    })),
+  };
+}
+
 function parseRetryAfterSeconds(raw: string | null): number | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
@@ -99,27 +115,31 @@ export async function startExerciseAttempt(lessonId: string): Promise<ExerciseSt
     throw new ApiError(response.status, message, errorData);
   }
   const attempt = (await response.json()) as ExerciseInProgressAttempt;
-  return { attempt, created: response.status === 201 };
+  return { attempt: publicAttempt(attempt), created: response.status === 201 };
 }
 
-export function getExerciseAttempt(attemptId: string): Promise<ExerciseAttemptDetail> {
-  return apiRequest<ExerciseAttemptDetail>(
+export async function getExerciseAttempt(attemptId: string, signal?: AbortSignal): Promise<ExerciseAttemptDetail> {
+  const attempt = await apiRequest<ExerciseAttemptDetail>(
     `${INTERACTION_EXERCISES_BASE}/attempts/${encodeURIComponent(attemptId)}`,
-    { cache: 'no-store' },
+    { cache: 'no-store', signal },
   );
+  return attempt.status === 'IN_PROGRESS' ? publicAttempt(attempt) : attempt;
 }
 
-export function submitExerciseAttempt(
+export async function submitExerciseAttempt(
   attemptId: string,
   input: ExerciseSubmitRequest,
 ): Promise<ExerciseAttemptSummary> {
-  return apiRequest<ExerciseAttemptSummary>(
-    `${INTERACTION_EXERCISES_BASE}/attempts/${encodeURIComponent(attemptId)}/submit`,
-    {
-      method: 'POST',
-      body: JSON.stringify(input),
-    },
-  );
+  const { attemptId: id, status, correctCount, totalQuestions, scorePercent, submittedAt } =
+    await apiRequest<ExerciseAttemptSummary>(
+      `${INTERACTION_EXERCISES_BASE}/attempts/${encodeURIComponent(attemptId)}/submit`,
+      {
+        method: 'POST',
+        cache: 'no-store',
+        body: JSON.stringify(input),
+      },
+    );
+  return { attemptId: id, status, correctCount, totalQuestions, scorePercent, submittedAt };
 }
 
 export function getExerciseHistory(params?: {

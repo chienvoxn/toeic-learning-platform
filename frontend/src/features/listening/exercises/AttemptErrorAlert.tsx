@@ -7,10 +7,10 @@ interface AttemptErrorAlertProps {
 }
 
 export function AttemptErrorAlert({ error, onRetry, onRestart }: AttemptErrorAlertProps) {
-  const { status, code, message, retryAfterSeconds } = extractExerciseAttemptError(error);
+  const { status, code, retryAfterSeconds } = extractExerciseAttemptError(error);
 
   let title = 'Không thể thực hiện yêu cầu';
-  let description = message || 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.';
+  let description = 'Vui lòng thử lại.';
 
   if (status === 401) {
     title = 'Phiên đăng nhập đã hết hạn';
@@ -38,7 +38,7 @@ export function AttemptErrorAlert({ error, onRetry, onRestart }: AttemptErrorAle
     description = 'Dữ liệu nộp bài vượt quá giới hạn cho phép (16 KiB).';
   } else if (status === 400) {
     title = 'Dữ liệu không hợp lệ';
-    description = message || 'Vui lòng kiểm tra lại thông tin và thử lại.';
+    description = 'Vui lòng kiểm tra lại thông tin và thử lại.';
   }
 
   return (

@@ -2,17 +2,28 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getExerciseStats } from '@/api/listeningExercises';
 import { useAuth } from '@/features/auth/AuthContext';
+import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
 import { AttemptErrorAlert } from '@/features/listening/exercises/AttemptErrorAlert';
+import { AttemptHistory } from '@/features/listening/exercises/AttemptHistory';
 import { StatsTrendChart } from '@/features/listening/exercises/StatsTrendChart';
 
 export function ListeningStatsPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated || !user) return null;
 
+  return (
+    <WithListeningQueryClient>
+      <ListeningStatsContent key={user.userId} userId={user.userId} />
+    </WithListeningQueryClient>
+  );
+}
+
+function ListeningStatsContent({ userId }: { userId: string }) {
   const statsQuery = useQuery({
-    queryKey: ['listening-exercise-stats'],
+    queryKey: ['listening-exercise-stats', userId],
     queryFn: getExerciseStats,
-    enabled: isAuthenticated,
     retry: false,
+    gcTime: 0,
   });
 
   return (
@@ -145,6 +156,7 @@ export function ListeningStatsPage() {
           )}
         </>
       )}
+      <AttemptHistory userId={userId} />
     </div>
   );
 }

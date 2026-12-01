@@ -1,35 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { startExerciseAttempt, submitExerciseAttempt } from '@/api/listeningExercises';
+import { useAuth } from '@/features/auth/AuthContext';
 import { AttemptErrorAlert } from '@/features/listening/exercises/AttemptErrorAlert';
 import { AttemptQuestionCard } from '@/features/listening/exercises/AttemptQuestionCard';
 import type {
   ExerciseAttemptSummary,
   ExerciseChoice,
   ExerciseInProgressAttempt,
-  ExercisePromptQuestion,
 } from '@/types/listeningExercises';
-
-function sanitizeInProgress(attempt: ExerciseInProgressAttempt): ExerciseInProgressAttempt {
-  return {
-    attemptId: attempt.attemptId,
-    status: attempt.status,
-    expiresAt: attempt.expiresAt,
-    totalQuestions: attempt.totalQuestions,
-    questions: attempt.questions.map(
-      (q): ExercisePromptQuestion => ({
-        position: q.position,
-        prompt: q.prompt,
-        options: q.options,
-        startMs: q.startMs,
-        endMs: q.endMs,
-      }),
-    ),
-  };
-}
 
 export function ListeningExercisePage() {
   const { lessonId } = useParams<{ lessonId: string }>();
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated || !user) return null;
+
+  return <ListeningExerciseContent key={`${user.userId}:${lessonId}`} lessonId={lessonId} />;
+}
+
+function ListeningExerciseContent({ lessonId }: { lessonId?: string }) {
+  const starting = useRef(false);
 
   const [attempt, setAttempt] = useState<ExerciseInProgressAttempt | null>(null);
   const [isResumed, setIsResumed] = useState(false);
@@ -42,20 +32,22 @@ export function ListeningExercisePage() {
   const [summary, setSummary] = useState<ExerciseAttemptSummary | null>(null);
 
   const beginAttempt = useCallback(async () => {
-    if (!lessonId) return;
+    if (!lessonId || starting.current) return;
+    starting.current = true;
     setLoading(true);
     setStartError(null);
     setSubmitError(null);
     setSummary(null);
     try {
       const result = await startExerciseAttempt(lessonId);
-      setAttempt(sanitizeInProgress(result.attempt));
+      setAttempt(result.attempt);
       setIsResumed(!result.created);
       setAnswers({});
     } catch (err) {
       setAttempt(null);
       setStartError(err);
     } finally {
+      starting.current = false;
       setLoading(false);
     }
   }, [lessonId]);
