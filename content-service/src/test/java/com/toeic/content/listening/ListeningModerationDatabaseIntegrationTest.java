@@ -390,7 +390,7 @@ class ListeningModerationDatabaseIntegrationTest {
         // Public catalog & other user GET return empty / 404
         mvc.perform(get(LESSONS))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalItems").value(0));
+                .andExpect(jsonPath("$.items").isEmpty());
         mvc.perform(get(LESSONS + "/" + lessonId).header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
                 .andExpect(status().isNotFound());
 
