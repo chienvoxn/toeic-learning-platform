@@ -115,6 +115,16 @@ export function DictationModePanel({
     };
   }, [clearAllSessionData]);
 
+  const isTerminalAuthOrGoneError = (err: unknown): boolean => {
+    const payload = extractListeningErrorPayload(err);
+    return (
+      payload?.status === 404 ||
+      payload?.status === 410 ||
+      payload?.status === 401 ||
+      payload?.status === 403
+    );
+  };
+
   const verifyLessonAndPlayback = useCallback(async () => {
     if (checkingVersionRef.current || sessionError) {
       return;
@@ -129,15 +139,14 @@ export function DictationModePanel({
       if (sourceType === 'UPLOAD') {
         try {
           await startLessonPlayback(lessonId);
-        } catch {
-          invalidateSession();
+        } catch (playbackErr) {
+          if (isTerminalAuthOrGoneError(playbackErr)) {
+            invalidateSession();
+          }
         }
       }
     } catch (err) {
-      const payload = extractListeningErrorPayload(err);
-      if (payload?.status === 404 || payload?.status === 410 || payload?.status === 401 || payload?.status === 403) {
-        invalidateSession();
-      } else {
+      if (isTerminalAuthOrGoneError(err)) {
         invalidateSession();
       }
     } finally {

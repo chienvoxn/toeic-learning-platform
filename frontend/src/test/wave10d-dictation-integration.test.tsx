@@ -294,4 +294,40 @@ describe('Wave 10D-4b Dictation Integration (AT-X18, AT-X34, AT-X36)', () => {
       'Bài nghe đã được cập nhật/không còn khả dụng, hãy bắt đầu lại'
     );
   });
+
+  it('AT-X36: preserves session and typed answers on transient 5xx/network errors', async () => {
+    const fake = createFakeAdapter();
+    const onExit = vi.fn();
+
+    render(
+      <DictationModePanel
+        lessonId="lesson-dict-1"
+        lessonVersion={3}
+        mediaId="media-1"
+        sourceType="UPLOAD"
+        adapter={fake.adapter}
+        durationSec={30}
+        segments={sampleTranscript.segments}
+        onExit={onExit}
+      />
+    );
+
+    const input = screen.getByLabelText(/Nội dung bạn nghe được/i);
+    fireEvent.change(input, { target: { value: 'typed answer' } });
+
+    vi.mocked(getLesson).mockRejectedValueOnce(new ApiError(503, 'Service Unavailable', 'DEPENDENCY_UNAVAILABLE'));
+
+    act(() => {
+      fake.emitError();
+    });
+
+    await waitFor(() => {
+      expect(getLesson).toHaveBeenCalled();
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect((screen.getByLabelText(/Nội dung bạn nghe được/i) as HTMLTextAreaElement).value).toBe(
+      'typed answer'
+    );
+  });
 });
