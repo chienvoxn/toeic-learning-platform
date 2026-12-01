@@ -37,6 +37,7 @@ export function PublicNavbar() {
   const navLinks = [
     { label: 'Trang chủ', path: '/' },
     { label: 'Kho đề thi', path: '/quizzes' },
+    { label: 'Luyện nghe', path: '/listening' },
     { label: 'Gói hội viên', path: '/pricing' },
   ];
 

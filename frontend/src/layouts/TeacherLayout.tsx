@@ -10,6 +10,7 @@ import {
   BookOpen,
   ShieldAlert,
   ExternalLink,
+  Headphones,
 } from 'lucide-react';
 
 export function TeacherLayout() {
@@ -20,9 +21,13 @@ export function TeacherLayout() {
     { label: 'Bàn làm việc giảng viên', path: '/teacher/dashboard', icon: LayoutDashboard },
     { label: 'Kho đề thi của tôi', path: '/teacher/quizzes', icon: ListChecks },
     { label: 'Biên soạn đề mới', path: '/teacher/quizzes/new', icon: BookPlus },
+    { label: 'Bài nghe', path: '/teacher/listening', icon: Headphones },
   ];
 
   const getPageTitle = () => {
+    if (location.pathname === '/teacher/listening/new') return 'Tạo bài nghe';
+    if (location.pathname.startsWith('/teacher/listening/') && location.pathname.endsWith('/edit')) return 'Chỉnh sửa bài nghe';
+    if (location.pathname === '/teacher/listening') return 'Bài nghe';
     if (location.pathname === '/teacher/quizzes/new') return 'Biên soạn đề thi mới';
     if (location.pathname.includes('/edit')) return 'Chỉnh sửa bản nháp';
     if (location.pathname === '/teacher/quizzes') return 'Kho đề thi của tôi';

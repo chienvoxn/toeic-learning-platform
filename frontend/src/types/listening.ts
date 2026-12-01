@@ -157,6 +157,23 @@ export interface LessonSummary {
   updatedAt: string;
 }
 
+export interface CatalogEntry {
+  id: string;
+  title: string;
+  description: string | null;
+  topic: LessonTopic;
+  level: LessonLevel;
+  source: { type: LessonSourceType };
+  publishedAt: string;
+  hasTranscript: boolean;
+  hasLinkedQuiz: boolean;
+}
+
+export interface CatalogLessonDetail extends Omit<LessonDetail, 'scope' | 'linkedQuiz'> {
+  scope: 'CATALOG';
+  linkedQuiz: { quizId: string; title: string; part: number } | null;
+}
+
 export interface CreateLessonRequest {
   scope: LessonScope;
   title: string;
@@ -177,6 +194,7 @@ export interface UpdateLessonRequest {
   level?: LessonLevel | string | null;
   mediaId?: string | null;
   youtubeUrl?: string | null;
+  linkedQuizId?: string | null;
 }
 
 export interface TranscriptSegment {
