@@ -6,16 +6,22 @@ public final class ListeningException extends RuntimeException {
     private final int status;
     private final String code;
     private final Map<String, ?> details;
+    private final Long retryAfter;
 
     public ListeningException(int status, String code, String message) {
         this(status, code, message, null);
     }
 
     public ListeningException(int status, String code, String message, Map<String, ?> details) {
+        this(status, code, message, details, null);
+    }
+
+    private ListeningException(int status, String code, String message, Map<String, ?> details, Long retryAfter) {
         super(message);
         this.status = status;
         this.code = code;
         this.details = details;
+        this.retryAfter = retryAfter;
     }
 
     public int status() {
@@ -28,6 +34,14 @@ public final class ListeningException extends RuntimeException {
 
     public Map<String, ?> details() {
         return details;
+    }
+
+    public Long retryAfter() {
+        return retryAfter;
+    }
+
+    public static ListeningException rateLimited(long retryAfter) {
+        return new ListeningException(429, "RATE_LIMITED", "Too many exercise attempts", null, retryAfter);
     }
 
     public static ListeningException validationFailed(String field, String message) {

@@ -152,7 +152,7 @@ public class ListeningController {
         return value;
     }
 
-    private static UUID parseUuid(String raw, String field) {
+    static UUID parseUuid(String raw, String field) {
         if (raw != null && raw.length() == 36) {
             try {
                 UUID parsed = UUID.fromString(raw);

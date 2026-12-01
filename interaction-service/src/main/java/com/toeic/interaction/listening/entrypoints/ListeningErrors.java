@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -27,7 +28,11 @@ public final class ListeningErrors {
 
     @ExceptionHandler(ListeningException.class)
     ResponseEntity<ErrorBody> listening(ListeningException error) {
-        return ResponseEntity.status(error.status())
+        var response = ResponseEntity.status(error.status());
+        if (error.retryAfter() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, error.retryAfter().toString());
+        }
+        return response
                 .body(new ErrorBody(error.code(), error.getMessage(), error.details()));
     }
 
