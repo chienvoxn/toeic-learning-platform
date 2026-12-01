@@ -28,6 +28,9 @@ SECRET_KEYS = (
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 TOKEN = re.compile(r"(?:v1|eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 INTERNAL_MEDIA_FIELDS = {"storageKey", "storagePath", "filePath", "diskPath", "path", "absolutePath"}
+CATALOG_TITLE = "Smoke Catalog Lesson"
+CATALOG_TOPIC = "TRAVEL"
+CATALOG_LEVEL = "BEGINNER"
 
 
 class CheckFailed(Exception):
@@ -609,6 +612,102 @@ class ListeningSmoke:
                        "Danh sách Admin chứa trường phát hoặc đường dẫn nội bộ")
         self.learner_a.authorized("GET", path).expect(403)
 
+    def public_catalog_item(self, topic=None):
+        query = f"?topic={topic}" if topic else ""
+        return item_by_id(request("GET", LESSONS + query).expect(200), self.catalog_id)
+
+    def catalog_progress(self, status):
+        result = self.learner_b.authorized("PUT", f"{INTERACTION}/progress/{self.catalog_id}", payload={
+            "lastPositionMs": 300, "maxPositionMs": 300, "playbackRate": 1, "ended": False,
+        }).expect(status).data()
+        if status == 200:
+            require(result.get("lessonId") == self.catalog_id and result.get("lastPositionMs") == 300,
+                    "Interaction lưu sai tiến độ CATALOG của learner B")
+
+    def r21(self):
+        create = {"scope": "CATALOG", "title": CATALOG_TITLE, "sourceType": "UPLOAD", "rightsConfirmed": True}
+        learner_media = self.learner_a.media_id
+        self.learner_a.authorized("POST", LESSONS, payload={**create, "mediaId": learner_media}).expect(403)
+        teacher = self.teacher
+        media_id = self.upload_fixture(teacher)
+        draft = teacher.authorized("POST", LESSONS, payload={**create, "mediaId": media_id}).expect(201).data()
+        self.catalog_id = response_id(draft, "id")
+        self.catalog_path = f"{LESSONS}/{self.catalog_id}"
+        require(draft.get("scope") == "CATALOG" and draft.get("status") == "DRAFT",
+                "Bài CATALOG mới của Teacher không ở DRAFT")
+        require(self.public_catalog_item() is None, "Thư viện công khai chứa bản nháp CATALOG")
+        self.verify_lesson_stream(teacher, self.lesson_cookie(teacher, self.catalog_path, media_id, "PREVIEW_DRAFT"))
+        self.learner_b.authorized("POST", self.catalog_path + "/playback").expect(404)
+
+        publish = self.catalog_path + "/publish"
+        metadata = {"title": CATALOG_TITLE, "topic": CATALOG_TOPIC}
+        draft_version = version(draft)
+        for missing, update in (("topic", None), ("level", metadata)):
+            if update is not None:
+                draft_version = version(teacher.authorized("PUT", self.catalog_path, payload={
+                    **update, "version": draft_version,
+                }).expect(200).data())
+            error = teacher.authorized("POST", publish, payload={"version": draft_version}).expect(400).data()
+            require(error.get("code") == "VALIDATION_FAILED" and error.get("details", {}).get("field") == missing,
+                    f"Từ chối publish không chỉ ra trường {missing} còn thiếu")
+        ready = teacher.authorized("PUT", self.catalog_path, payload={
+            **metadata, "level": CATALOG_LEVEL, "version": draft_version,
+        }).expect(200).data()
+        published = teacher.authorized("POST", publish, payload={"version": version(ready)}).expect(200).data()
+        require(published.get("id") == self.catalog_id and published.get("status") == "PUBLISHED",
+                "Publish CATALOG không trả đúng bài ở trạng thái PUBLISHED")
+        self.catalog_version = version(published)
+        item = self.public_catalog_item(CATALOG_TOPIC)
+        require(item and item.get("title") == CATALOG_TITLE and item.get("topic") == CATALOG_TOPIC
+                and item.get("level") == CATALOG_LEVEL and item.get("source") == {"type": "UPLOAD"},
+                "Danh sách công khai lọc topic không trả đúng metadata CATALOG")
+        require(self.public_catalog_item("OFFICE") is None, "Lọc topic OFFICE vẫn trả bài TRAVEL")
+        require_hidden(item, INTERNAL_MEDIA_FIELDS | {"ownerUserId", "mediaId", "playback", "stream", "url"},
+                       "Phần tử công khai chứa chủ bài, mediaId hoặc đường dẫn nội bộ")
+        self.catalog_cookie = self.lesson_cookie(self.learner_b, self.catalog_path, media_id, "PUBLISHED")
+        self.verify_lesson_stream(teacher, self.catalog_cookie)
+        self.catalog_progress(200)
+
+    def r22(self):
+        path = f"{ADMIN}/lessons/{self.catalog_id}"
+        self.takedown_note = "smoke-takedown-" + secrets.token_hex(16)
+        removed = self.admin.authorized("POST", path + "/takedown", payload={
+            "version": self.catalog_version, "reasonCode": "COPYRIGHT", "note": self.takedown_note,
+        }).expect(200).data()
+        require(removed.get("id") == self.catalog_id and removed.get("status") == "TAKEN_DOWN",
+                "Admin takedown không trả đúng bài ở trạng thái TAKEN_DOWN")
+        require(self.public_catalog_item(CATALOG_TOPIC) is None, "Thư viện còn hiển thị bài đã takedown")
+        self.learner_b.authorized("POST", self.catalog_path + "/playback").expect(404)
+        self.teacher.cookie = self.catalog_cookie
+        self.teacher.stream(byte_range="bytes=1024-2047").expect(410)
+        self.catalog_progress(404)
+
+        removed_version = version(removed)
+        for action in ("restore", "publish", "archive"):
+            self.teacher.authorized("POST", f"{self.catalog_path}/{action}",
+                                    payload={"version": removed_version}).expect(404)
+        mine = item_by_id(self.teacher.authorized("GET", LESSONS + "/mine?scope=CATALOG").expect(200),
+                          self.catalog_id)
+        require(mine and mine.get("status") == "TAKEN_DOWN" and version(mine) == removed_version,
+                "Teacher không thấy đúng bài TAKEN_DOWN trong thư viện của mình")
+        require_hidden(mine, {"reason", "reasonCode", "note", "takedownReason", "takedownNote"},
+                       "Danh sách của Teacher chứa lý do kiểm duyệt")
+        require(self.takedown_note not in json.dumps(mine) and "COPYRIGHT" not in json.dumps(mine),
+                "Metadata bài TAKEN_DOWN tiết lộ nội dung kiểm duyệt")
+
+        restored = self.admin.authorized("POST", path + "/restore", payload={
+            "version": removed_version,
+        }).expect(200).data()
+        require(restored.get("id") == self.catalog_id and restored.get("status") == "PUBLISHED",
+                "Admin restore không đưa bài về PUBLISHED")
+        require(self.public_catalog_item(CATALOG_TOPIC) is not None, "Thư viện chưa hiển thị lại bài sau restore")
+        cookie = self.lesson_cookie(self.learner_b, self.catalog_path, self.teacher.media_id, "PUBLISHED")
+        self.verify_lesson_stream(self.teacher, cookie)
+        actions = psql("content-db", "SELECT action FROM listening_moderation_log "
+                       f"WHERE lesson_id='{self.catalog_id}' ORDER BY action")
+        require(actions.splitlines() == ["RESTORE", "TAKEDOWN"],
+                "Nhật ký kiểm duyệt không có đúng hai hành động TAKEDOWN và RESTORE")
+
     def r15(self):
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
         args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
@@ -656,6 +755,8 @@ CHECKS = (
     ("R18", "Cookie PUBLISHED của bài PRIVATE, Range và SHA-256"),
     ("R19", "Tiến độ kẹp biên, ghi chú và quyền truy cập qua Interaction"),
     ("R20", "Cô lập bài PRIVATE và metadata kiểm duyệt của Admin"),
+    ("R21", "CATALOG từ DRAFT đến PUBLISHED, thư viện công khai, phát và lưu tiến độ"),
+    ("R22", "Takedown, thu hồi truy cập, restore và hai dòng nhật ký kiểm duyệt"),
     ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
     ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
 )
