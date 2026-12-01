@@ -20,13 +20,14 @@ LESSONS = f"{LISTENING}/lessons"
 ADMIN = f"{LISTENING}/admin"
 INTERACTION = "/api/v1/interactions/listening"
 PERMISSION = "listening:private:write"
-SERVICES = ("gateway", "content-service", "identity-service")
+SERVICES = ("gateway", "content-service", "identity-service", "interaction-service")
 SECRET_KEYS = (
     "DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY",
     "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD",
 )
 UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 TOKEN = re.compile(r"(?:v1|eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+TAKEDOWN_NOTE = re.compile(r"smoke-takedown-[0-9a-f]{32}")
 INTERNAL_MEDIA_FIELDS = {"storageKey", "storagePath", "filePath", "diskPath", "path", "absolutePath"}
 CATALOG_TITLE = "Smoke Catalog Lesson"
 CATALOG_TOPIC = "TRAVEL"
@@ -205,11 +206,12 @@ def failure_logs():
     except CheckFailed as error:
         print(error)
         return 1
-    for key in SECRET_KEYS:
+    for key in (*SECRET_KEYS, "RABBIT_PASSWORD"):
         value = os.environ.get(key)
         if value:
             raw = raw.replace(value, "[REDACTED]")
     raw = TOKEN.sub("[REDACTED]", raw)
+    raw = TAKEDOWN_NOTE.sub("[REDACTED]", raw)
     for line in raw.splitlines():
         # Tắt diễn giải workflow commands trong dữ liệu log của container.
         print(line.replace("::", "[::]"))
@@ -708,6 +710,87 @@ class ListeningSmoke:
         require(actions.splitlines() == ["RESTORE", "TAKEDOWN"],
                 "Nhật ký kiểm duyệt không có đúng hai hành động TAKEDOWN và RESTORE")
 
+    def r23(self):
+        learner = self.learner_a
+        user_path = f"{ADMIN}/users/{learner.user_id}"
+        usage_path, quota_path = user_path + "/usage", user_path + "/quota"
+        storage_path = ADMIN + "/storage"
+        usage = {"videoCount": 1, "usedBytes": len(self.small_mp4)}
+        initial = self.admin.authorized("GET", usage_path).expect(200).data()
+        require(initial.get("userId") == learner.user_id and initial.get("usage") == usage,
+                "Admin usage không khớp một video đang gắn bài PRIVATE")
+        baseline = initial.get("effectiveLimits", {}).get("LEARNER", {}).get("maxVideos")
+        require(baseline == 3, "Admin usage thiếu hạn mức mặc định ba video của LEARNER")
+
+        for viewer in (learner, self.teacher):
+            viewer.authorized("GET", usage_path).expect(403)
+            viewer.authorized("PUT", quota_path, payload={"maxVideos": 0}).expect(403)
+            viewer.authorized("GET", storage_path).expect(403)
+        limited = self.admin.authorized("PUT", quota_path, payload={"maxVideos": 1}).expect(200).data()
+        require(limited.get("overrides", {}).get("maxVideos") == 1
+                and limited.get("effectiveLimits", {}).get("LEARNER", {}).get("maxVideos") == 1,
+                "Admin đặt maxVideos=1 nhưng hạn mức hiệu lực chưa đổi")
+        # Hạn mức được kiểm tra ngay khi đặt chỗ, trước khi nhận byte upload.
+        blocked = learner.reserve(len(self.small_mp4)).expect(409).data()
+        require(blocked.get("code") == "QUOTA_EXCEEDED" and blocked.get("details", {}).get("limit") == "VIDEO_COUNT",
+                "Vượt maxVideos ghi đè không bị chặn bằng QUOTA_EXCEEDED/VIDEO_COUNT")
+        require(self.admin.authorized("GET", usage_path).expect(200).data().get("usage") == usage,
+                "Đặt chỗ bị chặn vẫn làm đổi usage")
+
+        cleared = self.admin.authorized("PUT", quota_path, payload={"maxVideos": None}).expect(200).data()
+        require(cleared.get("overrides", {}).get("maxVideos") is None
+                and cleared.get("effectiveLimits", {}).get("LEARNER", {}).get("maxVideos") == baseline,
+                "maxVideos=null chưa khôi phục hạn mức LEARNER mặc định")
+        reservation = learner.reserved_id(len(self.small_mp4))
+        learner.authorized("DELETE", f"{LISTENING}/media/{reservation}").expect(204)
+        require(learner.usage() == (1, len(self.small_mp4)), "Dọn đặt chỗ thử làm đổi usage PRIVATE")
+
+        storage = self.admin.authorized("GET", storage_path).expect(200).data()
+        used, cap, free = (storage.get(key) for key in ("usedBytes", "capBytes", "diskFreeBytes"))
+        require(all(type(value) is int for value in (used, cap, free))
+                and 2 * len(self.small_mp4) <= used <= cap and free > 0,
+                "Admin storage báo usedBytes, capBytes hoặc diskFreeBytes không hợp lệ")
+
+    def r24(self):
+        learner = self.learner_a
+        before = learner.usage()
+        require(before == (1, len(self.small_mp4)), "Trước khi xóa PRIVATE phải có đúng một video tính quota")
+        # Làm mới trước khi xóa để 410 chứng minh thu hồi, độc lập với thời hạn phát.
+        self.verify_lesson_stream(
+            learner, self.lesson_cookie(learner, self.private_path, learner.media_id, "PUBLISHED"),
+        )
+        learner.authorized("DELETE", self.private_path).expect(204)
+        media = learner.authorized("GET", learner.media_path().rstrip("/")).expect(200).data()
+        require(media.get("status") == "DELETED", "Xóa bài PRIVATE chưa chuyển media sang DELETED")
+        require(learner.usage() == (0, 0), "Xóa PRIVATE chưa hoàn đúng một slot và số byte")
+        learner.stream(byte_range="bytes=1024-2047").expect(410)
+        learner.authorized("GET", self.private_path).expect(404)
+        learner.authorized("DELETE", self.private_path).expect(404)
+        require(learner.usage() == (0, 0), "Xóa PRIVATE lần hai làm đổi usage")
+
+    def r25(self):
+        logs = compose("logs", "--no-color", "gateway", "content-service")
+        require(self.lesson_cookies and TAKEDOWN_NOTE.fullmatch(self.takedown_note),
+                "Thiếu cookie bài nghe hoặc nội dung takedown dùng để đối chiếu log")
+        test_values = {
+            "khóa ký media": os.environ["LISTENING_MEDIA_SIGNING_KEY"],
+            "JWT learner A": self.learner_a.token,
+            "JWT learner B": self.learner_b.token,
+            "JWT Teacher": self.teacher.token,
+            "JWT Admin": self.admin.token,
+            "nội dung takedown": self.takedown_note,
+        }
+        for label, value in test_values.items():
+            require(value and value not in logs, f"Log Gateway/Content chứa hoặc thiếu mẫu kiểm tra {label}")
+        require(all(cookie not in logs for cookie in self.lesson_cookies) and TOKEN.search(logs) is None,
+                "Log Gateway/Content chứa cookie phát hoặc JWT")
+        require(self.query_probe not in logs and not re.search(rf"{LISTENING}/media/[^\s\"?]*\?", logs),
+                "Log Gateway/Content chứa query string trên đường dẫn media")
+        gateway_lines = [line for line in logs.splitlines() if re.match(r"^gateway(?:-\d+)?\s*\|", line)]
+        for owner in (self.learner_a, self.teacher):
+            require(any(f'"GET {owner.media_path()}stream" 206 ' in line for line in gateway_lines),
+                    "Gateway thiếu access log Range 206 của fixture bài nghe")
+
     def r15(self):
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
         args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
@@ -757,6 +840,9 @@ CHECKS = (
     ("R20", "Cô lập bài PRIVATE và metadata kiểm duyệt của Admin"),
     ("R21", "CATALOG từ DRAFT đến PUBLISHED, thư viện công khai, phát và lưu tiến độ"),
     ("R22", "Takedown, thu hồi truy cập, restore và hai dòng nhật ký kiểm duyệt"),
+    ("R23", "Admin usage, hạn mức ghi đè, khôi phục mặc định và dung lượng"),
+    ("R24", "Xóa PRIVATE, thu hồi cookie và hoàn quota đúng một lần"),
+    ("R25", "Log Gateway và Content sạch JWT, cookie, khóa, note và query media"),
     ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
     ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
 )
