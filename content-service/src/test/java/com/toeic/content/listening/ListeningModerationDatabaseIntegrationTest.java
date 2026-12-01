@@ -4,6 +4,9 @@ import static com.toeic.content.listening.ListeningTestFixtures.mp4;
 import static com.toeic.content.listening.ListeningTestFixtures.signingKey;
 import static com.toeic.content.listening.entrypoints.ListeningController.BASE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,18 +35,23 @@ import com.toeic.content.listening.entrypoints.LessonController;
 import com.toeic.content.listening.entrypoints.ListeningController;
 import com.toeic.content.listening.entrypoints.ListeningErrors;
 import jakarta.servlet.http.Cookie;
-import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -52,6 +60,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -68,17 +78,14 @@ class ListeningModerationDatabaseIntegrationTest {
 
     @TempDir Path root;
     private final UUID owner = UUID.randomUUID();
-    private final UUID other = UUID.randomUUID();
     private final UUID learner = UUID.randomUUID();
     private final UUID admin = UUID.randomUUID();
     private final String serviceKey = signingKey();
     private final ListeningTestFixtures.TestClock clock = new ListeningTestFixtures.TestClock();
     private String teacherJwt;
-    private String otherJwt;
     private String learnerJwt;
     private String adminJwt;
     private JdbcModerationRepository moderationRepo;
-    private ModerationService moderationService;
     private MediaSettings settings;
     private DiskMediaStorage storage;
     private MockMvc mvc;
@@ -124,8 +131,7 @@ class ListeningModerationDatabaseIntegrationTest {
                 """);
         var auth = new TokenService(signingKey(), JSON);
         teacherJwt = auth.issue(owner, "TEACHER");
-        otherJwt = auth.issue(other, "TEACHER");
-        learnerJwt = auth.issue(learner, "LEARNER");
+        learnerJwt = learnerToken();
         adminJwt = auth.issue(admin, "ADMIN");
 
         settings = new MediaSettings(
@@ -147,7 +153,7 @@ class ListeningModerationDatabaseIntegrationTest {
         YoutubeVideoStatusChecker youtube = id -> new YoutubeVideoStatusChecker.Result(true, null);
         var lessonService = new LessonService(lessonRepo, lessonRepo, mediaRepo, mediaService, youtube, true, 50, 4, 2,
                 writes, reads, clock);
-        moderationService = new ModerationService(lessonRepo, mediaRepo, moderationRepo, storage, settings, clock);
+        var moderationService = transactionalModeration(moderationRepo);
 
         mvc = MockMvcBuilders.standaloneSetup(
                         new ListeningController(auth, mediaService, playback, playbackToken, storage, settings),
@@ -160,7 +166,20 @@ class ListeningModerationDatabaseIntegrationTest {
     @Test
     void adminEndpointsRequireAuthAndRbacManage() throws Exception {
         UUID anyId = UUID.randomUUID();
-        List<MockHttpServletRequestBuilder> requests = List.of(
+        for (var request : adminRequests(anyId)) {
+            mvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        for (String jwt : List.of(learnerJwt, teacherJwt)) {
+            for (var request : adminRequests(anyId)) {
+                mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            }
+        }
+    }
+
+    private static List<MockHttpServletRequestBuilder> adminRequests(UUID anyId) {
+        return List.of(
                 get(ADMIN + "/lessons"),
                 post(ADMIN + "/lessons/" + anyId + "/takedown").contentType("application/json")
                         .content("{\"version\":0,\"reasonCode\":\"ABUSE\"}"),
@@ -171,26 +190,6 @@ class ListeningModerationDatabaseIntegrationTest {
                         .content("{\"maxVideos\":3}"),
                 get(ADMIN + "/storage"));
 
-        for (var req : requests) {
-            mvc.perform(req).andExpect(status().isUnauthorized());
-        }
-        for (var req : List.of(
-                get(ADMIN + "/lessons"),
-                post(ADMIN + "/lessons/" + anyId + "/takedown").contentType("application/json")
-                        .content("{\"version\":0,\"reasonCode\":\"ABUSE\"}"),
-                post(ADMIN + "/lessons/" + anyId + "/restore").contentType("application/json")
-                        .content("{\"version\":0}"),
-                get(ADMIN + "/users/" + anyId + "/usage"),
-                put(ADMIN + "/users/" + anyId + "/quota").contentType("application/json")
-                        .content("{\"maxVideos\":3}"),
-                get(ADMIN + "/storage"))) {
-            mvc.perform(req.header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        }
-        mvc.perform(get(ADMIN + "/lessons").header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
@@ -198,7 +197,7 @@ class ListeningModerationDatabaseIntegrationTest {
         UUID mediaId = uploadReadyMedia(teacherJwt, Tier.TEACHER, 64);
         String uploadLesson = createLesson(teacherJwt, "CATALOG", "Upload 100%_! Lesson", "UPLOAD", mediaId, null);
         String ytDraft = createLesson(teacherJwt, "CATALOG", "YouTube Draft", "YOUTUBE", null, YOUTUBE_URL);
-        String privLesson = createLesson(otherJwt, "PRIVATE", "Private Learner", "YOUTUBE", null, YOUTUBE_URL);
+        String privLesson = createLesson(learnerJwt, "PRIVATE", "Private Learner", "YOUTUBE", null, YOUTUBE_URL);
         String deletedLesson = createLesson(teacherJwt, "CATALOG", "To Delete", "YOUTUBE", null, YOUTUBE_URL);
         mvc.perform(delete(LESSONS + "/" + deletedLesson).header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
                 .andExpect(status().isNoContent());
@@ -208,7 +207,8 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(3))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("playback", "storageKey", "mediaId", "youtubeVideoId", "transcript");
+        assertThat(body).doesNotContain("playback", "storageKey", "storage_key", "mediaId", "youtubeVideoId",
+                "videoId", VIDEO_ID, mediaId.toString(), "transcript");
 
         mvc.perform(get(ADMIN + "/lessons")
                         .param("q", "100%_!")
@@ -220,11 +220,12 @@ class ListeningModerationDatabaseIntegrationTest {
 
         mvc.perform(get(ADMIN + "/lessons")
                         .param("scope", "PRIVATE")
-                        .param("ownerId", other.toString())
+                        .param("ownerId", learner.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(privLesson))
+                .andExpect(jsonPath("$.items[0].ownerUserId").value(learner.toString()))
                 .andExpect(jsonPath("$.items[0].sizeBytes").isEmpty());
 
         mvc.perform(get(ADMIN + "/lessons")
@@ -238,8 +239,8 @@ class ListeningModerationDatabaseIntegrationTest {
                         .param("status", "DRAFT")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalItems").value(2));
-        assertThat(ytDraft).isNotBlank();
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[*].id").value(containsInAnyOrder(uploadLesson, ytDraft)));
     }
 
     @Test
@@ -250,35 +251,60 @@ class ListeningModerationDatabaseIntegrationTest {
                         .contentType("application/json").content("{\"version\":0}"))
                 .andExpect(status().isOk());
 
-        mvc.perform(post(ADMIN + "/lessons/" + publishedId + "/takedown")
+        assertTakedownAndRestore(publishedId, 1, "PUBLISHED");
+
+        mvc.perform(post(LESSONS + "/" + publishedId + "/archive")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt)
+                        .contentType("application/json").content("{\"version\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+        assertTakedownAndRestore(publishedId, 4, "ARCHIVED");
+    }
+
+    private void assertTakedownAndRestore(String lessonId, long version, String restoredStatus) throws Exception {
+        UUID id = UUID.fromString(lessonId);
+        int previousLogCount = moderationRepo.findByLessonId(id).size();
+        clock.advance(Duration.ofSeconds(1));
+        mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
-                        .content("{\"version\":1,\"reasonCode\":\"COPYRIGHT\",\"note\":\"DMCA notice\"}"))
+                        .content("{\"version\":" + version + ",\"reasonCode\":\"COPYRIGHT\",\"note\":\"DMCA notice\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("TAKEN_DOWN"))
-                .andExpect(jsonPath("$.version").value(2));
+                .andExpect(jsonPath("$.version").value(version + 1));
+        List<ModerationRepository.Entry> afterTakedown = moderationRepo.findByLessonId(id);
+        assertThat(afterTakedown).hasSize(previousLogCount + 1);
+        var takedown = afterTakedown.getFirst();
+        assertThat(takedown.action()).isEqualTo(ModerationRepository.Action.TAKEDOWN);
+        assertThat(takedown.actorUserId()).isEqualTo(admin);
+        assertThat(takedown.targetUserId()).isEqualTo(owner);
+        assertThat(takedown.reasonCode()).isEqualTo(ModerationRepository.ReasonCode.COPYRIGHT);
+        assertThat(takedown.note()).isEqualTo("DMCA notice");
 
         clock.advance(Duration.ofSeconds(1));
-        mvc.perform(post(ADMIN + "/lessons/" + publishedId + "/restore")
+        mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/restore")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
-                        .content("{\"version\":2}"))
+                        .content("{\"version\":" + (version + 1) + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("PUBLISHED"))
-                .andExpect(jsonPath("$.version").value(3));
+                .andExpect(jsonPath("$.status").value(restoredStatus))
+                .andExpect(jsonPath("$.version").value(version + 2));
 
-        List<ModerationRepository.Entry> logs = moderationRepo.findByLessonId(UUID.fromString(publishedId));
-        assertThat(logs).hasSize(2);
-        assertThat(logs.get(0).action()).isEqualTo(ModerationRepository.Action.RESTORE);
-        assertThat(logs.get(1).action()).isEqualTo(ModerationRepository.Action.TAKEDOWN);
-        assertThat(logs.get(1).actorUserId()).isEqualTo(admin);
-        assertThat(logs.get(1).reasonCode()).isEqualTo(ModerationRepository.ReasonCode.COPYRIGHT);
-        assertThat(logs.get(1).note()).isEqualTo("DMCA notice");
+        List<ModerationRepository.Entry> logs = moderationRepo.findByLessonId(id);
+        assertThat(logs).hasSize(previousLogCount + 2);
+        assertThat(logs.subList(1, logs.size())).containsExactlyElementsOf(afterTakedown);
+        var restore = logs.getFirst();
+        assertThat(restore.action()).isEqualTo(ModerationRepository.Action.RESTORE);
+        assertThat(restore.actorUserId()).isEqualTo(admin);
+        assertThat(restore.targetUserId()).isEqualTo(owner);
+        assertThat(restore.reasonCode()).isNull();
+        assertThat(restore.note()).isNull();
     }
 
     @Test
     void takedownOccAndInvalidState() throws Exception {
         String lessonId = createLesson(teacherJwt, "CATALOG", "Draft Lesson", "YOUTUBE", null, YOUTUBE_URL);
+        UUID id = UUID.fromString(lessonId);
 
         mvc.perform(post(ADMIN + "/lessons/" + UUID.randomUUID() + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
@@ -298,6 +324,7 @@ class ListeningModerationDatabaseIntegrationTest {
                         .content("{\"version\":99,\"reasonCode\":\"ABUSE\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        assertThat(moderationRepo.findByLessonId(id)).isEmpty();
 
         mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
@@ -305,18 +332,25 @@ class ListeningModerationDatabaseIntegrationTest {
                         .content("{\"version\":0,\"reasonCode\":\"ILLEGAL\"}"))
                 .andExpect(status().isOk());
 
+        mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
+                        .contentType("application/json").content("{\"version\":0}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_VERSION"));
         mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"version\":1,\"reasonCode\":\"OTHER\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        assertThat(moderationRepo.findByLessonId(id)).singleElement()
+                .satisfies(entry -> assertThat(entry.reasonCode()).isEqualTo(ModerationRepository.ReasonCode.ILLEGAL));
     }
 
     @Test
     void takedownPrivateAndDraftLessons() throws Exception {
         String draftId = createLesson(teacherJwt, "CATALOG", "Draft", "YOUTUBE", null, YOUTUBE_URL);
-        String privateId = createLesson(otherJwt, "PRIVATE", "Private", "YOUTUBE", null, YOUTUBE_URL);
+        String privateId = createLesson(learnerJwt, "PRIVATE", "Private", "YOUTUBE", null, YOUTUBE_URL);
 
         mvc.perform(post(ADMIN + "/lessons/" + draftId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
@@ -340,29 +374,31 @@ class ListeningModerationDatabaseIntegrationTest {
     }
 
     @Test
-    void takedownRollbackIsAtomicWhenLogInsertFails() throws Exception {
-        String lessonId = createLesson(teacherJwt, "CATALOG", "Atomic", "YOUTUBE", null, YOUTUBE_URL);
-        ModerationRepository failingRepo = new ModerationRepository() {
-            @Override public void insert(Entry entry) { throw new IllegalStateException("log failure"); }
-            @Override public List<Entry> findByLessonId(UUID id) { return List.of(); }
-            @Override public List<Entry> findByTargetUserId(UUID id) { return List.of(); }
+    void takedownAndRestoreRollBackLessonAndAuditWrite() throws Exception {
+        UUID id = UUID.fromString(createLesson(teacherJwt, "CATALOG", "Atomic", "YOUTUBE", null, YOUTUBE_URL));
+        var failingRepo = new JdbcModerationRepository(jdbc) {
+            @Override
+            public void insert(Entry entry) {
+                super.insert(entry);
+                throw new IllegalStateException("log failure");
+            }
         };
-        var txTemplate = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        var failingService = new ModerationService(new JdbcLessonRepository(jdbc), new JdbcMediaRepository(jdbc),
-                failingRepo, storage, settings, clock);
+        var failingService = transactionalModeration(failingRepo);
+        assertThatThrownBy(() -> failingService.takedown(admin, id, 0L, ModerationRepository.ReasonCode.ABUSE, "fail"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("log failure");
 
-        try {
-            txTemplate.executeWithoutResult(status ->
-                    failingService.takedown(admin, UUID.fromString(lessonId), 0L,
-                            ModerationRepository.ReasonCode.ABUSE, "fail"));
-        } catch (IllegalStateException expected) {
-            // expected
-        }
+        assertThat(jdbc.queryForMap("SELECT status, version, status_before_takedown FROM listening_lessons WHERE lesson_id = ?", id))
+                .containsEntry("status", "DRAFT").containsEntry("version", 0L).containsEntry("status_before_takedown", null);
+        assertThat(moderationRepo.findByLessonId(id)).isEmpty();
 
-        String currentStatus = jdbc.queryForObject(
-                "SELECT status FROM listening_lessons WHERE lesson_id = ?", String.class, UUID.fromString(lessonId));
-        assertThat(currentStatus).isEqualTo("DRAFT");
-        assertThat(moderationRepo.findByLessonId(UUID.fromString(lessonId))).isEmpty();
+        transactionalModeration(moderationRepo).takedown(admin, id, 0L, ModerationRepository.ReasonCode.ABUSE, null);
+        var beforeRestore = moderationRepo.findByLessonId(id);
+        assertThat(beforeRestore).hasSize(1);
+        assertThatThrownBy(() -> failingService.restore(admin, id, 1L))
+                .isInstanceOf(IllegalStateException.class).hasMessage("log failure");
+        assertThat(jdbc.queryForMap("SELECT status, version, status_before_takedown FROM listening_lessons WHERE lesson_id = ?", id))
+                .containsEntry("status", "TAKEN_DOWN").containsEntry("version", 1L).containsEntry("status_before_takedown", "DRAFT");
+        assertThat(moderationRepo.findByLessonId(id)).containsExactlyElementsOf(beforeRestore);
     }
 
     @Test
@@ -374,12 +410,23 @@ class ListeningModerationDatabaseIntegrationTest {
                         .contentType("application/json").content("{\"version\":0}"))
                 .andExpect(status().isOk());
 
-        Cookie[] cookies = mvc.perform(post(LESSONS + "/" + lessonId + "/playback")
+        String streamPath = BASE + "/media/" + mediaId + "/stream";
+        Cookie playbackCookie = mvc.perform(post(LESSONS + "/" + lessonId + "/playback")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getCookies();
-        assertThat(cookies).isNotEmpty();
-        Cookie playbackCookie = cookies[0];
+                .andExpect(jsonPath("$.stream.url").value(streamPath))
+                .andReturn().getResponse().getCookie("lmt_" + mediaId.toString().replace("-", ""));
+        assertThat(playbackCookie).isNotNull();
+        mvc.perform(get(streamPath).cookie(playbackCookie).header(HttpHeaders.RANGE, "bytes=0-15"))
+                .andExpect(status().isPartialContent());
+        mvc.perform(get(LESSONS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(lessonId))
+                .andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get(LESSONS + "/summaries").param("ids", lessonId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(lessonId));
 
         mvc.perform(post(ADMIN + "/lessons/" + lessonId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
@@ -390,24 +437,33 @@ class ListeningModerationDatabaseIntegrationTest {
         // Public catalog & other user GET return empty / 404
         mvc.perform(get(LESSONS))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items").isEmpty());
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.total").value(0));
         mvc.perform(get(LESSONS + "/" + lessonId).header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
                 .andExpect(status().isNotFound());
+        for (String jwt : List.of(learnerJwt, teacherJwt)) {
+            mvc.perform(get(LESSONS + "/summaries").param("ids", lessonId)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+        }
 
         // New playback 404 for everyone; existing cookie gets 410 on next Range
-        mvc.perform(post(LESSONS + "/" + lessonId + "/playback").header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
-                .andExpect(status().isNotFound());
-        mvc.perform(post(LESSONS + "/" + lessonId + "/playback").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
-                .andExpect(status().isNotFound());
-        mvc.perform(get(BASE + "/media/" + mediaId + "/stream")
+        for (String jwt : List.of(learnerJwt, teacherJwt, adminJwt)) {
+            mvc.perform(post(LESSONS + "/" + lessonId + "/playback").header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get(streamPath)
                         .cookie(playbackCookie)
                         .header(HttpHeaders.RANGE, "bytes=0-15"))
-                .andExpect(status().isGone());
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("LESSON_UNAVAILABLE"));
 
         // Internal access returns accessible=false
         mvc.perform(get(BASE + "/internal/lessons/" + lessonId + "/access")
                         .header("X-Service-Key", serviceKey)
-                        .param("userId", teacherJwt))
+                        .param("userId", "not-a-uuid"))
                 .andExpect(status().isBadRequest()); // invalid UUID param check sanity
         mvc.perform(get(BASE + "/internal/lessons/" + lessonId + "/access")
                         .header("X-Service-Key", serviceKey)
@@ -416,17 +472,29 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.accessible").value(false));
 
         // Owner sees TAKEN_DOWN in /mine (without reasonCode/note), cannot restore/publish/archive, can delete
-        String mineBody = mvc.perform(get(LESSONS + "/mine")
+        String mineBody = mvc.perform(get(LESSONS + "/mine").param("scope", "CATALOG")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(lessonId))
+                .andExpect(jsonPath("$.items[0].status").value("TAKEN_DOWN"))
+                .andExpect(jsonPath("$.items[0].reasonCode").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.items[0].note").doesNotHaveJsonPath())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(mineBody).contains(lessonId);
         assertThat(mineBody).doesNotContain("COPYRIGHT", "secret note");
 
-        mvc.perform(post(LESSONS + "/" + lessonId + "/restore")
+        for (String action : List.of("restore", "publish", "archive")) {
+            mvc.perform(post(LESSONS + "/" + lessonId + "/" + action)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt)
+                            .contentType("application/json").content("{\"version\":2}"))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(put(LESSONS + "/" + lessonId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt)
-                        .contentType("application/json").content("{\"version\":2}"))
-                .andExpect(status().isConflict());
+                        .contentType("application/json")
+                        .content("{\"version\":2,\"title\":\"Updated\",\"topic\":\"TRAVEL\",\"level\":\"BEGINNER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
         // Media still in use before delete
         mvc.perform(delete(BASE + "/media/" + mediaId).header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
@@ -439,9 +507,22 @@ class ListeningModerationDatabaseIntegrationTest {
 
     @Test
     void adminCannotPlayOthersPrivateLesson() throws Exception {
-        UUID mediaId = uploadReadyMedia(otherJwt, Tier.TEACHER, 64);
-        String privateId = createLesson(otherJwt, "PRIVATE", "Learner Private", "UPLOAD", mediaId, null);
+        UUID mediaId = uploadReadyMedia(learnerJwt, Tier.LEARNER, 64);
+        String privateId = createLesson(learnerJwt, "PRIVATE", "Learner Private", "UPLOAD", mediaId, null);
 
+        String body = mvc.perform(get(ADMIN + "/lessons").param("scope", "PRIVATE")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(privateId))
+                .andExpect(jsonPath("$.items[0].ownerUserId").value(learner.toString()))
+                .andExpect(jsonPath("$.items[0].title").value("Learner Private"))
+                .andExpect(jsonPath("$.items[0].sizeBytes").value(64))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("playback", "storageKey", "storage_key", "mediaId", mediaId.toString(), "transcript");
+        mvc.perform(post(LESSONS + "/" + privateId + "/playback")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt))
+                .andExpect(status().isOk());
         mvc.perform(post(LESSONS + "/" + privateId + "/playback")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
                 .andExpect(status().isNotFound());
@@ -458,10 +539,10 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.overrides.maxVideos").isEmpty());
 
         // Upload 1 media so usage becomes 1 video, 64 bytes
-        uploadReadyMedia(otherJwt, Tier.TEACHER, 64);
+        uploadReadyMedia(learnerJwt, Tier.LEARNER, 64);
 
         // Set maxVideos=1, maxFileBytes=500; leave maxTotalBytes absent
-        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":1,\"maxFileBytes\":500}"))
@@ -470,35 +551,44 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.usage.usedBytes").value(64))
                 .andExpect(jsonPath("$.overrides.maxVideos").value(1))
                 .andExpect(jsonPath("$.overrides.maxFileBytes").value(500))
+                .andExpect(jsonPath("$.overrides.maxTotalBytes").hasJsonPath())
+                .andExpect(jsonPath("$.overrides.maxTotalBytes").isEmpty())
+                .andExpect(jsonPath("$.effectiveLimits.LEARNER.maxVideos").value(1))
+                .andExpect(jsonPath("$.effectiveLimits.LEARNER.maxFileBytes").value(500))
                 .andExpect(jsonPath("$.effectiveLimits.TEACHER.maxVideos").value(1))
                 .andExpect(jsonPath("$.effectiveLimits.TEACHER.maxFileBytes").value(500));
 
         // Next upload blocked by overridden maxVideos=1
         mvc.perform(post(BASE + "/media/uploads")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherJwt)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt)
                         .contentType("application/json")
                         .content("{\"fileName\":\"a.mp4\",\"sizeBytes\":64,\"contentType\":\"video/mp4\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 
         // Clear maxVideos with explicit null, keep maxFileBytes
-        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":null}"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usage.videoCount").value(1))
+                .andExpect(jsonPath("$.usage.usedBytes").value(64))
+                .andExpect(jsonPath("$.overrides.maxVideos").hasJsonPath())
                 .andExpect(jsonPath("$.overrides.maxVideos").isEmpty())
-                .andExpect(jsonPath("$.overrides.maxFileBytes").value(500));
+                .andExpect(jsonPath("$.overrides.maxFileBytes").value(500))
+                .andExpect(jsonPath("$.effectiveLimits.LEARNER.maxVideos").value(2))
+                .andExpect(jsonPath("$.effectiveLimits.TEACHER.maxVideos").value(5));
 
         // Out of range -> 400
-        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":10001}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
-        assertThat(moderationRepo.findByTargetUserId(other)).hasSize(2);
+        assertThat(moderationRepo.findByTargetUserId(learner)).hasSize(2);
     }
 
     @Test
@@ -509,7 +599,32 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usedBytes").value(128))
                 .andExpect(jsonPath("$.capBytes").value(16_384))
-                .andExpect(jsonPath("$.diskFreeBytes").isNumber());
+                .andExpect(jsonPath("$.diskFreeBytes").isNumber())
+                .andExpect(jsonPath("$.diskFreeBytes").value(greaterThanOrEqualTo(0L), Long.class));
+    }
+
+    private ModerationService transactionalModeration(ModerationRepository repository) {
+        var service = new ModerationService(new JdbcLessonRepository(jdbc), new JdbcMediaRepository(jdbc),
+                repository, storage, settings, clock);
+        var transaction = new TransactionInterceptor();
+        transaction.setTransactionManager(new DataSourceTransactionManager(dataSource));
+        transaction.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var proxy = new ProxyFactory(service);
+        proxy.addAdvice(transaction);
+        return (ModerationService) proxy.getProxy();
+    }
+
+    private String learnerToken() throws Exception {
+        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+        long now = Instant.now().getEpochSecond();
+        String header = encoder.encodeToString(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
+        String claims = encoder.encodeToString(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity",
+                "aud", "toeic-services", "sub", learner.toString(), "roles", List.of("LEARNER"),
+                "permissions", List.of("listening:private:write"), "iat", now, "exp", now + 1800)));
+        String unsigned = header + "." + claims;
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(signingKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return unsigned + "." + encoder.encodeToString(mac.doFinal(unsigned.getBytes(StandardCharsets.US_ASCII)));
     }
 
     private UUID uploadReadyMedia(String jwt, Tier tier, int size) throws Exception {
@@ -519,6 +634,7 @@ class ListeningModerationDatabaseIntegrationTest {
                         .contentType("application/json")
                         .content("{\"fileName\":\"lesson.mp4\",\"sizeBytes\":" + bytes.length + ",\"contentType\":\"video/mp4\"}"))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.quota.tier").value(tier.name()))
                 .andReturn().getResponse().getContentAsString();
         UUID mediaId = UUID.fromString(JSON.readTree(body).get("mediaId").asText());
         mvc.perform(put(BASE + "/media/uploads/" + mediaId + "/content")
