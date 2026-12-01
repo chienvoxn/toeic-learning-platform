@@ -268,6 +268,69 @@ describe('wave10c AdminListeningPage', () => {
     });
   });
 
+  describe('pagination after moderation', () => {
+    afterEach(() => {
+      vi.mocked(listeningApi.adminListLessons).mockReset();
+      vi.mocked(listeningApi.adminTakedownLesson).mockReset();
+      vi.mocked(listeningApi.adminRestoreLesson).mockReset();
+    });
+
+    it.each([
+      { button: 'Gỡ bài', item: samplePublished, nextStatus: 'TAKEN_DOWN' as const },
+      { button: 'Khôi phục', item: sampleTakenDown, nextStatus: 'PUBLISHED' as const },
+    ])('returns to the last available page after $button', async ({ button, item, nextStatus }) => {
+      const first = { ...item, id: '44444444-4444-4444-4444-444444444444', title: 'First page' };
+      const second = { ...item, id: '55555555-5555-5555-5555-555555555555', title: 'Previous page' };
+      const lessonsByPage = [first, second, item];
+      let moderated = false;
+      const listLessons = vi.mocked(listeningApi.adminListLessons);
+      listLessons.mockImplementation(async ({ page = 0 } = {}) => ({
+        items: moderated && page >= 2 ? [] : lessonsByPage.slice(page, page + 1),
+        page,
+        size: 20,
+        totalItems: moderated ? 40 : 41,
+        totalPages: moderated ? 2 : 3,
+      }));
+      const mutation = nextStatus === 'TAKEN_DOWN'
+        ? vi.mocked(listeningApi.adminTakedownLesson)
+        : vi.mocked(listeningApi.adminRestoreLesson);
+      mutation.mockImplementationOnce(async () => {
+        moderated = true;
+        return { ...item, status: nextStatus, version: item.version + 1 };
+      });
+
+      render(<AdminListeningPage />);
+      fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: item.status } });
+      fireEvent.change(screen.getByLabelText('Tìm theo tiêu đề'), { target: { value: 'lesson' } });
+      await waitFor(() => {
+        expect(listLessons).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: item.status, q: 'lesson', page: 0 })
+        );
+      });
+      await screen.findByText(first.title);
+      fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
+      await screen.findByText(second.title);
+      fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+      await screen.findByText(item.title);
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      const dialog = screen.getByRole('dialog');
+      if (nextStatus === 'TAKEN_DOWN') {
+        fireEvent.change(within(dialog).getByLabelText(/Lý do gỡ bài/), {
+          target: { value: 'COPYRIGHT' },
+        });
+      }
+      fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận/ }));
+
+      await waitFor(() => {
+        expect(listLessons.mock.calls.slice(-2).map(([params]) => params?.page)).toEqual([2, 1]);
+      });
+      await screen.findByText(second.title);
+      const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Trang sau' });
+      expect(next.disabled).toBe(true);
+      expect(screen.queryByRole('cell', { name: item.title })).toBeNull();
+    });
+  });
+
   it('looks up user quota, sends only changed/null fields, and validates bounds', async () => {
     vi.mocked(listeningApi.adminListLessons).mockResolvedValue({
       items: [],
