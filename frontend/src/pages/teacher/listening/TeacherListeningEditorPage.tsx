@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { createLesson, extractListeningErrorPayload, publishLesson, putTranscript, updateLesson } from '@/api/listening';
 import { Button } from '@/components/atoms/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
@@ -16,7 +15,7 @@ import { listeningCatalogKey } from '@/features/listening/catalog/CatalogResults
 import { SourceBadge } from '@/features/listening/SourceBadge';
 import { TranscriptEditor } from '@/features/listening/TranscriptEditor';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
-import { StudioMetadata, studioMetadataSchema } from '@/features/listening/studio/StudioMetadata';
+import { resolveStudioMetadata, StudioMetadata, studioMetadataSchema } from '@/features/listening/studio/StudioMetadata';
 import type { StudioMetadataValues } from '@/features/listening/studio/StudioMetadata';
 import { StudioNavigationGuard } from '@/features/listening/studio/StudioNavigationGuard';
 import { StudioPreview } from '@/features/listening/studio/StudioPreview';
@@ -82,7 +81,7 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
   const [segments, setSegments] = useState(initial?.segments ?? []);
   const currentVersion = useRef(initial?.lesson.version ?? 0);
   const form = useForm<StudioMetadataValues>({
-    resolver: zodResolver(studioMetadataSchema),
+    resolver: resolveStudioMetadata,
     defaultValues: metadataDefaults(initial?.lesson),
   });
   const source = useStudioSource(lesson?.source);

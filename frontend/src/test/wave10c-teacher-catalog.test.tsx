@@ -178,8 +178,9 @@ describe('Danh sách bài nghe của giảng viên', () => {
     });
     vi.mocked(apiRequest).mockResolvedValue([]);
     renderTeacher(path);
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: saveLabel })).toBeInTheDocument();
+    const studio = within(await screen.findByRole('main'));
+    expect(await studio.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(await studio.findByRole('button', { name: saveLabel })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Quay lại bài nghe' })).toHaveAttribute('href', '/teacher/listening');
     expect(mockMine).not.toHaveBeenCalled();
   });

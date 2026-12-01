@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import type { UseFormReturn } from 'react-hook-form';
+import type { FieldErrors, Resolver, UseFormReturn } from 'react-hook-form';
 import { Input } from '@/components/atoms/Input';
 import { Select } from '@/components/atoms/Select';
 import { LEVEL_LABELS, TOPIC_LABELS } from '@/features/listening/format';
@@ -17,6 +17,18 @@ export const studioMetadataSchema = z.object({
 });
 
 export type StudioMetadataValues = z.infer<typeof studioMetadataSchema>;
+
+export const resolveStudioMetadata: Resolver<StudioMetadataValues> = (values) => {
+  const result = studioMetadataSchema.safeParse(values);
+  if (result.success) return { values: result.data, errors: {} };
+
+  const errors: FieldErrors<StudioMetadataValues> = {};
+  for (const issue of result.error.issues) {
+    const field = issue.path[0] as keyof StudioMetadataValues;
+    errors[field] ??= { type: issue.code, message: issue.message };
+  }
+  return { values: {}, errors };
+};
 
 const options = (labels: Record<string, string>, empty: string) => [
   { value: '', label: empty },
