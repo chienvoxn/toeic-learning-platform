@@ -138,6 +138,7 @@ export interface LessonDetail {
   level: LessonLevel | string | null;
   source: LessonSourceView;
   transcript: LessonTranscriptMeta;
+  exercises?: { available: boolean; questionCount: number };
   linkedQuiz: string | null;
   isOwner: boolean;
   version: number;
@@ -167,6 +168,7 @@ export interface CatalogEntry {
   publishedAt: string;
   hasTranscript: boolean;
   hasLinkedQuiz: boolean;
+  hasExercises?: boolean;
 }
 
 export interface CatalogLessonDetail extends Omit<LessonDetail, 'scope' | 'linkedQuiz'> {

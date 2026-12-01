@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { createLesson, extractListeningErrorPayload, publishLesson, putTranscript, updateLesson } from '@/api/listening';
+import { getExercises } from '@/api/listeningExercises';
 import { Button } from '@/components/atoms/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
 import { Alert } from '@/components/molecules/Alert';
@@ -12,6 +13,7 @@ import { PageHeroBanner } from '@/components/organisms/PageHeroBanner';
 import { useAuth } from '@/features/auth/AuthContext';
 import { catalogActionLinkClass } from '@/features/listening/catalog/CatalogLessonCard';
 import { listeningCatalogKey } from '@/features/listening/catalog/CatalogResults';
+import { ExerciseEditor } from '@/features/listening/exercises/ExerciseEditor';
 import { SourceBadge } from '@/features/listening/SourceBadge';
 import { TranscriptEditor } from '@/features/listening/TranscriptEditor';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
@@ -26,6 +28,7 @@ import { getStudioError } from '@/features/listening/studio/studioErrors';
 import { asOwnedCatalog, isReadOnly, loadStudioDocument, metadataDefaults } from '@/features/listening/studio/studioLesson';
 import type { StudioDocument } from '@/features/listening/studio/studioLesson';
 import type { TranscriptSegment } from '@/types/listening';
+import type { ExerciseSet } from '@/types/listeningExercises';
 
 const listPath = '/teacher/listening';
 const forbiddenMessage = 'Bạn cần quyền soạn nội dung (content:write). Hãy liên hệ quản trị viên để được cấp quyền rồi đăng nhập lại.';
@@ -92,6 +95,9 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcriptDirty, setTranscriptDirty] = useState(false);
   const [discardTranscript, setDiscardTranscript] = useState(false);
+  const [exercisesOpened, setExercisesOpened] = useState(false);
+  const [exerciseDirty, setExerciseDirty] = useState(false);
+  const [latestExercises, setLatestExercises] = useState<ExerciseSet>();
   const [stale, setStale] = useState(Boolean(initial?.stale));
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -104,8 +110,9 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
   const [publishedNow, setPublishedNow] = useState(false);
   const published = lesson?.status === 'PUBLISHED';
   const quizDirty = quizId !== originalQuiz || forceUnlink;
-  const metadataDirty = form.formState.isDirty || source.hasChanges || quizDirty;
-  const dirty = metadataDirty || transcriptDirty;
+  const { isDirty: metadataFieldsDirty, dirtyFields } = form.formState;
+  const metadataDirty = metadataFieldsDirty || source.hasChanges || quizDirty;
+  const dirty = metadataDirty || transcriptDirty || exerciseDirty;
   const hasSource = lesson?.source.type === 'UPLOAD'
     ? Boolean(lesson.source.media?.mediaId) : Boolean(lesson?.source.youtubeVideoId);
   const metadata = form.watch();
@@ -245,19 +252,60 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
         setStale(true);
         return;
       }
+      if (exercisesOpened && next.lesson.status !== 'TAKEN_DOWN') {
+        const exercises = await getExercises(lesson.id);
+        if (exercises.version !== next.lesson.version) {
+          setStale(true);
+          return;
+        }
+        setLatestExercises(exercises);
+      }
       setHiddenQuiz(Boolean(hiddenQuiz || originalQuiz) && !next.lesson.linkedQuiz);
       setPreviewOpen(false);
-      applyLesson(next.lesson);
+      if (exercisesOpened) {
+        currentVersion.current = next.lesson.version;
+        setLesson(next.lesson);
+        form.reset(metadataDefaults(next.lesson), { keepDirtyValues: Object.keys(dirtyFields).length > 0 });
+        if (!quizDirty) setQuizId(next.lesson.linkedQuiz?.quizId ?? '');
+        if (!source.hasChanges) source.reset(next.lesson.source.type);
+      } else {
+        applyLesson(next.lesson);
+      }
       setSegments(next.segments);
-      closeTranscript();
+      if (!exercisesOpened || !transcriptDirty) closeTranscript();
       setStale(false);
     }, true);
   }
 
   if (missing) return <MissingLesson />;
+  const staleAlert = stale && <Alert type="warning" title="Bài đã được cập nhật ở nơi khác">
+    <Button type="button" variant="outline" size="sm" disabled={busy || source.isUploading}
+      onClick={() => void reloadLatest()}>Tải lại bản mới nhất</Button>
+  </Alert>;
+  const exercisesCard = lesson?.scope === 'CATALOG' && canWrite && lesson.status !== 'TAKEN_DOWN' && (
+    <Card variant="elevated">
+      <CardHeader><CardTitle>Bài tập</CardTitle></CardHeader>
+      <CardContent>
+        <ExerciseEditor lessonId={lesson.id} version={currentVersion.current}
+          latest={latestExercises} readOnly={isReadOnly(lesson)} disabled={busy || source.isUploading}
+          stale={stale} runWrite={(action) => runWrite(() => action(currentVersion.current))}
+          onOpen={() => setExercisesOpened(true)} onDirtyChange={setExerciseDirty} onStale={() => setStale(true)}
+          onVersionChange={(next) => {
+            currentVersion.current = next;
+            setLesson((previous) => previous && { ...previous, version: next });
+            invalidateLessons(lesson.id);
+          }} />
+      </CardContent>
+    </Card>
+  );
   if (lesson && isReadOnly(lesson)) {
-    return <PageHeroBanner title={lesson.title} description={lesson.status === 'TAKEN_DOWN'
-      ? 'Bài đang bị quản trị viên gỡ' : 'Bài nghe đã được lưu trữ'} actions={<BackLink />} />;
+    return <div className="space-y-6">
+      <PageHeroBanner title={lesson.title} description={lesson.status === 'TAKEN_DOWN'
+        ? 'Bài đang bị quản trị viên gỡ' : 'Bài nghe đã được lưu trữ'} actions={<BackLink />} />
+      {staleAlert}
+      {error && <Alert type="error" title="Không thể hoàn tất thao tác">{error}</Alert>}
+      {exercisesCard}
+    </div>;
   }
 
   const formDisabled = busy || !canWrite;
@@ -268,10 +316,7 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
         description={lesson ? lesson.title : 'Tạo bản nháp cho thư viện bài nghe.'} actions={<BackLink />} />
 
       {!isLoading && !canWrite && <Alert type="warning" title="Thiếu quyền soạn bài">{forbiddenMessage}</Alert>}
-      {stale && <Alert type="warning" title="Bài đã được cập nhật ở nơi khác">
-        <Button type="button" variant="outline" size="sm" disabled={busy || source.isUploading}
-          onClick={() => void reloadLatest()}>Tải lại bản mới nhất</Button>
-      </Alert>}
+      {staleAlert}
       {error && <Alert type="error" title="Không thể hoàn tất thao tác">{error}</Alert>}
       {saved && <p role="status" className="text-sm font-bold">Đã lưu thay đổi.</p>}
 
@@ -314,6 +359,7 @@ function StudioEditor({ initial }: { initial?: StudioDocument }) {
           </>}
         </CardContent>
       </Card>}
+      {exercisesCard}
       {lesson && <StudioPublishActions title={lesson.title} draft={!published} dirty={dirty}
         ready={readyToPublish} disabled={busy || source.isUploading || stale || !canWrite}
         busy={busy} published={publishedNow} confirmOpen={confirmPublish}
