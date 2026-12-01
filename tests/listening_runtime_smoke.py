@@ -462,10 +462,11 @@ class ListeningSmoke:
         if role in ("TEACHER", "ADMIN"):
             updated = psql("identity-db",
                            "WITH updated_user AS ("
-                           f"UPDATE identity_users SET role='{role}' WHERE user_id='{user_id}' RETURNING user_id) "
+                           f"UPDATE identity_users SET role='{role}' WHERE user_id='{user_id}' RETURNING user_id), "
+                           "updated_role AS ("
                            f"UPDATE identity_user_roles SET role_code='{role}' "
                            "WHERE user_id IN (SELECT user_id FROM updated_user) AND role_code='LEARNER' "
-                           "RETURNING role_code")
+                           "RETURNING role_code) SELECT role_code FROM updated_role")
             require(updated == role, f"Identity chưa gán role {role} cho fixture")
             session = fixture_auth("/login", credentials)
         self.last_fixture_auth = time.monotonic()
