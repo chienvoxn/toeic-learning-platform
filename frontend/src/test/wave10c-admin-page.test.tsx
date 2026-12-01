@@ -11,7 +11,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import * as listeningApi from '@/api/listening';
 import { AdminListeningPage } from '@/pages/admin/listening/AdminListeningPage';
 import { AdminLayout } from '@/layouts/AdminLayout';
-import { RoleGuard } from '@/features/auth/RoleGuard';
+import { RoleGuard } from '@/components/navigation/RoleGuard';
 import { AdminLessonItem, UserUsageResponse } from '@/types/listening';
 
 vi.mock('@/api/listening', async () => {
@@ -26,7 +26,7 @@ vi.mock('@/api/listening', async () => {
     adminGetUserUsage: vi.fn(),
     adminUpdateUserQuota: vi.fn(),
     adminGetStorage: vi.fn(),
-    requestLessonPlayback: vi.fn(),
+    startLessonPlayback: vi.fn(),
     getLesson: vi.fn(),
   };
 });
@@ -43,7 +43,7 @@ const samplePublished: AdminLessonItem = {
   title: 'Business Meeting <script>alert(1)</script>',
   description: 'Mô tả bài nghe',
   topic: 'BUSINESS',
-  level: 'B1',
+  level: 'INTERMEDIATE',
   source: { type: 'UPLOAD' },
   sizeBytes: 5 * 1024 * 1024,
   ownerUserId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -60,7 +60,7 @@ const sampleTakenDown: AdminLessonItem = {
   title: 'YouTube Lesson Removed',
   description: null,
   topic: 'TRAVEL',
-  level: 'A2',
+  level: 'BEGINNER',
   source: { type: 'YOUTUBE' },
   sizeBytes: null,
   ownerUserId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
@@ -134,7 +134,7 @@ describe('wave10c AdminListeningPage', () => {
     expect(document.querySelector('script')).toBeNull();
 
     expect(screen.queryByRole('button', { name: /phát/i })).toBeNull();
-    expect(listeningApi.requestLessonPlayback).not.toHaveBeenCalled();
+    expect(listeningApi.startLessonPlayback).not.toHaveBeenCalled();
     expect(listeningApi.getLesson).not.toHaveBeenCalled();
 
     const rows = screen.getAllByRole('row');
