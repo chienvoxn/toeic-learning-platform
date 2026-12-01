@@ -140,16 +140,20 @@ class ListeningCatalogDatabaseIntegrationTest {
     void draftMayOmitTopicAndLevelUntilPublish() throws Exception {
         // AT-L13
         UUID id = createUpload(ready(owner), "Travel practice", "CATALOG");
-        expectError(action(id, "publish", 0, teacherJwt), 400, "VALIDATION_FAILED")
-                .andExpect(jsonPath("$.details.field").value("topic"));
-        update(id, teacherJwt, Map.of("version", 0, "title", "Travel practice", "topic", "TRAVEL"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        update(id, teacherJwt, JSON.readTree("""
+                {"version":0,"title":"Travel practice","topic":null,"level":null}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.version").value(1));
         expectError(action(id, "publish", 1, teacherJwt), 400, "VALIDATION_FAILED")
+                .andExpect(jsonPath("$.details.field").value("topic"));
+        update(id, teacherJwt, Map.of("version", 1, "title", "Travel practice", "topic", "TRAVEL"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        expectError(action(id, "publish", 2, teacherJwt), 400, "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.details.field").value("level"));
-        update(id, teacherJwt, metadata(1, "Travel practice"))
+        update(id, teacherJwt, metadata(2, "Travel practice"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.publishedAt").doesNotExist());
-        action(id, "publish", 2, teacherJwt).andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("PUBLISHED")).andExpect(jsonPath("$.version").value(3))
+        action(id, "publish", 3, teacherJwt).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PUBLISHED")).andExpect(jsonPath("$.version").value(4))
                 .andExpect(jsonPath("$.publishedAt").value(clock.instant().toString()));
     }
 
@@ -172,8 +176,10 @@ class ListeningCatalogDatabaseIntegrationTest {
         mvc.perform(get(LESSONS).param("topic", "TRAVEL").param("level", "BEGINNER"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(id.toString()));
-        update(id, teacherJwt, metadata(2, "Updated classified lesson")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.status").value("PUBLISHED"));
+        update(id, teacherJwt, Map.of("version", 2, "title", "Updated classified lesson", "topic", "OFFICE",
+                "level", "BEGINNER")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.topic").value("OFFICE"));
     }
 
     @Test
@@ -233,6 +239,25 @@ class ListeningCatalogDatabaseIntegrationTest {
                 """)).andExpect(status().isOk()).andExpect(jsonPath("$.linkedQuiz").doesNotExist());
         assertThat(jdbc.queryForObject("SELECT linked_quiz_id FROM listening_lessons WHERE lesson_id = ?",
                 UUID.class, id)).isNull();
+    }
+
+    @Test
+    void editsPublishedMetadataWithoutRevalidatingAnUnchangedHiddenQuiz() throws Exception {
+        UUID published = createUpload(ready(owner), "Published with quiz", "CATALOG");
+        UUID draft = createUpload(ready(owner), "Draft with quiz", "CATALOG");
+        UUID quiz = quiz(owner, 2, true);
+        update(published, teacherJwt, quizMetadata(0, quiz)).andExpect(status().isOk());
+        update(draft, teacherJwt, quizMetadata(0, quiz)).andExpect(status().isOk());
+        action(published, "publish", 1, teacherJwt).andExpect(status().isOk());
+        jdbc.update("UPDATE toeic_quizzes SET published = false WHERE quiz_id = ?", quiz);
+
+        update(published, teacherJwt, metadata(2, "Renamed lesson"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Renamed lesson"))
+                .andExpect(jsonPath("$.version").value(3)).andExpect(jsonPath("$.linkedQuiz").doesNotExist());
+        assertThat(jdbc.queryForObject("SELECT linked_quiz_id FROM listening_lessons WHERE lesson_id = ?",
+                UUID.class, published)).isEqualTo(quiz);
+        expectError(update(published, teacherJwt, quizMetadata(3, quiz)), 409, "LINKED_QUIZ_INVALID");
+        expectError(action(draft, "publish", 1, teacherJwt), 409, "LINKED_QUIZ_INVALID");
     }
 
     @Test

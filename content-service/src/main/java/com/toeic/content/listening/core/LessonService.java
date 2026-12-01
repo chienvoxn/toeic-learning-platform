@@ -215,8 +215,8 @@ public final class LessonService {
                 attach(owner, id, source);
             }
             UUID quiz = old.linkedQuizId();
-            if (CATALOG.equals(old.scope())) {
-                quiz = replaceLinkedQuiz ? parseLinkedQuiz(linkedQuizId) : quiz;
+            if (CATALOG.equals(old.scope()) && replaceLinkedQuiz) {
+                quiz = parseLinkedQuiz(linkedQuizId);
                 requireLinkedQuiz(owner, quiz);
             }
             Lesson next = revise(old, old.status(), metadata, source, quiz, old.publishedAt());
