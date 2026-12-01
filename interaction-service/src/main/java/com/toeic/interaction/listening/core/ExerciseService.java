@@ -134,7 +134,13 @@ public final class ExerciseService {
     }
 
     public Summary submit(UUID userId, UUID attemptId, Supplier<List<Selection>> readSelections) {
+        return submit(userId, attemptId, () -> {}, readSelections);
+    }
+
+    public Summary submit(UUID userId, UUID attemptId, Runnable permissionCheck,
+            Supplier<List<Selection>> readSelections) {
         owned(userId, attemptId, false);
+        permissionCheck.run();
         List<Selection> selections = readSelections.get();
         return writes.execute(transaction -> {
             Attempt attempt = owned(userId, attemptId, true);
