@@ -10,6 +10,7 @@ import {
   GraduationCap,
   BookOpen,
   ExternalLink,
+  Headphones,
 } from 'lucide-react';
 
 export function AdminLayout() {
@@ -20,11 +21,13 @@ export function AdminLayout() {
     { label: 'Tổng quan hệ thống', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Người dùng & phân quyền', path: '/admin/users', icon: Users },
     { label: 'Kiểm duyệt đề thi', path: '/admin/quizzes', icon: ShieldCheck },
+    { label: 'Kiểm duyệt bài nghe', path: '/admin/listening', icon: Headphones },
   ];
 
   const getPageTitle = () => {
     if (location.pathname === '/admin/users') return 'Quản trị người dùng & phân quyền';
     if (location.pathname === '/admin/quizzes') return 'Kiểm duyệt kho đề thi';
+    if (location.pathname === '/admin/listening') return 'Kiểm duyệt bài nghe';
     return 'Tổng quan quản trị hệ thống';
   };
 
