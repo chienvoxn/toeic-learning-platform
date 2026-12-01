@@ -250,9 +250,9 @@ jobs:
           TOEIC_VOCAB_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/vocab_test
           TOEIC_VOCAB_TEST_DB_USER: test
           TOEIC_VOCAB_TEST_DB_PASSWORD: test
-        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest
+        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
 
-      - name: Verify Surefire report executed all 8 integration tests without skips
+      - name: Verify Surefire reports executed all integration tests without skips
         run: |
           REPORT="target/surefire-reports/com.toeic.vocabulary.entrypoints.VocabularyDatabaseIntegrationTest.txt"
           if [ ! -f "$REPORT" ]; then
@@ -262,6 +262,80 @@ jobs:
           cat "$REPORT"
           if ! grep -q "Tests run: 8, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
             echo "ERROR: Expected exactly 8 integration tests run with 0 failures, 0 errors, and 0 skipped."
+            exit 1
+          fi
+          FLYWAY_REPORT="target/surefire-reports/com.toeic.vocabulary.flyway.FlywayMigrationChainDatabaseIT.txt"
+          if [ ! -f "$FLYWAY_REPORT" ]; then
+            echo "ERROR: Surefire report not found at $FLYWAY_REPORT"
+            exit 1
+          fi
+          cat "$FLYWAY_REPORT"
+          if ! grep -q "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0" "$FLYWAY_REPORT"; then
+            echo "ERROR: Expected exactly 3 Flyway tests run with 0 failures, 0 errors, and 0 skipped."
+            exit 1
+          fi
+
+  flyway-migration-matrix:
+    name: Flyway Migration Chain (${{ matrix.service }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: identity-service
+            pkg: identity
+          - service: assessment-service
+            pkg: assessment
+          - service: membership-service
+            pkg: membership
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: flyway_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+
+      - name: Run Flyway Migration Chain IT
+        env:
+          TOEIC_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/flyway_test
+          TOEIC_TEST_DB_USER: test
+          TOEIC_TEST_DB_PASSWORD: test
+        run: mvn -B test -Dtest=FlywayMigrationChainDatabaseIT
+
+      - name: Verify Surefire report executed all 3 Flyway tests without skips
+        run: |
+          REPORT="target/surefire-reports/com.toeic.${{ matrix.pkg }}.flyway.FlywayMigrationChainDatabaseIT.txt"
+          if [ ! -f "$REPORT" ]; then
+            echo "ERROR: Surefire report not found at $REPORT"
+            exit 1
+          fi
+          cat "$REPORT"
+          if ! grep -q "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
+            echo "ERROR: Expected exactly 3 Flyway tests run with 0 failures, 0 errors, and 0 skipped."
             exit 1
           fi
 
