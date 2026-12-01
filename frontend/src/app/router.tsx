@@ -39,7 +39,7 @@ const MembershipPage = lazy(() => import('@/pages/learner/MembershipPage').then(
 const TeacherDashboardPage = lazy(() => import('@/pages/teacher/TeacherDashboardPage').then(m => ({ default: m.TeacherDashboardPage })));
 const TeacherQuizzesPage = lazy(() => import('@/pages/teacher/TeacherQuizzesPage').then(m => ({ default: m.TeacherQuizzesPage })));
 const TeacherListeningPage = lazy(() => import('@/pages/teacher/listening/TeacherListeningPage').then(m => ({ default: m.TeacherListeningPage })));
-const TeacherListeningPlaceholderPage = lazy(() => import('@/pages/teacher/listening/TeacherListeningPlaceholderPage').then(m => ({ default: m.TeacherListeningPlaceholderPage })));
+const TeacherListeningEditorPage = lazy(() => import('@/pages/teacher/listening/TeacherListeningEditorPage').then(m => ({ default: m.TeacherListeningEditorPage })));
 const QuizCreatePage = lazy(() => import('@/pages/teacher/QuizCreatePage').then(m => ({ default: m.QuizCreatePage })));
 const QuizEditPage = lazy(() => import('@/pages/teacher/QuizEditPage').then(m => ({ default: m.QuizEditPage })));
 
@@ -140,8 +140,8 @@ export const router = createBrowserRouter([
       { path: 'quizzes/new', element: <QuizCreatePage /> },
       { path: 'quizzes/:id/edit', element: <QuizEditPage /> },
       { path: 'listening', element: <TeacherListeningPage /> },
-      { path: 'listening/new', element: <TeacherListeningPlaceholderPage /> },
-      { path: 'listening/:id/edit', element: <TeacherListeningPlaceholderPage /> },
+      { path: 'listening/new', element: <TeacherListeningEditorPage /> },
+      { path: 'listening/:id/edit', element: <TeacherListeningEditorPage /> },
     ],
   },
 
