@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,12 @@ public class ModerationService {
     private final MediaStorage storage;
     private final MediaSettings settings;
     private final Clock clock;
+
+    @Autowired
+    public ModerationService(LessonRepository lessons, MediaRepository media, ModerationRepository moderation,
+                             MediaStorage storage, MediaSettings settings) {
+        this(lessons, media, moderation, storage, settings, Clock.systemUTC());
+    }
 
     public ModerationService(LessonRepository lessons, MediaRepository media, ModerationRepository moderation,
                              MediaStorage storage, MediaSettings settings, Clock clock) {

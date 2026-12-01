@@ -74,6 +74,7 @@ class ListeningModerationDatabaseIntegrationTest {
     private final String serviceKey = signingKey();
     private final ListeningTestFixtures.TestClock clock = new ListeningTestFixtures.TestClock();
     private String teacherJwt;
+    private String otherJwt;
     private String learnerJwt;
     private String adminJwt;
     private JdbcModerationRepository moderationRepo;
@@ -123,6 +124,7 @@ class ListeningModerationDatabaseIntegrationTest {
                 """);
         var auth = new TokenService(signingKey(), JSON);
         teacherJwt = auth.issue(owner, "TEACHER");
+        otherJwt = auth.issue(other, "TEACHER");
         learnerJwt = auth.issue(learner, "LEARNER");
         adminJwt = auth.issue(admin, "ADMIN");
 
@@ -196,7 +198,7 @@ class ListeningModerationDatabaseIntegrationTest {
         UUID mediaId = uploadReadyMedia(teacherJwt, Tier.TEACHER, 64);
         String uploadLesson = createLesson(teacherJwt, "CATALOG", "Upload 100%_! Lesson", "UPLOAD", mediaId, null);
         String ytDraft = createLesson(teacherJwt, "CATALOG", "YouTube Draft", "YOUTUBE", null, YOUTUBE_URL);
-        String privLesson = createLesson(learnerJwt, "PRIVATE", "Private Learner", "YOUTUBE", null, YOUTUBE_URL);
+        String privLesson = createLesson(otherJwt, "PRIVATE", "Private Learner", "YOUTUBE", null, YOUTUBE_URL);
         String deletedLesson = createLesson(teacherJwt, "CATALOG", "To Delete", "YOUTUBE", null, YOUTUBE_URL);
         mvc.perform(delete(LESSONS + "/" + deletedLesson).header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherJwt))
                 .andExpect(status().isNoContent());
@@ -218,7 +220,7 @@ class ListeningModerationDatabaseIntegrationTest {
 
         mvc.perform(get(ADMIN + "/lessons")
                         .param("scope", "PRIVATE")
-                        .param("ownerId", learner.toString())
+                        .param("ownerId", other.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(1))
@@ -313,7 +315,7 @@ class ListeningModerationDatabaseIntegrationTest {
     @Test
     void takedownPrivateAndDraftLessons() throws Exception {
         String draftId = createLesson(teacherJwt, "CATALOG", "Draft", "YOUTUBE", null, YOUTUBE_URL);
-        String privateId = createLesson(learnerJwt, "PRIVATE", "Private", "YOUTUBE", null, YOUTUBE_URL);
+        String privateId = createLesson(otherJwt, "PRIVATE", "Private", "YOUTUBE", null, YOUTUBE_URL);
 
         mvc.perform(post(ADMIN + "/lessons/" + draftId + "/takedown")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
@@ -435,8 +437,8 @@ class ListeningModerationDatabaseIntegrationTest {
 
     @Test
     void adminCannotPlayOthersPrivateLesson() throws Exception {
-        UUID mediaId = uploadReadyMedia(learnerJwt, Tier.LEARNER, 64);
-        String privateId = createLesson(learnerJwt, "PRIVATE", "Learner Private", "UPLOAD", mediaId, null);
+        UUID mediaId = uploadReadyMedia(otherJwt, Tier.TEACHER, 64);
+        String privateId = createLesson(otherJwt, "PRIVATE", "Learner Private", "UPLOAD", mediaId, null);
 
         mvc.perform(post(LESSONS + "/" + privateId + "/playback")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
@@ -454,10 +456,10 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.overrides.maxVideos").isEmpty());
 
         // Upload 1 media so usage becomes 1 video, 64 bytes
-        uploadReadyMedia(learnerJwt, Tier.LEARNER, 64);
+        uploadReadyMedia(otherJwt, Tier.TEACHER, 64);
 
         // Set maxVideos=1, maxFileBytes=500; leave maxTotalBytes absent
-        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":1,\"maxFileBytes\":500}"))
@@ -466,19 +468,19 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.usage.usedBytes").value(64))
                 .andExpect(jsonPath("$.overrides.maxVideos").value(1))
                 .andExpect(jsonPath("$.overrides.maxFileBytes").value(500))
-                .andExpect(jsonPath("$.effectiveLimits.LEARNER.maxVideos").value(1))
-                .andExpect(jsonPath("$.effectiveLimits.LEARNER.maxFileBytes").value(500));
+                .andExpect(jsonPath("$.effectiveLimits.TEACHER.maxVideos").value(1))
+                .andExpect(jsonPath("$.effectiveLimits.TEACHER.maxFileBytes").value(500));
 
         // Next upload blocked by overridden maxVideos=1
         mvc.perform(post(BASE + "/media/uploads")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + learnerJwt)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherJwt)
                         .contentType("application/json")
                         .content("{\"fileName\":\"a.mp4\",\"sizeBytes\":64,\"contentType\":\"video/mp4\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 
         // Clear maxVideos with explicit null, keep maxFileBytes
-        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":null}"))
@@ -487,14 +489,14 @@ class ListeningModerationDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.overrides.maxFileBytes").value(500));
 
         // Out of range -> 400
-        mvc.perform(put(ADMIN + "/users/" + learner + "/quota")
+        mvc.perform(put(ADMIN + "/users/" + other + "/quota")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                         .contentType("application/json")
                         .content("{\"maxVideos\":10001}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
-        assertThat(moderationRepo.findByTargetUserId(learner)).hasSize(2);
+        assertThat(moderationRepo.findByTargetUserId(other)).hasSize(2);
     }
 
     @Test
@@ -530,6 +532,10 @@ class ListeningModerationDatabaseIntegrationTest {
         Map<String, Object> payload = new java.util.LinkedHashMap<>();
         payload.put("scope", scope);
         payload.put("title", title);
+        if ("CATALOG".equals(scope)) {
+            payload.put("topic", "TRAVEL");
+            payload.put("level", "B1");
+        }
         payload.put("sourceType", sourceType);
         if (mediaId != null) {
             payload.put("mediaId", mediaId.toString());
