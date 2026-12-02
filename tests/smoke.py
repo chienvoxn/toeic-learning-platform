@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Stdlib end-to-end smoke: run AFTER docker compose up --build -d."""
 import json
-import os
 import time
 import uuid
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
-BASE = os.getenv("GATEWAY_URL", "http://localhost:8088").rstrip("/")
+from _compose import gateway_url, local, open_gateway, preflight
+
+BASE = gateway_url()
 
 
 def req(method, path, payload=None, token=None, expected=(200,)):
@@ -17,7 +18,7 @@ def req(method, path, payload=None, token=None, expected=(200,)):
         headers["Authorization"] = "Bearer " + token
     request = Request(BASE + path, data=data, headers=headers, method=method)
     try:
-        with urlopen(request, timeout=45) as response:
+        with open_gateway(request, timeout=45) as response:
             status = response.status
             body = response.read().decode()
     except HTTPError as error:
@@ -26,11 +27,13 @@ def req(method, path, payload=None, token=None, expected=(200,)):
     except URLError as error:
         raise SystemExit(f"Gateway not reachable: {error}") from error
     if status not in expected:
-        raise AssertionError(f"{method} {path} expected {expected}, got {status}: {body[:300]}")
+        detail = "" if local() else f": {body[:300]}"
+        raise AssertionError(f"{method} {path} expected {expected}, got {status}{detail}")
     return status, json.loads(body) if body and body.lstrip().startswith(("{", "[")) else body
 
 
 def run():
+    preflight()
     email = f"exam-demo-{uuid.uuid4().hex[:10]}@example.test"
     _, user = req("POST", "/ms/v1/identity/register", {"email": email, "displayName": "Course Demo", "password": "ExamDemo123!"})
     token = user["accessToken"]

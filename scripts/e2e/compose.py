@@ -1,6 +1,7 @@
 """Shared implementation of the two local E2E entry points (Python 3.9+)."""
 import argparse
 import contextlib
+from datetime import datetime
 import getpass
 import json
 import os
@@ -46,6 +47,45 @@ MOUNTS = {
 PORTS = {"gateway": ("8088", "18088"), "rabbitmq": ("15672", "15673")}
 LESSONS = "/ms/v1/contents/listening/lessons"
 UUID_PATTERN = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
+QA_SQL = {
+    "qa-read-database": ("assessment-db", """
+        SELECT json_build_object(
+            'status', a.status,
+            'correct', a.correct_count,
+            'graded', a.graded_at IS NOT NULL,
+            'snapshotCorrect', (
+                SELECT count(*) FROM attempt_questions q
+                WHERE q.attempt_id = a.attempt_id AND q.selected_choice = q.correct_choice
+            ),
+            'outboxCount', (
+                SELECT count(*) FROM event_outbox e
+                WHERE e.aggregate_id = a.attempt_id AND e.event_type = 'AttemptGraded'
+            )
+        ) FROM attempts a WHERE a.attempt_id = '{attempt_id}'::uuid"""),
+    "qa-assessment-state": ("assessment-db", """
+        SELECT json_build_object(
+            'status', a.status, 'correct', a.correct_count, 'graded', a.graded_at IS NOT NULL,
+            'outbox', (SELECT COALESCE(json_agg(json_build_object(
+                'eventId', e.event_id, 'published', e.published, 'type', e.event_type
+            )), '[]'::json) FROM event_outbox e
+            WHERE e.aggregate_id = a.attempt_id AND e.event_type = 'AttemptGraded')
+        ) FROM attempts a WHERE a.attempt_id = '{attempt_id}'::uuid
+    """),
+    "qa-activity-rows": ("interaction-db", """
+        SELECT COALESCE(json_agg(json_build_object(
+            'eventId', event_id, 'attemptId', attempt_id, 'kind', kind
+        )), '[]'::json) FROM learning_activities WHERE attempt_id = '{attempt_id}'::uuid
+    """),
+}
+QA_SERVICES = {"interaction-service", "assessment-service", "rabbitmq"}
+QA_SINCE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})"
+QA_MQ = {
+    "mq-queues": ("list_queues", "name", "messages_ready", "messages_unacknowledged", "consumers"),
+    "mq-bindings": ("list_bindings", "source_name", "destination_name", "routing_key"),
+}
+QA_ACTIONS = (*QA_SQL, *QA_MQ, "ps-running", "svc-stop", "svc-start", "config-check")
+
 SMOKE_SQL = {
     "identity-db": (
         r"SELECT count\(\*\) FROM flyway_schema_history WHERE version='4' AND success",
@@ -254,7 +294,7 @@ class Stack:
         else:
             require(not self.accounts.is_symlink(), "Unexpected accounts.json path.")
             safe_write(self.accounts, "[]\n")
-        values = {**FIXED, **{key: secrets.token_hex(32) for key in SECRET_KEYS}}
+        values = {**FIXED, "ALLOW_DEMO_PLAN_CHANGE": "true", **{key: secrets.token_hex(32) for key in SECRET_KEYS}}
         safe_write(self.env_file, "".join(f"{key}={value}\n" for key, value in values.items()))
 
     def load(self):
@@ -263,14 +303,15 @@ class Stack:
         values = {}
         for line in self.env_file.read_text(encoding="utf-8").splitlines():
             key, _, value = line.partition("=")
-            require(key in (*SECRET_KEYS, *FIXED) and key not in values,
+            require(key in (*SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE") and key not in values,
                     "Unexpected or duplicate variable in e2e.env.")
             values[key] = value
         require(all(values.get(key) == value for key, value in FIXED.items()) and
                 all(re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")) for key in SECRET_KEYS),
                 "Invalid e2e.env.")
         self.secrets = [values[key] for key in SECRET_KEYS]
-        self.env.update(values, YOUTUBE_API_KEY="")
+        require(values.get("ALLOW_DEMO_PLAN_CHANGE", "true") == "true", "Invalid E2E demo plan flag.")
+        self.env.update(values, YOUTUBE_API_KEY="", ALLOW_DEMO_PLAN_CHANGE="true")
         require(self.accounts.is_file() and self.accounts.resolve() == self.accounts,
                 "Missing fixed accounts.json.")
         self.secrets.extend(account["password"]
@@ -470,20 +511,32 @@ def arguments(argv):
     parser.add_argument("-YoutubeCheckpoint", "--youtube-checkpoint", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--target", default=GATEWAY)
+    parser.add_argument("--since")
     parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
                                             "flyway", "probe-media", "media-space", "content-flags",
                                             "recreate-content", "seed", "check-accounts",
-                                            "smoke-sql", "smoke-internal", "smoke-logs"))
+                                            "smoke-sql", "smoke-internal", "smoke-logs", *QA_ACTIONS))
     parser.add_argument("parameters", nargs="*")
     parser.add_argument("-d", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_intermixed_args(argv)
     require(args.target == GATEWAY, "Expected the fixed E2E gateway URL.")
     require(not args.youtube_checkpoint or args.action == "recreate-content",
             "The YouTube checkpoint requires recreate-content.")
     parameters = args.parameters
+    require(args.since is None or args.action == "logs", "Unexpected --since.")
+    require(not args.dry_run or args.action != "config-check", "Use config for dry runs.")
     require(not args.d or args.action == "up", "Unexpected -d.")
     if args.action == "up":
         require(args.d and not parameters, "Expected up -d.")
+    elif args.action in QA_SQL:
+        require(len(parameters) == 1 and re.fullmatch(UUID_PATTERN, parameters[0]),
+                "Expected one canonical attempt UUID.")
+    elif args.action in ("svc-stop", "svc-start"):
+        require(len(parameters) == 1 and parameters[0] in QA_SERVICES, "Unexpected fault target.")
+    elif args.action == "logs" and args.since is not None:
+        require(len(parameters) == 1 and parameters[0] in QA_SERVICES
+                and re.fullmatch(QA_SINCE, args.since), "Expected ISO timestamp and an allowed service.")
+        datetime.fromisoformat(args.since.replace("Z", "+00:00"))
     elif args.action in ("build", "logs", "flyway"):
         contexts = MINIMAL if args.minimal else FULL
         apps = {f"{name}-service" for name in contexts} | {"gateway"}
@@ -526,7 +579,34 @@ def run(args, stack):
         return
     action = args.action
     parameters = args.parameters
-    if action == "config":
+    if action == "config-check":
+        stack.containers(services)
+        stack.compose("config", "--quiet")
+        print("E2E config-check: PASS")
+    elif action == "ps-running":
+        found = stack.containers(services, ("gateway", "membership-service"), active=True)
+        require("ALLOW_DEMO_PLAN_CHANGE=true" in found["membership-service"]["Config"]["Env"],
+                "E2E Membership demo plan flag is missing.")
+        print(stack.compose("ps", "--status", "running", "--services"), end="")
+    elif action in QA_SQL:
+        db, template = QA_SQL[action]
+        stack.containers(services, ("gateway", db), active=True)
+        sql = "BEGIN READ ONLY; " + template.format(attempt_id=parameters[0]) + "; ROLLBACK;"
+        print(stack.compose("exec", "-T", db, "psql", "-X", "-A", "-t", "-w", "-q",
+                            "-v", "ON_ERROR_STOP=1", "-U", "toeic",
+                            "-d", db.replace("-", "_"), "-c", sql), end="")
+    elif action in QA_MQ:
+        stack.containers(services, ("gateway", "rabbitmq"), active=True)
+        print(stack.compose("exec", "-T", "rabbitmq", "rabbitmqctl", "-q", *QA_MQ[action]), end="")
+    elif action in ("svc-stop", "svc-start"):
+        service = parameters[0]
+        found = stack.containers(services, ("gateway", service))
+        require(found["gateway"]["State"]["Running"], "Expected an active gateway.")
+        if action == "svc-stop":
+            stack.compose("stop", service, timeout=45)
+        else:
+            stack.compose("start", "--wait", "--wait-timeout", "60", service, timeout=65)
+    elif action == "config":
         print(json.dumps(projection))
     elif action == "build":
         stack.build(parameters[0])
@@ -542,7 +622,17 @@ def run(args, stack):
     elif action == "ps":
         print(stack.compose("ps", "-a"))
     elif action == "logs":
-        stack.logs(parameters[0])
+        service = parameters[0]
+        if args.since is None:
+            stack.logs(service)
+        else:
+            stack.containers(services, ("gateway", service), active=True)
+            output = stack.redact(stack.compose("logs", "--no-color", "--since", args.since, service))
+            # Drop lines with sensitive fields, including values outside the fixture's known secrets.
+            for line in output.splitlines():
+                if not re.search(r"authorization|bearer|cookie|password|token|secret|api[_-]?key|service[_-]?key",
+                                 line, re.IGNORECASE):
+                    print(line)
     elif action == "smoke-sql":
         db, sql = parameters
         stack.containers(services, ("gateway", db), active=True)

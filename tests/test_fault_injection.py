@@ -8,8 +8,9 @@ import sys
 from datetime import datetime, timezone
 from time import monotonic, sleep
 
+from _compose import compose, preflight
 from smoke import BASE, req
-from test_concurrent_submit import HTTP_STATUSES, ROOT, grade_view, prepare_attempt
+from test_concurrent_submit import HTTP_STATUSES, grade_view, prepare_attempt
 
 
 QUEUE = "interaction.attempt-graded"
@@ -27,17 +28,8 @@ def log(message):
     print(f"{stamp} {message}", flush=True)
 
 
-def compose(*args, timeout=20):
-    result = subprocess.run(
-        ["docker", "compose", *args], cwd=ROOT, capture_output=True, text=True, timeout=timeout
-    )
-    if result.returncode:
-        raise RuntimeError(f"Docker Compose {args[0]} exited {result.returncode}: {result.stderr.strip()}")
-    return result.stdout
-
-
 def running_services():
-    return set(compose("ps", "--status", "running", "--services").splitlines())
+    return set(compose("ps", "--status", "running", "--services", e2e=("ps-running",)).splitlines())
 
 
 def require(condition, message):
@@ -45,10 +37,11 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def query(service, database, statement):
+def query(service, database, statement, e2e):
     output = compose(
         "exec", "-T", service, "psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
         "-U", "toeic", "-d", database, "-c", f"BEGIN READ ONLY; {statement}; ROLLBACK;",
+        e2e=e2e,
     )
     return json.loads(output)
 
@@ -63,7 +56,7 @@ def assessment_state(attempt_id):
             )), '[]'::json) FROM event_outbox e
             WHERE e.aggregate_id = a.attempt_id AND e.event_type = 'AttemptGraded')
         ) FROM attempts a WHERE a.attempt_id = '{attempt_id}'::uuid
-    """)
+    """, ("qa-assessment-state", attempt_id))
 
 
 def activity_rows(attempt_id):
@@ -71,13 +64,14 @@ def activity_rows(attempt_id):
         SELECT COALESCE(json_agg(json_build_object(
             'eventId', event_id, 'attemptId', attempt_id, 'kind', kind
         )), '[]'::json) FROM learning_activities WHERE attempt_id = '{attempt_id}'::uuid
-    """)
+    """, ("qa-activity-rows", attempt_id))
 
 
 def queue_state():
     output = compose(
         "exec", "-T", "rabbitmq", "rabbitmqctl", "-q", "list_queues",
         "name", "messages_ready", "messages_unacknowledged", "consumers",
+        e2e=("mq-queues",),
     )
     for line in output.splitlines():
         fields = line.split()
@@ -90,6 +84,7 @@ def assert_binding():
     output = compose(
         "exec", "-T", "rabbitmq", "rabbitmqctl", "-q", "list_bindings",
         "source_name", "destination_name", "routing_key",
+        e2e=("mq-bindings",),
     )
     binding = ["toeic.events", QUEUE, "attempt.graded"]
     require(any(line.split() == binding for line in output.splitlines()), "Expected binding missing")
@@ -99,13 +94,13 @@ def assert_binding():
 def restore(service):
     for attempt in (1, 2):
         try:
-            log(f"Restore {service}: docker compose start (try {attempt})")
-            compose("start", "--wait", "--wait-timeout", "60", service, timeout=70)
+            log(f"Restore {service}: start (try {attempt})")
+            compose("start", "--wait", "--wait-timeout", "60", service, e2e=("svc-start", service), timeout=70)
             log(f"Restore {service}: Compose reports running/healthy")
             return
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
             log(f"Restore {service}: {error}")
-    raise RuntimeError(f"Restore failed; run docker compose start {service}")
+    raise RuntimeError(f"Restore failed; restore {service} using the selected E2E target")
 
 
 def observe_outage(label, service, attempt_id, grade, queue_before, stopped_at):
@@ -134,7 +129,8 @@ def observe_outage(label, service, attempt_id, grade, queue_before, stopped_at):
         else:
             require(event["published"] is False, "Outbox was marked published while RabbitMQ was stopped")
             if monotonic() >= deadline:
-                publisher_output = compose("logs", "--no-color", "--since", stopped_at, "assessment-service")
+                publisher_output = compose("logs", "--no-color", "--since", stopped_at, "assessment-service",
+                                           e2e=("logs", "--since", stopped_at, "assessment-service"))
                 retry_types = re.findall(r"Event broker unavailable; retry next poll: (\w+)", publisher_output)
                 log(f"B publisher retry lines observed: {len(retry_types)}; exception types={sorted(set(retry_types))}")
                 return event_id
@@ -171,7 +167,7 @@ def run_case(label, service):
     log(f"{label} stop requested: {service}")
     stopped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
-        compose("stop", service, timeout=45)
+        compose("stop", service, e2e=("svc-stop", service), timeout=45)
         require(service not in running_services(), f"{service} is still running")
         log(f"{label} confirmed stopped: {service}")
         queue_before = queue_state() if label == "A" else None
@@ -197,6 +193,7 @@ def run_case(label, service):
 def main():
     log(f"QA-03 Gateway={BASE}")
     try:
+        preflight()
         initial = running_services()
         required = DEPENDENCIES | {
             "gateway", "assessment-service", "assessment-db", "interaction-db", "identity-service",
