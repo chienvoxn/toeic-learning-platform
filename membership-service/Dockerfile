@@ -3,7 +3,7 @@ WORKDIR /work
 COPY pom.xml .
 COPY src src
 RUN mvn -B -DskipTests package
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 COPY --from=build /work/target/*.jar app.jar
 USER 10001
