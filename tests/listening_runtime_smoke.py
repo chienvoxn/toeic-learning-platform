@@ -14,6 +14,15 @@ import sys
 import time
 
 
+def ensure_utf8_stdio():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+ensure_utf8_stdio()
+
+
 IDENTITY = "/ms/v1/identity"
 QUIZZES = "/ms/v1/contents/quizzes"
 LISTENING = "/ms/v1/contents/listening"
