@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Tabs from '@radix-ui/react-tabs';
 import { Plus } from 'lucide-react';
-import { archiveLesson, deleteLesson, extractListeningErrorPayload, listMyCatalogLessons, publishLesson, restoreLesson } from '@/api/listening';
+import { archiveLesson, deleteLesson, extractListeningErrorPayload, listMyCatalogLessons, listMyLessons, publishLesson, restoreLesson } from '@/api/listening';
 import { Badge } from '@/components/atoms/Badge';
 import { Button } from '@/components/atoms/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
@@ -14,7 +15,7 @@ import { CatalogLifecycleDialog, type ConfirmedCatalogAction } from '@/features/
 import { CatalogResults, getCatalogErrorMessage, listeningCatalogKey } from '@/features/listening/catalog/CatalogResults';
 import { formatListeningDate } from '@/features/listening/format';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
-import type { CatalogLessonDetail } from '@/types/listening';
+import type { CatalogLessonDetail, LessonDetail, LessonScope, PageResult } from '@/types/listening';
 
 const tabs = [
   { status: 'DRAFT', label: 'Nháp' },
@@ -24,7 +25,8 @@ const tabs = [
 ] as const;
 type CatalogStatus = (typeof tabs)[number]['status'];
 type CatalogAction = ConfirmedCatalogAction | 'publish' | 'restore';
-type LessonAction = { action: CatalogAction; lesson: CatalogLessonDetail };
+type TeacherLesson = LessonDetail | CatalogLessonDetail;
+type LessonAction = { action: CatalogAction; lesson: TeacherLesson };
 
 const actionMessages: Record<CatalogAction, string> = {
   publish: 'Đã xuất bản bài nghe.',
@@ -40,14 +42,17 @@ export function TeacherListeningPage() {
 function TeacherListeningContent() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [scope, setScope] = useState<LessonScope>('PRIVATE');
   const [status, setStatus] = useState<CatalogStatus>('DRAFT');
   const [page, setPage] = useState(0);
-  const [confirmation, setConfirmation] = useState<{ action: ConfirmedCatalogAction; lesson: CatalogLessonDetail } | null>(null);
+  const [confirmation, setConfirmation] = useState<{ action: ConfirmedCatalogAction; lesson: TeacherLesson } | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const ownerKey = ['listening', 'lessons', 'mine', 'CATALOG', user?.userId] as const;
-  const query = useQuery({
-    queryKey: [...ownerKey, status, page],
-    queryFn: () => listMyCatalogLessons({ status, page }),
+  const query = useQuery<PageResult<TeacherLesson>>({
+    queryKey: ['listening', 'lessons', 'mine', scope, user?.userId, status, page],
+    queryFn: () => scope === 'CATALOG'
+      ? listMyCatalogLessons({ status, page })
+      : listMyLessons({ scope, status, page }),
     retry: false,
   });
 
@@ -92,7 +97,7 @@ function TeacherListeningContent() {
     },
   });
 
-  function requestAction(action: CatalogAction, lesson: CatalogLessonDetail) {
+  function requestAction(action: CatalogAction, lesson: TeacherLesson) {
     setFeedback(null);
     if (action === 'archive' || action === 'delete') {
       setConfirmation({ action, lesson });
@@ -103,28 +108,44 @@ function TeacherListeningContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeroBanner title="Bài nghe của tôi" description="Quản lý các bài nghe bạn soạn cho thư viện công khai."
+      <PageHeroBanner title="Bài nghe của tôi" description="Xem bài nghe cá nhân và quản lý bài nghe trong thư viện công khai."
         actions={<Link to="/teacher/listening/new" className={catalogActionLinkClass}><Plus className="h-4 w-4" aria-hidden="true" /> Tạo bài mới</Link>} />
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Trạng thái bài nghe">
-        {tabs.map((tab) => (
-          <Button key={tab.status} type="button" variant={status === tab.status ? 'primary' : 'outline'}
-            aria-pressed={status === tab.status} onClick={() => { setStatus(tab.status); setPage(0); }}>
-            {tab.label}
-          </Button>
-        ))}
-      </div>
+      <label className="flex flex-wrap items-center gap-2 text-sm font-bold">
+        Phạm vi bài nghe
+        <select value={scope} onChange={(event) => { setScope(event.target.value as LessonScope); setPage(0); }}
+          className="min-h-10 rounded-md border border-border bg-surface px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <option value="PRIVATE">Cá nhân</option>
+          <option value="CATALOG">Thư viện công khai</option>
+        </select>
+      </label>
       {feedback && <Alert type={feedback.type}>{feedback.message}</Alert>}
-      <CatalogResults data={query.data} isLoading={query.isLoading} isError={query.isError} error={query.error}
-        refetch={() => void query.refetch()} onPageChange={setPage}
-        emptyTitle="Chưa có bài nghe ở trạng thái này" emptyDescription="Hãy chọn trạng thái khác hoặc tạo bài nghe mới.">
-        <ul className="space-y-4">
-          {query.data?.items.map((lesson) => (
-            <li key={lesson.id}>
-              <TeacherLessonCard lesson={lesson} isPending={mutation.isPending} onAction={requestAction} />
-            </li>
+      <Tabs.Root value={status} onValueChange={(value) => { setStatus(value as CatalogStatus); setPage(0); }}
+        activationMode="manual" className="space-y-6">
+        <Tabs.List className="flex flex-wrap gap-2" aria-label="Trạng thái bài nghe">
+          {tabs.map((tab) => (
+            <Tabs.Trigger asChild key={tab.status} value={tab.status}>
+              <Button variant={status === tab.status ? 'primary' : 'outline'}>{tab.label}</Button>
+            </Tabs.Trigger>
           ))}
-        </ul>
-      </CatalogResults>
+        </Tabs.List>
+        {tabs.map((tab) => (
+          <Tabs.Content key={tab.status} value={tab.status}>
+            {status === tab.status && (
+              <CatalogResults data={query.data} isLoading={query.isLoading} isError={query.isError} error={query.error}
+                refetch={() => void query.refetch()} onPageChange={setPage}
+                emptyTitle="Chưa có bài nghe ở trạng thái này" emptyDescription="Hãy đổi phạm vi hoặc chọn trạng thái khác.">
+                <ul className="space-y-4">
+                  {query.data?.items.map((lesson) => (
+                    <li key={lesson.id}>
+                      <TeacherLessonCard lesson={lesson} isPending={mutation.isPending} onAction={requestAction} />
+                    </li>
+                  ))}
+                </ul>
+              </CatalogResults>
+            )}
+          </Tabs.Content>
+        ))}
+      </Tabs.Root>
       <CatalogLifecycleDialog action={confirmation?.action} title={confirmation?.lesson.title}
         isPending={mutation.isPending} onClose={() => { if (!mutation.isPending) setConfirmation(null); }}
         onConfirm={() => { if (confirmation) mutation.mutate(confirmation); }} />
@@ -133,9 +154,9 @@ function TeacherListeningContent() {
 }
 
 function TeacherLessonCard({ lesson, isPending, onAction }: {
-  lesson: CatalogLessonDetail;
+  lesson: TeacherLesson;
   isPending: boolean;
-  onAction: (action: CatalogAction, lesson: CatalogLessonDetail) => void;
+  onAction: (action: CatalogAction, lesson: TeacherLesson) => void;
 }) {
   const { status, id, title, topic, level, updatedAt } = lesson;
   const statusLabel = status === 'TAKEN_DOWN' ? 'Bị quản trị viên gỡ' : tabs.find((tab) => tab.status === status)?.label;
@@ -150,7 +171,7 @@ function TeacherLessonCard({ lesson, isPending, onAction }: {
         <CatalogLessonBadges {...lesson} />
         <p className="text-xs text-ink-muted">Cập nhật <time dateTime={updatedAt}>{formatListeningDate(updatedAt)}</time></p>
       </CardHeader>
-      <CardContent className="space-y-2">
+      {lesson.scope === 'CATALOG' && <CardContent className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {(status === 'DRAFT' || status === 'PUBLISHED') && (
             <Link className="inline-flex h-8 items-center rounded-md border border-border bg-surface px-3 text-xs font-bold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -165,7 +186,7 @@ function TeacherLessonCard({ lesson, isPending, onAction }: {
           <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={() => onAction('delete', lesson)}>Xóa</Button>
         </div>
         {status === 'DRAFT' && isMissingMetadata && <p className="text-xs text-ink-muted">Cần chọn chủ đề và trình độ trước khi xuất bản.</p>}
-      </CardContent>
+      </CardContent>}
     </Card>
   );
 }
