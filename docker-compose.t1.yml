@@ -1,0 +1,17 @@
+name: toeic-t1
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:55433:5432"]
+    environment:
+      POSTGRES_USER: t1
+      POSTGRES_PASSWORD: ${T1_POSTGRES_PASSWORD:?Run scripts/t1/pg}
+    tmpfs: ["/var/lib/postgresql/data:size=256m"]
+    volumes:
+      - ./scripts/t1/init.sql:/docker-entrypoint-initdb.d/10-t1.sql:ro
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "t1"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
