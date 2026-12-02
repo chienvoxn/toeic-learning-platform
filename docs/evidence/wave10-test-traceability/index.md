@@ -45,9 +45,6 @@ Worker Codex · T1-1 · baseline `ae7e18cd0ed03d6fae45fb2fd83eaa89d252fc8e`. Ph�
   - Compose `config-check`: **PASS**.
   - Gateway `nginx -t` cục bộ: **NOT_RUN** (thiếu image `nginx:1.27-alpine`, chưa được phép pull; có CI `Validate Gateway Nginx configuration` PASS).
 - **P3 (`toeic-e2e` Full, `http://127.0.0.1:18088`)**:
-  - `tests/smoke.py --local`: **PASS** (10/10).
-  - `tests/test_quota_concurrency.py --local`: **PASS**.
-  - `tests/test_concurrent_submit.py --local`: **FAIL** (exit 2, lỗi preflight Compose thiếu `DB_PASSWORD`).
-  - `tests/test_fault_injection.py --local`: **FAIL** (exit 1, lỗi preflight Compose thiếu `DB_PASSWORD`).
-  - `tests/listening_runtime_smoke.py --local`: **PASS** (30/30 R01–R30 với stdout mặc định cp1258; đóng finding `T1-2-P3-01`).
+  - `TOEIC_E2E=1 python -B tests/_compose.py`: **PASS 15/15** (`smoke.py` 10/10, `test_quota_concurrency.py` 2/2, `test_concurrent_submit.py` `QA-02` 1/1, `test_fault_injection.py` `A`/`B` 2/2).
+  - `tests/listening_runtime_smoke.py --local --base-url http://127.0.0.1:18088`: **PASS** (30/30 R01–R30 với stdout mặc định cp1258; đóng finding `T1-2-P3-01`).
 - **Ngoài phạm vi T1 (chuyển T2)**: YouTube thật, `FE-A11Y` (contrast), `FE-RESPONSIVE` (layout).
