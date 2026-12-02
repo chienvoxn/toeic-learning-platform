@@ -75,6 +75,6 @@ import org.springframework.transaction.annotation.Transactional;
 
  private void lockRoleChanges() {
   // Serialize admin writes before reading roles so concurrent demotions cannot remove every admin.
-  jdbc.queryForObject("SELECT role_code FROM identity_roles WHERE role_code='ADMIN' FOR NO KEY UPDATE", String.class);
+  jdbc.queryForObject("SELECT code FROM identity_roles WHERE code='ADMIN' FOR NO KEY UPDATE", String.class);
  }
 }

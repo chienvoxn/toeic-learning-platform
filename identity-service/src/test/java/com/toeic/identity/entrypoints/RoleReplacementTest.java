@@ -53,6 +53,9 @@ class RoleReplacementTest {
       .andExpect(jsonPath("$.roles.length()").value(1))
       .andExpect(jsonPath("$.roles[0]").value("LEARNER"));
   assertEquals(Set.of("LEARNER"), roles);
+  var writes = inOrder(jdbc);
+  writes.verify(jdbc).queryForObject("SELECT code FROM identity_roles WHERE code='ADMIN' FOR NO KEY UPDATE", String.class);
+  writes.verify(jdbc).update(REMOVE_OTHER_ROLES, target, "LEARNER");
  }
 
  @Test
