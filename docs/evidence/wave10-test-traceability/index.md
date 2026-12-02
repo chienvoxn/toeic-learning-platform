@@ -43,7 +43,7 @@ Worker Codex · T1-1 · baseline `ae7e18cd0ed03d6fae45fb2fd83eaa89d252fc8e`. Ph�
   - Frontend (`frontend/`): **PASS** (48 files, 416 tests, typecheck, lint, build).
   - Node legacy (`web/app.js`, `tests/*.test.cjs`): **PASS** (10/10, 29/29, 9/9).
   - Compose `config-check`: **PASS**.
-  - Gateway `nginx -t` cục bộ: **NOT_RUN** (thiếu image `nginx:1.27-alpine`, chưa được phép pull; có CI `Validate Gateway Nginx configuration` PASS).
+  - Gateway `nginx -t` cục bộ: **PASS** (exit 0, `syntax is ok`, `test is successful`, `nginx@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10`; CI `Validate Gateway Nginx configuration` PASS).
 - **P3 (`toeic-e2e` Full, `http://127.0.0.1:18088`)**:
   - `TOEIC_E2E=1 python -B tests/_compose.py`: **PASS 15/15** (`smoke.py` 10/10, `test_quota_concurrency.py` 2/2, `test_concurrent_submit.py` `QA-02` 1/1, `test_fault_injection.py` `A`/`B` 2/2).
   - `tests/listening_runtime_smoke.py --local --base-url http://127.0.0.1:18088`: **PASS** (30/30 R01–R30 với stdout mặc định cp1258; đóng finding `T1-2-P3-01`).
