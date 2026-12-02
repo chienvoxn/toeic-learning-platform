@@ -133,7 +133,8 @@ class ListeningModerationDatabaseIntegrationTest {
         var auth = new TokenService(jwtSecret, JSON);
         teacherJwt = auth.issue(owner, "TEACHER");
         learnerJwt = learnerToken();
-        adminJwt = auth.issue(admin, "ADMIN");
+        adminJwt = issueWithPermissions(admin, "ADMIN",
+                List.of("rbac:manage", "content:write", "assessment:submit", "interaction:write", "membership:read"));
 
         settings = new MediaSettings(
                 new Limits(2, 1024, 2048),
@@ -162,6 +163,28 @@ class ListeningModerationDatabaseIntegrationTest {
                         new AdminListeningController(auth, moderationService))
                 .setControllerAdvice(new ListeningErrors())
                 .build();
+    }
+
+    private String issueWithPermissions(UUID userId, String role, List<String> permissions) throws Exception {
+        var json = new tools.jackson.databind.ObjectMapper();
+        String header = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(json.writeValueAsBytes(java.util.Map.of("alg", "HS256", "typ", "JWT")));
+        long now = Instant.now().getEpochSecond();
+        var claims = new java.util.LinkedHashMap<String, Object>();
+        claims.put("iss", "toeic-identity");
+        claims.put("aud", "toeic-services");
+        claims.put("sub", userId.toString());
+        claims.put("roles", List.of(role));
+        claims.put("permissions", permissions);
+        claims.put("iat", now);
+        claims.put("exp", now + 1800);
+        String body = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.writeValueAsBytes(claims));
+        String data = header + "." + body;
+        var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        String sig = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        return data + "." + sig;
     }
 
     @Test
