@@ -36,6 +36,7 @@ import com.toeic.content.listening.entrypoints.LessonController;
 import com.toeic.content.listening.entrypoints.ListeningErrors;
 import com.toeic.content.listening.entrypoints.ListeningUploadFilter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -305,6 +306,52 @@ class ListeningExerciseDatabaseIntegrationTest {
     }
 
     @Test
+    void deniedExerciseWritesPreserveVersionAndQuestionRows() throws Exception {
+        UUID id = lesson("CATALOG", "DRAFT");
+        var original = body(replace(id, teacher, payload(0, List.of(question(1, "Original"))))
+                .andExpect(status().isOk()));
+        String change = payload(1, List.of(question(1, "Must not be saved")));
+        error(replace(id, null, change), 401, "UNAUTHORIZED");
+        error(replace(id, signedToken("TEACHER", List.of(), false), change), 403, "FORBIDDEN");
+        error(replace(id, signedToken("ADMIN", List.of(), false), change), 403, "FORBIDDEN");
+        for (String role : List.of("LEARNER", "TEACHER", "ADMIN")) {
+            error(replace(id, bearer(other, role), change), 404, "NOT_FOUND");
+        }
+        assertThat(body(read(id, teacher).andExpect(status().isOk()))).isEqualTo(original);
+        assertThat(lessons.exerciseQuestionCount(id)).isEqualTo(1);
+        assertThat(lessons.findById(id, false).orElseThrow().version()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsOversizedBodyWithExpiredJwtWithoutChangingSavedExercise() throws Exception {
+        UUID id = lesson("CATALOG", "DRAFT");
+        var original = body(replace(id, teacher, payload(0, List.of(question(1, "Original"))))
+                .andExpect(status().isOk()));
+        String expired = signedToken("TEACHER", List.of("content:write"), true);
+        error(replace(id, expired, new byte[BODY_LIMIT + 1]), 401, "UNAUTHORIZED")
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        assertThat(body(read(id, teacher).andExpect(status().isOk()))).isEqualTo(original);
+        assertThat(lessons.exerciseQuestionCount(id)).isEqualTo(1);
+        assertThat(lessons.findById(id, false).orElseThrow().version()).isEqualTo(1);
+    }
+
+    @Test
+    void sensitiveExerciseReadAndSnapshotErrorsHaveNoStore() throws Exception {
+        UUID id = lesson("CATALOG", "DRAFT");
+        error(mvc.perform(get(LESSONS + "/{id}/exercises", id)), 401, "UNAUTHORIZED")
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        error(read(id, learnerOwner), 403, "FORBIDDEN")
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        error(read(id, bearer(other, "TEACHER")), 404, "NOT_FOUND")
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        error(snapshot(id, signingKey()), 403, "FORBIDDEN")
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        error(mvc.perform(get(BASE + "/internal/lessons/not-a-uuid/exercise-snapshot")
+                .header("X-Service-Key", serviceKey)), 400, INVALID)
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+    }
+
+    @Test
     void simultaneousReplacementsCommitExactlyOneCompleteSet() throws Exception {
         UUID id = lesson("CATALOG", "DRAFT");
         var start = new CyclicBarrier(2);
@@ -427,6 +474,26 @@ class ListeningExerciseDatabaseIntegrationTest {
         unavailable(lesson("CATALOG", "PUBLISHED"));
         unavailable(lesson("PRIVATE", "PUBLISHED"));
         unavailable(UUID.randomUUID());
+    }
+
+    @Test
+    void internalAccessAndSnapshotMatchSharedGoldenFixtures() throws Exception {
+        UUID id = lesson("CATALOG", "DRAFT");
+        var savedQuestion = question(1, "Where is the meeting?")
+                .put("correctChoice", "D").put("explanation", "Listen for the location.")
+                .put("startMs", 100).put("endMs", 200);
+        ((ObjectNode) savedQuestion.path("options")).put("D", "Fourth");
+        replace(id, teacher, payload(0, List.of(savedQuestion))).andExpect(status().isOk());
+        jdbc.update("UPDATE listening_exercise_questions SET question_id = ? WHERE lesson_id = ?",
+                UUID.fromString("00000000-0000-4000-8000-000000000001"), id);
+        action(id, "publish", 1).andExpect(status().isOk());
+
+        Path fixtures = Path.of("..", "tests", "fixtures", "listening", "internal");
+        var access = body(mvc.perform(get(BASE + "/internal/lessons/{id}/access", id)
+                .param("userId", other.toString()).header("X-Service-Key", serviceKey)).andExpect(status().isOk()));
+        assertThat(access).isEqualTo(JSON.readTree(Files.readString(fixtures.resolve("access.json"))));
+        assertThat(body(snapshot(id, serviceKey).andExpect(status().isOk())))
+                .isEqualTo(JSON.readTree(Files.readString(fixtures.resolve("exercise-snapshot.json"))));
     }
 
     @Test

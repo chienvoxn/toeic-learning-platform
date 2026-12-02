@@ -188,6 +188,35 @@ class ListeningModerationDatabaseIntegrationTest {
     }
 
     @Test
+    void adminWritesRejectNonAdminOwnerAndOtherRolesWithoutChangingDatabase() throws Exception {
+        String lessonId = createLesson(teacherJwt, "CATALOG", "Moderation target", "YOUTUBE", null, YOUTUBE_URL);
+        UUID id = UUID.fromString(lessonId);
+        var initial = jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id);
+        var usage = jdbc.queryForList("SELECT * FROM listening_user_usage");
+        var auth = new TokenService(jwtSecret, JSON);
+        for (String token : java.util.Arrays.asList(null, learnerJwt, teacherJwt, auth.issue(learner, "TEACHER"))) {
+            int expected = token == null ? 401 : 403;
+            var requests = List.of(
+                    post(ADMIN + "/lessons/" + id + "/takedown").contentType("application/json")
+                            .content("{\"version\":0,\"reasonCode\":\"ABUSE\"}"),
+                    post(ADMIN + "/lessons/" + id + "/restore").contentType("application/json")
+                            .content("{\"version\":0}"),
+                    put(ADMIN + "/users/" + learner + "/quota").contentType("application/json")
+                            .content("{\"maxVideos\":3}"));
+            for (var request : requests) {
+                if (token != null) {
+                    request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                }
+                mvc.perform(request).andExpect(status().is(expected));
+                assertThat(jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id))
+                        .isEqualTo(initial);
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_moderation_log", Long.class)).isZero();
+                assertThat(jdbc.queryForList("SELECT * FROM listening_user_usage")).isEqualTo(usage);
+            }
+        }
+    }
+
+    @Test
     void adminEndpointsRequireAuthAndRbacManage() throws Exception {
         UUID anyId = UUID.randomUUID();
         for (var request : adminRequests(anyId)) {

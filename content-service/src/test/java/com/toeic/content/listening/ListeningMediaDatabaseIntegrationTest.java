@@ -44,6 +44,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.flywaydb.core.Flyway;
@@ -59,6 +60,7 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -151,7 +153,7 @@ class ListeningMediaDatabaseIntegrationTest {
     void acceptsValidFiveMibUploadAndProvidesQuotaStatusAndList() throws Exception {
         // AT-M01, AT-M09
         byte[] bytes = mp4(5 * (int) MIB);
-        var response = reserveHttp(ownerJwt, bytes.length, "../../etc/sample.mp4");
+        var response = reserveHttp(ownerJwt, bytes.length, "../../etc/passwd.mp4");
         assertThat(response.getStatus()).isEqualTo(201);
         var reservation = json(response);
         assertThat(reservation.path("maxBytes").asLong()).isEqualTo(bytes.length);
@@ -164,14 +166,86 @@ class ListeningMediaDatabaseIntegrationTest {
                 .andExpect(jsonPath("$.sizeBytes").value(bytes.length)).andExpect(jsonPath("$.faststart").value(true));
         assertThat(usage()).isEqualTo(new Usage(1, bytes.length));
         assertThat(Files.size(finalPath(record(id)))).isEqualTo(bytes.length);
+        assertThat(record(id).originalName()).isEqualTo("passwd.mp4");
+        assertThat(root.resolve("../../etc/passwd.mp4").normalize()).doesNotExist();
+        try (var paths = Files.walk(root)) {
+            assertThat(paths.filter(Files::isRegularFile).toList()).containsExactly(finalPath(record(id)));
+        }
         mvc.perform(get(mediaUrl(id)).header(HttpHeaders.AUTHORIZATION, ownerJwt)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.originalName").value("sample.mp4")).andExpect(jsonPath("$.storageKey").doesNotExist())
+                .andExpect(jsonPath("$.originalName").value("passwd.mp4")).andExpect(jsonPath("$.storageKey").doesNotExist())
                 .andExpect(jsonPath("$.sha256").doesNotExist()).andExpect(jsonPath("$.ownerUserId").doesNotExist());
         mvc.perform(get(BASE + "/quota").header(HttpHeaders.AUTHORIZATION, ownerJwt)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.usage.usedBytes").value(bytes.length)).andExpect(jsonPath("$.limits.maxVideos").value(3));
         mvc.perform(get(BASE + "/media/mine").header(HttpHeaders.AUTHORIZATION, ownerJwt)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.size").value(20))
                 .andExpect(jsonPath("$.items[0].mediaId").value(id.toString()));
+    }
+
+    @Test
+    void teacherAndAdminCanReserveOneHundredFiftyMibAtTeacherQuota() throws Exception {
+        for (String role : List.of("TEACHER", "ADMIN")) {
+            UUID subject = UUID.randomUUID();
+            String token = mediaWriter(subject, role);
+            long requested = 150 * MIB;
+            var response = reserveHttp(token, requested);
+            assertThat(response.getStatus()).as(role).isEqualTo(201);
+            UUID id = UUID.fromString(json(response).path("mediaId").asText());
+            assertThat(record(id).owner()).isEqualTo(subject);
+            assertThat(record(id).status()).isEqualTo(Status.RESERVED);
+            assertThat(repository.account(subject).usage()).isEqualTo(new Usage(1, requested));
+            mvc.perform(get(BASE + "/quota").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.limits.maxFileBytes").value(200 * MIB))
+                    .andExpect(jsonPath("$.limits.maxVideos").value(20));
+        }
+    }
+
+    @Test
+    void mediaWriteRoutesEnforceRoleAndOwnershipWithoutChangingDeniedRows() throws Exception {
+        byte[] bytes = mp4(32);
+        assertThat(reserveHttp(null, bytes.length).getStatus()).isEqualTo(401);
+        assertThat(reserveHttp(bearer(List.of()), bytes.length).getStatus()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_media", Long.class)).isZero();
+        for (String role : List.of("LEARNER", "TEACHER", "ADMIN")) {
+            UUID subject = UUID.randomUUID();
+            String token = mediaWriter(subject, role);
+            var response = reserveHttp(token, bytes.length);
+            assertThat(response.getStatus()).as(role).isEqualTo(201);
+            UUID id = UUID.fromString(json(response).path("mediaId").asText());
+            var reserved = record(id);
+            mvc.perform(put(uploadUrl(id)).content(bytes)).andExpect(status().isUnauthorized());
+            assertDeniedMediaWritesLeaveState(reserved, subject, bytes.length, false);
+            for (String otherRole : List.of("LEARNER", "TEACHER", "ADMIN")) {
+                String foreignToken = mediaWriter(OTHER, otherRole);
+                mvc.perform(put(uploadUrl(id)).header(HttpHeaders.AUTHORIZATION, foreignToken).content(bytes))
+                        .andExpect(status().isNotFound());
+                assertDeniedMediaWritesLeaveState(reserved, subject, bytes.length, false);
+            }
+            mvc.perform(put(uploadUrl(id)).header(HttpHeaders.AUTHORIZATION, token).content(bytes))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"));
+            var ready = record(id);
+            mvc.perform(delete(mediaUrl(id))).andExpect(status().isUnauthorized());
+            assertDeniedMediaWritesLeaveState(ready, subject, bytes.length, true);
+            for (String otherRole : List.of("LEARNER", "TEACHER", "ADMIN")) {
+                mvc.perform(delete(mediaUrl(id)).header(HttpHeaders.AUTHORIZATION,
+                                mediaWriter(OTHER, otherRole)))
+                        .andExpect(status().isNotFound());
+                assertDeniedMediaWritesLeaveState(ready, subject, bytes.length, true);
+            }
+            mvc.perform(delete(mediaUrl(id)).header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isNoContent());
+            assertThat(record(id).status()).isEqualTo(Status.DELETED);
+            assertThat(repository.account(subject).usage()).isEqualTo(new Usage(0, 0));
+            assertThat(finalPath(ready)).doesNotExist();
+        }
+    }
+
+    private void assertDeniedMediaWritesLeaveState(MediaRecord expected, UUID subject, int bytes, boolean ready) {
+        assertThat(record(expected.id())).isEqualTo(expected);
+        assertThat(repository.account(subject).usage()).isEqualTo(new Usage(1, bytes));
+        assertThat(repository.account(OTHER).usage()).isEqualTo(new Usage(0, 0));
+        assertThat(partPath(expected)).doesNotExist();
+        assertThat(Files.exists(finalPath(expected))).isEqualTo(ready);
     }
 
     @Test
@@ -461,6 +535,7 @@ class ListeningMediaDatabaseIntegrationTest {
         Cookie token = playbackCookie(ready.id());
         mvc.perform(delete(mediaUrl(ready.id())).header(HttpHeaders.AUTHORIZATION, ownerJwt))
                 .andExpect(status().isNoContent());
+        assertThat(record(ready.id()).status()).isEqualTo(Status.DELETED);
         assertThat(record(ready.id()).purgedAt()).isNotNull();
         assertThat(finalPath(ready)).doesNotExist();
         assertThat(usage()).isEqualTo(new Usage(0, 0));
@@ -539,6 +614,99 @@ class ListeningMediaDatabaseIntegrationTest {
         assertThat(usage()).isEqualTo(new Usage(0, 0));
         assertThat(partPath(reservation)).doesNotExist();
         assertThat(finalPath(reservation)).doesNotExist();
+    }
+
+    @Test
+    void uploadWinsAfterSweeperSelectsStaleCandidate() throws Exception {
+        raceUploadCompletionAndSweep(true);
+    }
+
+    @Test
+    void sweepWinsBeforeUploadCanLockForCompletion() throws Exception {
+        raceUploadCompletionAndSweep(false);
+    }
+
+    private void raceUploadCompletionAndSweep(boolean uploadWins) throws Exception {
+        CountDownLatch completionReached = new CountDownLatch(1);
+        CountDownLatch candidateSelected = new CountDownLatch(1);
+        CountDownLatch allowCompletion = new CountDownLatch(1);
+        CountDownLatch allowSweep = new CountDownLatch(1);
+        AtomicInteger uploadRowLocks = new AtomicInteger();
+        var uploadJdbc = new JdbcTemplate(dataSource) {
+            @Override
+            public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+                if (sql.equals("SELECT * FROM listening_media WHERE media_id = ? FOR UPDATE")
+                        && uploadRowLocks.incrementAndGet() == 2) {
+                    completionReached.countDown();
+                    await(allowCompletion);
+                }
+                return super.query(sql, mapper, args);
+            }
+        };
+        var sweepJdbc = new JdbcTemplate(dataSource) {
+            @Override
+            public <T> List<T> queryForList(String sql, Class<T> type, Object... args) {
+                List<T> result = super.queryForList(sql, type, args);
+                if (sql.contains("heartbeat_at < ?") && !result.isEmpty()) {
+                    candidateSelected.countDown();
+                    await(allowSweep);
+                }
+                return result;
+            }
+        };
+        storage = new DiskMediaStorage(root);
+        var settings = new MediaSettings(new Limits(3, 100 * MIB, 300 * MIB),
+                new Limits(20, 200 * MIB, 2048 * MIB), CAP, 0, Duration.ofMinutes(30), PLAYBACK_TTL,
+                Duration.ofSeconds(10), Duration.ofSeconds(120), 5, 20);
+        var uploader = new MediaService(new JdbcMediaRepository(uploadJdbc), storage, lessons, settings,
+                new TransactionTemplate(new DataSourceTransactionManager(dataSource)), clock);
+        var sweeper = new MediaService(new JdbcMediaRepository(sweepJdbc), storage, lessons, settings,
+                new TransactionTemplate(new DataSourceTransactionManager(dataSource)), clock);
+        var uploadMvc = MockMvcBuilders.standaloneSetup(new ListeningController(auth, uploader,
+                        new MediaPlayback(uploader, repository, lessons),
+                        new PlaybackToken(secret, JSON, clock, PLAYBACK_TTL), storage, settings))
+                .addFilters(new ListeningUploadFilter()).setControllerAdvice(new ListeningErrors()).build();
+        byte[] bytes = mp4(32);
+        var reservation = uploader.reserve(OWNER, Tier.LEARNER, "race.mp4", bytes.length, "video/mp4").media();
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var uploading = pool.submit(() -> uploadMvc.perform(put(uploadUrl(reservation.id()))
+                    .header(HttpHeaders.AUTHORIZATION, ownerJwt).content(bytes)));
+            try {
+                await(completionReached);
+                clock.advance(Duration.ofSeconds(121));
+                var sweeping = pool.submit(sweeper::sweep);
+                await(candidateSelected);
+                if (uploadWins) {
+                    allowCompletion.countDown();
+                    uploading.get(10, TimeUnit.SECONDS).andExpect(status().isOk())
+                            .andExpect(jsonPath("$.status").value("READY"));
+                    allowSweep.countDown();
+                    sweeping.get(10, TimeUnit.SECONDS);
+                } else {
+                    allowSweep.countDown();
+                    sweeping.get(10, TimeUnit.SECONDS);
+                    allowCompletion.countDown();
+                    uploading.get(10, TimeUnit.SECONDS).andExpect(status().isGone())
+                            .andExpect(jsonPath("$.code").value("RESERVATION_EXPIRED"));
+                }
+            } finally {
+                allowCompletion.countDown();
+                allowSweep.countDown();
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_media", Long.class)).isEqualTo(1L);
+        assertThat(partPath(reservation)).doesNotExist();
+        if (uploadWins) {
+            assertThat(record(reservation.id()).status()).isEqualTo(Status.READY);
+            assertThat(usage()).isEqualTo(new Usage(1, bytes.length));
+            assertThat(Files.readAllBytes(finalPath(reservation))).isEqualTo(bytes);
+        } else {
+            assertThat(record(reservation.id()).status()).isEqualTo(Status.EXPIRED);
+            assertThat(record(reservation.id()).purgedAt()).isNotNull();
+            assertThat(usage()).isEqualTo(new Usage(0, 0));
+            assertThat(finalPath(reservation)).doesNotExist();
+        }
     }
 
     @Test
@@ -624,7 +792,7 @@ class ListeningMediaDatabaseIntegrationTest {
     }
 
     @Test
-    void startupRecoveryExpiresCrashedUploadButLeavesOrphanPart() throws Exception {
+    void startupRecoveryExpiresCrashedUploadButLeavesOrphanPart(CapturedOutput output) throws Exception {
         // AT-M28
         MediaRecord uploading = interruptedByCrash(32);
         jdbc.update("UPDATE listening_media SET heartbeat_at = '2000-01-01T00:00:00Z' WHERE media_id = ?", uploading.id());
@@ -639,6 +807,7 @@ class ListeningMediaDatabaseIntegrationTest {
             assertThat(usage()).isEqualTo(new Usage(0, 0));
             assertThat(partPath(uploading)).doesNotExist();
             assertThat(orphan).exists();
+            assertThat(output.getAll()).contains("Orphaned Listening media part is older than 24 hours");
         }
     }
 
@@ -680,13 +849,32 @@ class ListeningMediaDatabaseIntegrationTest {
         mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "bytes=2048-"))
                 .andExpect(status().isRequestedRangeNotSatisfiable())
                 .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes */2048"));
-        mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "bytes=0-1,4-8"))
-                .andExpect(status().isRequestedRangeNotSatisfiable());
+        mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "bytes=0-10,20-30"))
+                .andExpect(status().isRequestedRangeNotSatisfiable())
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes */2048"));
         mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "abc"))
                 .andExpect(status().isOk()).andExpect(content().bytes(bytes));
-        mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "bytes=0-1").header(HttpHeaders.IF_RANGE, "old"))
-                .andExpect(status().isOk()).andExpect(content().bytes(bytes));
+        mvc.perform(get(url).cookie(cookie).header(HttpHeaders.RANGE, "bytes=0-1").header(HttpHeaders.IF_RANGE, "\"old\""))
+                .andExpect(status().isOk()).andExpect(content().bytes(bytes))
+                .andExpect(header().doesNotExist(HttpHeaders.CONTENT_RANGE))
+                .andExpect(header().string(HttpHeaders.CONTENT_LENGTH, Integer.toString(bytes.length)));
         assertThat(output.getAll()).doesNotContain(cookie.getValue(), secret);
+    }
+
+    @Test
+    void streamsMp4ContainingHtmlWithSandboxAndNoSniff() throws Exception {
+        byte[] bytes = mp4(2048);
+        byte[] html = "<html><body>Listening fixture</body></html>".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(html, 0, bytes, bytes.length - html.length, html.length);
+        var reservation = reserve(bytes.length);
+        mvc.perform(put(uploadUrl(reservation.id())).header(HttpHeaders.AUTHORIZATION, ownerJwt).content(bytes))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"));
+
+        mvc.perform(get(mediaUrl(reservation.id()) + "/stream").cookie(playbackCookie(reservation.id())))
+                .andExpect(status().isOk()).andExpect(content().bytes(bytes))
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "video/mp4"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Security-Policy", "sandbox; default-src 'none'"));
     }
 
     @Test
@@ -906,9 +1094,18 @@ class ListeningMediaDatabaseIntegrationTest {
     }
 
     private String bearer(List<String> permissions) throws Exception {
+        return learnerBearer(OWNER, permissions);
+    }
+
+    private String mediaWriter(UUID subject, String role) throws Exception {
+        return role.equals("LEARNER") ? learnerBearer(subject, List.of("listening:private:write"))
+                : "Bearer " + auth.issue(subject, role);
+    }
+
+    private String learnerBearer(UUID subject, List<String> permissions) throws Exception {
         long now = Instant.now().getEpochSecond();
         String claims = base64(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity", "aud", "toeic-services",
-                "sub", OWNER.toString(), "roles", List.of("LEARNER"), "permissions", permissions, "iat", now, "exp", now + 1800)));
+                "sub", subject.toString(), "roles", List.of("LEARNER"), "permissions", permissions, "iat", now, "exp", now + 1800)));
         String header = base64(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
         return "Bearer " + sign(header + "." + claims, jwtSecret);
     }
