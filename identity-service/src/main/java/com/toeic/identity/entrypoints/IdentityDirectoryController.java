@@ -68,11 +68,27 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  }
 
  record RoleChange(@NotNull @Pattern(regexp="LEARNER|TEACHER|ADMIN") String role){}
- @PostMapping("/admin/users/{id}/roles") @Transactional
+ @PostMapping("/admin/users/{id}/roles")
  RbacService.Access grantRole(@RequestHeader(value="Authorization",required=false) String header,@PathVariable UUID id,@Valid @RequestBody RoleChange change){
-  if(!tokens.require(header).can("rbac:manage"))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+  requireRoleManager(header);
   if(!repo.existsById(id))throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-  rbac.grant(id,change.role());return rbac.access(id);
+  return rbac.grantRole(id,change.role());
+ }
+
+ @PutMapping("/admin/users/{id}/roles")
+ RbacService.Access replaceRole(@RequestHeader(value="Authorization",required=false) String header,
+                                @PathVariable UUID id,@RequestBody(required=false) RoleChange change){
+  var actor=requireRoleManager(header);
+  if(change==null || change.role()==null || !Set.of("LEARNER","TEACHER","ADMIN").contains(change.role()))
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Select a valid role");
+  if(!repo.existsById(id))throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+  return rbac.replaceRole(actor.userId(),id,change.role());
+ }
+
+ private TokenService.Actor requireRoleManager(String header){
+  var actor=tokens.require(header);
+  if(!actor.permissions().contains("rbac:manage"))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+  return actor;
  }
 
 }

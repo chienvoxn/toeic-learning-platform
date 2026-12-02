@@ -43,4 +43,38 @@ import org.springframework.transaction.annotation.Transactional;
   if(!Set.of("LEARNER","TEACHER","ADMIN").contains(role))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unknown role");
   jdbc.update("INSERT INTO identity_user_roles(user_id,role_code) VALUES (?,?) ON CONFLICT DO NOTHING",userId,role);
  }
+
+ @Transactional
+ public Access grantRole(UUID userId, String role) {
+  lockRoleChanges();
+  grant(userId, role);
+  return access(userId);
+ }
+
+ @Transactional
+ public Access replaceRole(UUID actorId, UUID userId, String role) {
+  lockRoleChanges();
+  var currentRoles = jdbc.queryForList("SELECT role_code FROM identity_user_roles WHERE user_id=?", String.class, userId);
+  if (!"ADMIN".equals(role) && currentRoles.contains("ADMIN")) {
+   if (actorId.equals(userId)) {
+    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot remove your own ADMIN role");
+   }
+   long admins = jdbc.queryForObject("SELECT COUNT(*) FROM identity_user_roles WHERE role_code='ADMIN'", Long.class);
+   if (admins <= 1) {
+    throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot remove the last ADMIN role");
+   }
+  }
+
+  grant(userId, "LEARNER");
+  if (!"LEARNER".equals(role)) {
+   grant(userId, role);
+  }
+  jdbc.update("DELETE FROM identity_user_roles WHERE user_id=? AND role_code NOT IN ('LEARNER',?)", userId, role);
+  return access(userId);
+ }
+
+ private void lockRoleChanges() {
+  // Serialize admin writes before reading roles so concurrent demotions cannot remove every admin.
+  jdbc.queryForObject("SELECT code FROM identity_roles WHERE code='ADMIN' FOR NO KEY UPDATE", String.class);
+ }
 }

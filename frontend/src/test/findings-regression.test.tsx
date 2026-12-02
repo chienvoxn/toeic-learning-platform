@@ -168,7 +168,7 @@ describe('Finding #3 Regression: RoleAssignModal Baseline Submit Behavior', () =
     expect(screen.getByText(/Hệ thống sẽ giữ nguyên và xác nhận lại quyền/i)).toBeInTheDocument();
 
     // Submit button must NOT be disabled (baseline behavior)
-    const submitBtn = screen.getByRole('button', { name: /Xác nhận cấp vai trò TEACHER/i });
+    const submitBtn = screen.getByRole('button', { name: /Xác nhận vai trò TEACHER/i });
     expect(submitBtn).toBeEnabled();
   });
 
@@ -191,7 +191,7 @@ describe('Finding #3 Regression: RoleAssignModal Baseline Submit Behavior', () =
     // Warning banner should disappear
     expect(screen.queryByText(/Lưu ý: Người dùng này đã sở hữu vai trò/i)).not.toBeInTheDocument();
 
-    const submitBtn = screen.getByRole('button', { name: /Xác nhận cấp vai trò ADMIN/i });
+    const submitBtn = screen.getByRole('button', { name: /Xác nhận vai trò ADMIN/i });
     expect(submitBtn).toBeEnabled();
   });
 });
