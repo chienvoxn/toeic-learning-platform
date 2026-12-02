@@ -1,0 +1,20 @@
+{
+  "attemptId": "00000000-0000-4000-8000-000000000101",
+  "status": "IN_PROGRESS",
+  "expiresAt": "2026-12-03T08:00:00Z",
+  "totalQuestions": 1,
+  "questions": [
+    {
+      "position": 1,
+      "prompt": "Where is the meeting?",
+      "options": {
+        "A": "First",
+        "B": "Second",
+        "C": "Third",
+        "D": "Fourth"
+      },
+      "startMs": 100,
+      "endMs": 200
+    }
+  ]
+}

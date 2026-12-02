@@ -1,0 +1,29 @@
+{
+  "attemptId": "00000000-0000-4000-8000-000000000101",
+  "lessonId": "00000000-0000-4000-8000-000000000010",
+  "lessonTitle": "Public Fixture Lesson",
+  "status": "SUBMITTED",
+  "startedAt": "2026-12-02T08:00:00Z",
+  "submittedAt": "2026-12-02T08:05:00Z",
+  "correctCount": 1,
+  "totalQuestions": 1,
+  "scorePercent": 100.0,
+  "questions": [
+    {
+      "position": 1,
+      "prompt": "Where is the meeting?",
+      "options": {
+        "A": "First",
+        "B": "Second",
+        "C": "Third",
+        "D": "Fourth"
+      },
+      "startMs": 100,
+      "endMs": 200,
+      "chosen": "A",
+      "correctChoice": "A",
+      "isCorrect": true,
+      "explanation": "Listen for the location."
+    }
+  ]
+}
