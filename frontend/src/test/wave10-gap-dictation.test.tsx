@@ -5,6 +5,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DictationModePanel } from '@/features/listening/dictation/DictationModePanel';
 import { normalizeDictationText } from '@/features/listening/dictation/dictationScoring';
 import { PlayerAdapter, PlayerErrorEvent, PlayerLifecycleState } from '@/features/listening/player/PlayerAdapter';
+import { getLesson, startLessonPlayback } from '@/api/listening';
+import { ApiError } from '@/types/api';
+
+vi.mock('@/api/listening', async () => {
+  const actual = await vi.importActual<typeof import('@/api/listening')>('@/api/listening');
+  return {
+    ...actual,
+    getLesson: vi.fn(),
+    startLessonPlayback: vi.fn(),
+  };
+});
 
 vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
@@ -138,6 +149,11 @@ describe('Wave 10 GAP — Dictation (AT-X18, AT-X34, AT-X36, DICT-SCOPE, DICT-PR
   it('AT-X36 & DICT-VERSION: invalidates session on 404/410 revalidation, keeps session on 500, and revalidates on window focus', async () => {
     const adapter = createFakeAdapter();
     const onExit = vi.fn();
+    vi.mocked(getLesson)
+      .mockRejectedValueOnce(new ApiError(500, 'Server Error', { code: 'INTERNAL_ERROR', details: null }))
+      .mockResolvedValueOnce({ version: 1 } as never)
+      .mockRejectedValueOnce(new ApiError(410, 'Gone', { code: 'LESSON_UNAVAILABLE', details: null }));
+    vi.mocked(startLessonPlayback).mockResolvedValue({ sourceType: 'UPLOAD' } as never);
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -157,11 +173,26 @@ describe('Wave 10 GAP — Dictation (AT-X18, AT-X34, AT-X36, DICT-SCOPE, DICT-PR
       </QueryClientProvider>,
     );
 
-    // 1. Adapter error -> session terminates with clear message
+    // 1. Adapter error -> 500 revalidation -> session stays alive
     await act(async () => {
       adapter.emitError({ source: 'UPLOAD', message: 'Decode error', recoverable: true });
     });
+    await waitFor(() => expect(getLesson).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Phiên chép chính tả đã kết thúc/i)).toBeNull();
+
+    // 2. Window focus -> 200 (version unchanged) -> session stays alive
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(getLesson).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Phiên chép chính tả đã kết thúc/i)).toBeNull();
+
+    // 3. Window focus -> 410 revalidation -> session terminates
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
     await waitFor(() => {
+      expect(getLesson).toHaveBeenCalledTimes(3);
       expect(screen.getByText(/Phiên chép chính tả đã kết thúc/i)).toBeTruthy();
     });
   });
