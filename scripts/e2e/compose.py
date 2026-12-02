@@ -1,0 +1,569 @@
+"""Shared implementation of the two local E2E entry points (Python 3.9+)."""
+import argparse
+import contextlib
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from uuid import UUID, uuid4
+
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT = "toeic-e2e"
+GATEWAY = "http://127.0.0.1:18088"
+IMAGE = "toeic-gateway:e2e"
+FULL = ("identity", "content", "interaction", "assessment", "membership", "vocabulary")
+MINIMAL = FULL[:3]
+SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
+               "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
+FIXED = {"GATEWAY_PORT": "18088", "RABBIT_UI_PORT": "15673", "LISTENING_ENABLED": "true",
+         "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic"}
+OS_KEYS = ("PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOME", "TEMP", "TMP",
+           "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY",
+           "DOCKER_CERT_PATH", "PROGRAMDATA", "LOCALAPPDATA", "APPDATA", "PATHEXT", "ProgramFiles", "ProgramW6432",
+           "ProgramFiles(x86)", "ComSpec", "SystemDrive")
+ROUTES = (
+    ("/ms/v1/identity/me", 401),
+    ("/ms/v1/contents/quizzes", 200),
+    ("/api/v1/interactions/listening/progress/me", 401),
+    ("/ms/v1/attempts", 401),
+    ("/api/v1/memberships/me", 401),
+    ("/ms/v1/vocabulary/decks", 401),
+)
+MOUNTS = {
+    **{f"{name}-db": {"/var/lib/postgresql/data": f"{name}_data"} for name in FULL},
+    "rabbitmq": {"/var/lib/rabbitmq": "rabbit_data"},
+    "content-service": {"/var/toeic/media": "content_media", "/var/toeic/listening": "listening_media"},
+}
+PORTS = {"gateway": ("8088", "18088"), "rabbitmq": ("15672", "15673")}
+
+
+class RejectRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = build_opener(ProxyHandler({}), RejectRedirect())
+
+
+class Rejected(Exception):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise Rejected(message)
+
+
+def safe_write(path, value):
+    temporary = path.with_name(path.name + "." + uuid4().hex)
+    try:
+        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+                       "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(value)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def locked(directory):
+    with (directory / "e2e.lock").open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Rejected("Another E2E operation holds the lock.") from None
+        yield
+
+
+def private_directory():
+    parent = Path(os.environ["LOCALAPPDATA"]) if os.name == "nt" else Path.home()
+    directory = parent / ("toeic-e2e" if os.name == "nt" else ".toeic-e2e")
+    require(directory.resolve() == directory.absolute() and ROOT not in directory.resolve().parents,
+            "E2E directory must be outside the checkout and must not be redirected.")
+    directory.mkdir(mode=0o700, exist_ok=True)
+    if os.name == "nt":
+        result = subprocess.run(["whoami.exe", "/user", "/fo", "csv", "/nh"],
+                                capture_output=True, text=True, check=True)
+        sid = re.search(r"S-1-[\d-]+", result.stdout)
+        require(sid, "Could not identify the current Windows user.")
+        # Reset inherited permissions before writing secrets. Verify explicit ACLs below.
+        result = subprocess.run(["icacls.exe", str(directory), "/inheritance:r", "/grant:r",
+                                 f"*{sid.group()}:(OI)(CI)F"], capture_output=True)
+        require(result.returncode == 0, "Could not protect the E2E directory.")
+        acl_script = ("$ErrorActionPreference='Stop'; "
+                      "$acl=Get-Acl -LiteralPath $env:TOEIC_E2E_ACL_PATH; "
+                      "$rules=$acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]); "
+                      "if (!$acl.AreAccessRulesProtected -or !$rules -or "
+                      "($rules | Where-Object { $_.IdentityReference.Value -ne $env:TOEIC_E2E_ACL_SID })) {exit 1}")
+        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", acl_script],
+                                env={**os.environ, "TOEIC_E2E_ACL_PATH": str(directory),
+                                     "TOEIC_E2E_ACL_SID": sid.group()}, capture_output=True)
+        require(result.returncode == 0, "E2E directory has unexpected Windows permissions.")
+    else:
+        directory.chmod(0o700)
+    return directory
+
+
+def validate_config(config, env):
+    require(config["name"] == PROJECT, "Wrong Compose project.")
+    services = config["services"]
+    require(set(services) == {"gateway", "rabbitmq"} |
+            {f"{name}-{kind}" for name in FULL for kind in ("service", "db")},
+            "Unexpected service list.")
+    require(services["gateway"]["image"] == IMAGE, "Wrong gateway image.")
+    declared_volumes = {volume for mounts in MOUNTS.values() for volume in mounts.values()}
+    require(set(config["volumes"]) == declared_volumes, "Unexpected volume list.")
+    for key, volume in config["volumes"].items():
+        require(volume["name"] == f"{PROJECT}_{key}" and not volume.get("external")
+                and not volume.get("driver_opts"), "Wrong volume definition.")
+    require(set(config["networks"]) == {"default"} and
+            config["networks"]["default"]["name"] == f"{PROJECT}_default" and
+            not config["networks"]["default"].get("external"), "Wrong Compose network.")
+    for name, service in services.items():
+        ports = [(str(p["target"]), str(p["published"]), p.get("host_ip"), p["protocol"])
+                 for p in service.get("ports", [])]
+        expected_ports = [(*PORTS[name], "127.0.0.1", "tcp")] if name in PORTS else []
+        require(ports == expected_ports, f"Wrong port mapping for {name}.")
+        mounts = service.get("volumes", [])
+        require(len(mounts) == len(MOUNTS.get(name, {})) and
+                all(mount["type"] == "volume" for mount in mounts) and
+                {m["target"]: m["source"] for m in mounts} == MOUNTS.get(name, {}),
+                f"Wrong mount for {name}.")
+        require(not any(service.get(key) for key in ("container_name", "volumes_from", "network_mode",
+                                                     "privileged", "devices", "env_file")),
+                f"Unexpected isolation setting for {name}.")
+        require(set(service.get("networks", {})) == {"default"}, f"Wrong network for {name}.")
+        if "build" in service and name != "gateway":
+            require(service.get("image", f"{PROJECT}-{name}") == f"{PROJECT}-{name}",
+                    f"Wrong build image for {name}.")
+    content = services["content-service"]["environment"]
+    for key in ("LISTENING_ENABLED", "LISTENING_YOUTUBE_ENABLED", "YOUTUBE_API_KEY"):
+        require(content.get(key) == env[key], f"Wrong effective {key}.")
+    return {"project": PROJECT, "gateway": GATEWAY, "rabbitUiPort": 15673, "gatewayImage": IMAGE,
+            "listening": content["LISTENING_ENABLED"],
+            "youtube": content["LISTENING_YOUTUBE_ENABLED"], "youtubeKeyPresent": bool(content["YOUTUBE_API_KEY"])}
+
+
+def validate_container(container, name, service):
+    config = container["Config"]
+    labels = config["Labels"]
+    require(labels.get("com.docker.compose.project") == PROJECT and
+            labels.get("com.docker.compose.service") == name, f"Wrong container project/service for {name}.")
+    require(config["Image"] == service.get("image", f"{PROJECT}-{name}"), f"Wrong runtime image for {name}.")
+    expected_ports = {}
+    if name in PORTS:
+        target, published = PORTS[name]
+        expected_ports[f"{target}/tcp"] = [{"HostIp": "127.0.0.1", "HostPort": published}]
+    require((container["HostConfig"]["PortBindings"] or {}) == expected_ports,
+            f"Wrong runtime port for {name}.")
+    if name in PORTS and container["State"]["Running"]:
+        ports = container["NetworkSettings"]["Ports"] or {}
+        require({key: value for key, value in ports.items() if value} == expected_ports,
+                f"Wrong active port for {name}.")
+    mounts = container["Mounts"]
+    expected_mounts = {target: f"{PROJECT}_{source}"
+                       for target, source in MOUNTS.get(name, {}).items()}
+    require(len(mounts) == len(expected_mounts) and all(m["Type"] == "volume" for m in mounts) and
+            {m["Destination"]: m["Name"] for m in mounts} == expected_mounts,
+            f"Wrong runtime mount for {name}.")
+
+
+class Stack:
+    def __init__(self, directory, minimal):
+        self.directory = directory
+        self.env_file = directory / "e2e.env"
+        self.accounts = directory / "accounts.json"
+        self.contexts = MINIMAL if minimal else FULL
+        self.databases = [f"{name}-db" for name in self.contexts]
+        self.apps = [f"{name}-service" for name in self.contexts] + ["gateway"]
+        self.env = {key: os.environ[key] for key in OS_KEYS if key in os.environ}
+        self.env["COMPOSE_DISABLE_ENV_FILE"] = "true"
+        self.secrets = []
+        self.prefix = ("compose", "-p", PROJECT, "--project-directory", str(ROOT), "--env-file",
+                       str(self.env_file), "-f", str(ROOT / "docker-compose.yml"),
+                       "-f", str(ROOT / "docker-compose.e2e.yml"))
+
+    def docker(self, *argv, timeout=90, stdin=None):
+        result = subprocess.run(["docker", *argv], cwd=ROOT, env=self.env, input=stdin,
+                                capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+        if result.returncode:
+            # Compose, shell, and SQL errors can echo input or interpolated secrets.
+            if any(message in (result.stdout + result.stderr).lower() for message in
+                   ("no space left on device", "not enough space on the disk", "disk full")):
+                raise Rejected("Docker ran out of disk space. E2E stopped without cleanup.")
+            detail = ""
+            if argv[0] == "compose" and argv[len(self.prefix)] in ("build", "up"):
+                lines = (result.stderr or result.stdout).splitlines()
+                detail = "\n" + self.redact("\n".join(lines[-12:]))
+            raise Rejected(f"Docker operation failed ({argv[0]}, exit {result.returncode}).{detail}")
+        return result.stdout
+
+    def compose(self, *argv, **options):
+        return self.docker(*self.prefix, *argv, **options)
+
+    def init(self):
+        require(not self.docker("volume", "ls", "--filter", f"name=^{PROJECT}_",
+                                "--format", "{{.Name}}").strip(), "Existing E2E volumes; keep their credentials.")
+        require(not self.env_file.exists() and not self.env_file.is_symlink(),
+                "E2E credentials already exist.")
+        if self.accounts.exists():
+            require(self.accounts.resolve() == self.accounts and
+                    json.loads(self.accounts.read_text(encoding="utf-8")) == [],
+                    "An existing accounts file prevents initialization.")
+        else:
+            require(not self.accounts.is_symlink(), "Unexpected accounts.json path.")
+            safe_write(self.accounts, "[]\n")
+        values = {**FIXED, **{key: secrets.token_hex(32) for key in SECRET_KEYS}}
+        safe_write(self.env_file, "".join(f"{key}={value}\n" for key, value in values.items()))
+
+    def load(self):
+        require(self.env_file.is_file() and self.env_file.resolve() == self.env_file,
+                "Run init first; expected the fixed external e2e.env.")
+        values = {}
+        for line in self.env_file.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            require(key in (*SECRET_KEYS, *FIXED) and key not in values,
+                    "Unexpected or duplicate variable in e2e.env.")
+            values[key] = value
+        require(all(values.get(key) == value for key, value in FIXED.items()) and
+                all(re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")) for key in SECRET_KEYS),
+                "Invalid e2e.env.")
+        self.secrets = [values[key] for key in SECRET_KEYS]
+        self.env.update(values, YOUTUBE_API_KEY="")
+        require(self.accounts.is_file() and self.accounts.resolve() == self.accounts,
+                "Missing fixed accounts.json.")
+        self.secrets.extend(account["password"]
+                            for account in json.loads(self.accounts.read_text(encoding="utf-8")))
+
+    def config(self):
+        model = json.loads(self.compose("config", "--format", "json"))
+        projection = validate_config(model, self.env)
+        return model["services"], projection
+
+    def verify_volumes(self):
+        names = self.docker("volume", "ls", "--filter", f"name=^{PROJECT}_",
+                            "--format", "{{.Name}}").split()
+        if not names:
+            return
+        expected = {f"{PROJECT}_{key}": key for mounts in MOUNTS.values() for key in mounts.values()}
+        for volume in json.loads(self.docker("volume", "inspect", *names)):
+            name = volume["Name"]
+            labels = volume["Labels"] or {}
+            require(name in expected and volume["Driver"] == "local" and not volume["Options"] and
+                    labels.get("com.docker.compose.project") == PROJECT and
+                    labels.get("com.docker.compose.volume") == expected[name],
+                    "Unexpected owner or configuration for an E2E volume.")
+
+    def containers(self, services, required=(), active=False):
+        self.verify_volumes()
+        ids = self.docker("ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}").split()
+        found = {}
+        if ids:
+            for container in json.loads(self.docker("inspect", *ids)):
+                name = container["Config"]["Labels"].get("com.docker.compose.service")
+                require(name in services and name not in found, "Unexpected E2E container.")
+                validate_container(container, name, services[name])
+                found[name] = container
+        require(all(name in found and (not active or found[name]["State"]["Running"])
+                    for name in required), "Expected E2E target is missing or stopped.")
+        return found
+
+    def flags_when_stopped_safe(self, services):
+        content = self.containers(services, ("content-service",))["content-service"]
+        entries = dict(entry.split("=", 1) for entry in content["Config"]["Env"])
+        return (entries.get("LISTENING_ENABLED") == "true" and
+                entries.get("LISTENING_YOUTUBE_ENABLED") == "false" and
+                entries.get("YOUTUBE_API_KEY") == "")
+
+    def sql(self, db, sql):
+        return self.compose("exec", "-T", db, "psql", "-X", "-v", "ON_ERROR_STOP=1",
+                            "-U", "toeic", "-d", db.replace("-", "_"), "-tA", stdin=sql).strip()
+
+    def flags(self):
+        raw = self.compose("exec", "-T", "content-service", "sh", "-ec",
+                           'printf "%s\\n" "$LISTENING_ENABLED" "$LISTENING_YOUTUBE_ENABLED"; '
+                           'if [ -n "$YOUTUBE_API_KEY" ]; then echo present; else echo empty; fi').splitlines()
+        require(len(raw) == 3 and raw[0] in ("true", "false") and raw[1] in ("true", "false")
+                and raw[2] in ("present", "empty"), "Unexpected Content flags.")
+        return {"listening": raw[0], "youtube": raw[1], "youtubeKeyPresent": raw[2] == "present"}
+
+    def ready(self):
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline:
+            statuses = [http(path)[0] for path, _ in ROUTES[:len(self.contexts)]]
+            if statuses == [status for _, status in ROUTES[:len(self.contexts)]]:
+                try:
+                    if all(self.sql(db, "SELECT EXISTS (SELECT 1 FROM flyway_schema_history) "
+                                    "AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE NOT success);") == "t"
+                           for db in self.databases):
+                        return
+                except Rejected:
+                    pass
+            time.sleep(3)
+        for service in self.apps:
+            self.logs(service)
+        raise Rejected(f"Gateway/Flyway readiness timed out. HTTP statuses: {statuses}.")
+
+    def redact(self, output):
+        for value in self.secrets:
+            output = output.replace(value, "[redacted]")
+        return re.sub(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[redacted]", output)
+
+    def logs(self, service):
+        print(self.redact(self.compose("logs", "--no-color", "--tail", "80", service)), end="")
+
+    def build(self, service):
+        if os.name == "nt":
+            free = subprocess.check_output(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                                            "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                                           text=True, env=self.env)
+            ram = int(free.strip()) * 1024
+            disk = shutil.disk_usage("C:/").free
+        else:
+            if Path("/proc/meminfo").exists():
+                ram = int(re.search(r"^MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(),
+                                    re.MULTILINE).group(1)) * 1024
+            else:
+                stats = subprocess.check_output(["vm_stat"], text=True, env=self.env)
+                page_size = int(re.search(r"page size of (\d+)", stats).group(1))
+                ram = page_size * sum(map(int, re.findall(r"Pages (?:free|inactive|speculative):\s+(\d+)", stats)))
+            disk = shutil.disk_usage(self.directory).free
+        print(f"Build {service}: RAM {ram // 2**20} MiB, disk {disk // 2**20} MiB free.", flush=True)
+        require(ram >= 500 * 2**20, "Less than 500 MiB RAM free.")
+        self.compose("build", service, timeout=3600)
+
+    def media_space(self, reservation, next_file):
+        output = self.compose("exec", "-T", "content-service", "df", "-Pk", "/var/toeic/listening")
+        usable = int(output.strip().splitlines()[-1].split()[3]) * 1024
+        require(usable >= 5 * 2**30 + reservation + next_file, "Insufficient free space on the E2E media mount.")
+        print(f"Media usable bytes: {usable}")
+
+    def recreate(self, listening="true", youtube="false", key=""):
+        services, _ = self.config()
+        self.containers(services, ("gateway", "content-service"), active=True)
+        original = {name: self.env[name] for name in ("LISTENING_ENABLED", "LISTENING_YOUTUBE_ENABLED",
+                                                      "YOUTUBE_API_KEY")}
+        try:
+            self.env.update(LISTENING_ENABLED=listening, LISTENING_YOUTUBE_ENABLED=youtube, YOUTUBE_API_KEY=key)
+            services, _ = self.config()
+            self.compose("up", "-d", "--no-deps", "--force-recreate", "content-service", timeout=150)
+            self.containers(services, ("gateway", "content-service"), active=True)
+            require(self.flags() == {"listening": listening, "youtube": youtube, "youtubeKeyPresent": bool(key)},
+                    "Content did not apply the requested flags.")
+            self.ready()
+        finally:
+            self.env.update(original)
+
+    def up(self, services):
+        existing = self.containers(services)
+        if "gateway" in existing and "content-service" in existing and all(
+                existing[name]["State"]["Running"] for name in ("gateway", "content-service")):
+            if self.flags() != {"listening": "true", "youtube": "false", "youtubeKeyPresent": False}:
+                self.recreate()
+        for service in self.apps:
+            self.build(service)
+        self.compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120",
+                     *self.databases, "rabbitmq", timeout=900)
+        self.compose("up", "-d", "--no-deps", *self.apps, timeout=300)
+        self.containers(services, (*self.databases, "rabbitmq", *self.apps), active=True)
+        require(self.flags() == {"listening": "true", "youtube": "false", "youtubeKeyPresent": False},
+                "Content flags are unsafe.")
+        self.ready()
+        self.media_space(0, 0)
+
+    def seed(self):
+        self.ready()
+        require(self.accounts.resolve() == self.accounts and self.accounts.is_file(), "Missing fixed accounts.json.")
+        accounts = json.loads(self.accounts.read_text(encoding="utf-8"))
+        for label, role in (("learner-a", "LEARNER"), ("learner-b", "LEARNER"),
+                            ("teacher", "TEACHER"), ("admin", "ADMIN")):
+            credential = {"email": f"e2e-{label}-{uuid4().hex}@example.test",
+                          "password": secrets.token_hex(24)}
+            self.secrets.append(credential["password"])
+            session = auth("register", {**credential, "displayName": f"E2E {label}"})
+            user = session["user"]
+            require(user["role"] == "LEARNER", "Unexpected initial fixture role.")
+            user_id = str(UUID(user["userId"]))
+            if role != "LEARNER":
+                granted = self.sql("identity-db", "WITH updated_user AS ("
+                                   f"UPDATE identity_users SET role='{role}' WHERE user_id='{user_id}' RETURNING user_id), "
+                                   "updated_role AS ("
+                                   f"UPDATE identity_user_roles SET role_code='{role}' "
+                                   "WHERE user_id IN (SELECT user_id FROM updated_user) AND role_code='LEARNER' "
+                                   "RETURNING role_code) SELECT role_code FROM updated_role;")
+                require(granted == role, "Role assignment failed.")
+            session = auth("login", credential)
+            require(session["user"]["role"] == role and session["accessToken"], "Fixture login role mismatch.")
+            accounts.append({**credential, "userId": user_id, "role": role, "label": label})
+            safe_write(self.accounts, json.dumps(accounts, indent=2) + "\n")
+        print("Four accounts seeded; credentials are in the private accounts.json.")
+
+
+def http(path, data=None):
+    request = Request(GATEWAY + path, data=json.dumps(data).encode() if data else None,
+                      headers={"Content-Type": "application/json"})
+    try:
+        with OPENER.open(request, timeout=4) as response:
+            return response.status, response.read()
+    except HTTPError as error:
+        with error:
+            return error.code, b""
+    except (URLError, TimeoutError):
+        return 0, b""
+
+
+def auth(action, data):
+    for delay in (6, 12, 24, 48, None):
+        status, body = http(f"/ms/v1/identity/{action}", data)
+        if status in (200, 201):
+            return json.loads(body)
+        if status != 429 or delay is None:
+            raise Rejected(f"Identity {action} failed with HTTP {status}.")
+        time.sleep(delay)
+
+
+def arguments(argv):
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("-Minimal", "--minimal", action="store_true")
+    parser.add_argument("-YoutubeCheckpoint", "--youtube-checkpoint", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--target", default=GATEWAY)
+    parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
+                                            "flyway", "probe-media", "media-space", "content-flags",
+                                            "recreate-content", "seed", "check-accounts"))
+    parser.add_argument("parameters", nargs="*")
+    parser.add_argument("-d", action="store_true")
+    args = parser.parse_args(argv)
+    require(args.target == GATEWAY, "Expected the fixed E2E gateway URL.")
+    require(not args.youtube_checkpoint or args.action == "recreate-content",
+            "The YouTube checkpoint requires recreate-content.")
+    parameters = args.parameters
+    require(not args.d or args.action == "up", "Unexpected -d.")
+    if args.action == "up":
+        require(args.d and not parameters, "Expected up -d.")
+    elif args.action in ("build", "logs", "flyway"):
+        contexts = MINIMAL if args.minimal else FULL
+        apps = {f"{name}-service" for name in contexts} | {"gateway"}
+        databases = {f"{name}-db" for name in contexts}
+        allowed = {"build": apps, "logs": apps | databases | {"rabbitmq"}, "flyway": databases}
+        require(len(parameters) == 1 and parameters[0] in allowed[args.action], "Unexpected service.")
+    elif args.action == "recreate-content":
+        require(parameters in ([], ["enable"], ["disable"], ["restore"]), "Unexpected Content operation.")
+        require(not args.youtube_checkpoint or not parameters, "Unexpected checkpoint arguments.")
+    elif args.action == "media-space":
+        require(len(parameters) == 2 and all(re.fullmatch(r"[0-9]{1,20}", p) for p in parameters),
+                "Expected reservation and next file in bytes.")
+    else:
+        require(not parameters, "This operation takes no arguments.")
+    return args
+
+
+def run(args, stack):
+    if args.action == "init":
+        require(not args.dry_run, "Use config for dry runs.")
+        stack.init()
+        return
+    stack.load()
+    services, projection = stack.config()
+    if args.dry_run:
+        stack.containers(services)
+        print(json.dumps(projection))
+        return
+    action = args.action
+    parameters = args.parameters
+    if action == "config":
+        print(json.dumps(projection))
+    elif action == "build":
+        stack.build(parameters[0])
+    elif action == "up":
+        stack.up(services)
+    elif action == "stop":
+        stack.containers(services, ("gateway",))
+        stack.compose("stop")
+    elif action == "start":
+        stack.containers(services, ("gateway",))
+        require(stack.flags_when_stopped_safe(services), "Use up -d to restore safe Content flags.")
+        stack.compose("start")
+    elif action == "ps":
+        print(stack.compose("ps", "-a"))
+    elif action == "logs":
+        stack.logs(parameters[0])
+    elif action == "recreate-content":
+        if args.youtube_checkpoint:
+            key = os.environ.get("YOUTUBE_API_KEY", "")
+            require(os.environ.get("LISTENING_YOUTUBE_ENABLED") == "true" and key,
+                    "Set the checkpoint flag and key in the runner environment.")
+            stack.secrets.append(key)
+            try:
+                stack.recreate(youtube="true", key=key)
+                print("YouTube checkpoint active. Press Enter to restore smoke settings.", flush=True)
+                input()
+            finally:
+                stack.recreate()
+        else:
+            stack.recreate(listening="false" if parameters == ["disable"] else "true")
+    else:
+        target = parameters[0] if action == "flyway" else "content-service"
+        if action in ("seed", "check-accounts"):
+            stack.containers(services, ("gateway", *stack.databases, *stack.apps), active=True)
+        else:
+            stack.containers(services, ("gateway", target), active=True)
+        if action == "flyway":
+            print(stack.sql(target, "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;"))
+        elif action == "content-flags":
+            print(json.dumps(stack.flags()))
+        elif action == "probe-media":
+            print(stack.compose("exec", "-T", "content-service", "sh", "-ec",
+                                'dir=/var/toeic/listening; test "$(id -u)" = 10001; ls -ldn "$dir"; '
+                                'probe=$(mktemp "$dir/.smoke-XXXXXX"); rm -- "$probe"'), end="")
+        elif action == "media-space":
+            stack.media_space(*map(int, parameters))
+        else:
+            require(stack.flags() == {"listening": "true", "youtube": "false", "youtubeKeyPresent": False},
+                    "Content flags are unsafe; restore them through the wrapper.")
+            if action == "seed":
+                stack.seed()
+            else:
+                require(stack.accounts.resolve() == stack.accounts, "Unexpected accounts.json path.")
+                accounts = json.loads(stack.accounts.read_text(encoding="utf-8"))
+                require(accounts and len({account["email"] for account in accounts}) == len(accounts),
+                        "Fixture accounts are missing or duplicated.")
+                for account in accounts:
+                    session = auth("login", {key: account[key] for key in ("email", "password")})
+                    require(session["user"]["userId"] == account["userId"] and
+                            session["user"]["role"] == account["role"] and session["accessToken"],
+                            "Fixture login identity or role mismatch.")
+                print(f"Verified {len(accounts)} fixture logins.")
+
+
+def main(argv):
+    try:
+        # Parse and reject unknown flags before creating files or reaching Docker.
+        args = arguments(argv)
+        directory = private_directory()
+        with locked(directory):
+            run(args, Stack(directory, args.minimal))
+        return 0
+    except Rejected as error:
+        print(f"E2E: {error}", file=sys.stderr)
+    except (OSError, ValueError, KeyError, EOFError, subprocess.SubprocessError, KeyboardInterrupt) as error:
+        print(f"E2E failed ({type(error).__name__}).", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

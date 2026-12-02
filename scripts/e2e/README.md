@@ -1,0 +1,66 @@
+﻿# Đích E2E Listening Studio
+
+Cần Python 3.9+, Docker đang chạy và Docker Compose v2. Chạy từ gốc repo.
+Wrapper cố định project toeic-e2e, gateway tại http://127.0.0.1:18088
+và RabbitMQ UI tại http://127.0.0.1:15673, đều trên loopback.
+
+PowerShell:
+
+    ./scripts/e2e/compose.ps1 init
+    ./scripts/e2e/compose.ps1 --dry-run config
+    ./scripts/e2e/compose.ps1 up -d
+    ./scripts/e2e/compose.ps1 seed
+    ./scripts/e2e/compose.ps1 stop
+
+POSIX:
+
+    sh scripts/e2e/compose.sh init
+    sh scripts/e2e/compose.sh --dry-run config
+    sh scripts/e2e/compose.sh up -d
+    sh scripts/e2e/compose.sh seed
+    sh scripts/e2e/compose.sh stop
+
+Chỉ chạy init lần đầu. Trên Windows, e2e.env và accounts.json nằm trong
+%LOCALAPPDATA%\toeic-e2e. Trên POSIX, chúng nằm trong ~/.toeic-e2e.
+Giữ e2e.env cùng các volume đã khởi tạo. accounts.json tích lũy các tài khoản
+qua từng lần seed. Dùng check-accounts để kiểm tra đăng nhập lại cho các tài khoản cũ và mới.
+
+Chỉ dùng wrapper để vận hành Compose cho E2E. Dùng stop để giữ dữ liệu.
+Tuyệt đối tránh docker compose down -v. Lần up -d tiếp theo dùng lại volume.
+start bật lại các container đã dừng với cấu hình Content an toàn.
+
+Full là mặc định. Thêm -Minimal trong PowerShell hoặc --minimal trên POSIX vào
+trước lệnh để chạy Identity, Content và Interaction cùng ba DB, RabbitMQ và
+gateway. Minimal chỉ cung cấp bằng chứng từng phần. up -d build lần lượt và chờ
+HTTP cùng Flyway. RAM dưới 500 MiB chặn build mới. Nếu Docker báo hết đĩa,
+dừng phiên build và báo Orchestrator.
+
+Các thao tác phục vụ smoke:
+
+- config trả projection đã lọc. --dry-run config còn xác thực container hiện có.
+- ps và logs <service> xem trạng thái và log đã che bí mật.
+- content-flags lấy trạng thái Listening và YouTube từ Content đang chạy.
+- flyway <db-service> đọc lịch sử migration. probe-media kiểm UID và quyền ghi.
+- media-space <reserved-bytes> <next-file-bytes> kiểm usable bytes tại mount,
+  cộng dung lượng đặt chỗ và tệp kế tiếp vào ngưỡng 5 GiB.
+- recreate-content disable phục vụ R15. recreate-content restore bật lại
+  Listening và xác minh trạng thái an toàn.
+- Chỉ phiên T2 sử dụng -YoutubeCheckpoint recreate-content (POSIX:
+  --youtube-checkpoint recreate-content). Thiết lập cờ YouTube và khóa bằng
+  môi trường phiên chạy. Wrapper giữ khóa trong checkpoint. Nhấn Enter để thu hồi,
+  tạo lại Content và xác minh cờ đã tắt cùng khóa rỗng. Nếu phiên bị kill,
+  chạy up -d hoặc recreate-content restore trước smoke.
+
+Vite vẫn dùng cổng 8088 mặc định. Chạy từ frontend/ khi cần proxy vào E2E.
+
+PowerShell:
+
+    $env:VITE_PROXY_TARGET='http://127.0.0.1:18088'; npm run dev
+
+POSIX:
+
+    VITE_PROXY_TARGET=http://127.0.0.1:18088 npm run dev
+
+Kiểm tra wrapper không cần Docker:
+
+    python -m unittest discover -s scripts/e2e -v

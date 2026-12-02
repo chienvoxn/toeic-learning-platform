@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
+const proxyTarget = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8088';
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -26,27 +28,27 @@ export default defineConfig({
     host: '127.0.0.1',
     proxy: {
       '/ms/v1/identity': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
       '/ms/v1/contents': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
       '/ms/v1/attempts': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
       '/api/v1/memberships': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
       '/api/v1/interactions': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
       '/ms/v1/vocabulary': {
-        target: 'http://127.0.0.1:8088',
+        target: proxyTarget,
         changeOrigin: true,
       },
     },
