@@ -144,7 +144,17 @@ public final class LessonService {
     }
 
     public Detail get(UUID actor, UUID id) {
-        return reads.execute(tx -> detail(readable(actor, id), actor));
+        return get(actor, id, true);
+    }
+
+    public Detail get(UUID actor, UUID id, boolean canWriteContent) {
+        return reads.execute(tx -> {
+            Lesson lesson = readable(actor, id);
+            if (CATALOG.equals(lesson.scope()) && lesson.status() == LessonPlaybackState.DRAFT && !canWriteContent) {
+                throw notFound();
+            }
+            return detail(lesson, actor);
+        });
     }
 
     public Page mine(UUID owner, String scope, String status, int page) {
