@@ -278,7 +278,7 @@ class ListeningLessonDatabaseIntegrationTest {
         mvc.perform(body(post(path + "/publish"), revoked, version))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, revoked))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get(path + "/transcript").header(HttpHeaders.AUTHORIZATION, revoked))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
 
