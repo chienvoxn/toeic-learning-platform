@@ -90,7 +90,8 @@ public final class LessonController {
 
     @GetMapping("/lessons/{id}")
     LessonService.Detail detail(HttpServletRequest request, @PathVariable UUID id) {
-        return lessons.get(owner(request), id);
+        var actor = ListeningController.authenticated(auth, request);
+        return lessons.get(actor.userId(), id, actor.permissions().contains("content:write"));
     }
 
     @PutMapping("/lessons/{id}")

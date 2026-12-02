@@ -104,7 +104,7 @@ public final class AdminListeningController {
 
     private Actor requireAdmin(HttpServletRequest request) {
         Actor actor = ListeningController.authenticated(auth, request);
-        if (!actor.can("rbac:manage")) {
+        if (!actor.permissions().contains("rbac:manage")) {
             throw new ListeningException(403, "FORBIDDEN", "Missing rbac:manage permission");
         }
         return actor;
