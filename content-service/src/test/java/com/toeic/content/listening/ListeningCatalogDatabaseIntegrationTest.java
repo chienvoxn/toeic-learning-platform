@@ -72,6 +72,7 @@ class ListeningCatalogDatabaseIntegrationTest {
     private String otherJwt;
     private String learnerJwt;
     private String adminJwt;
+    private TokenService auth;
     private PlaybackToken tokens;
     private MediaService media;
     private MockMvc mvc;
@@ -105,7 +106,7 @@ class ListeningCatalogDatabaseIntegrationTest {
     @BeforeEach
     void setup() throws Exception {
         jdbc.execute("TRUNCATE listening_exercise_questions, listening_transcript_segments, listening_lessons, listening_media, listening_user_usage");
-        var auth = new TokenService(signingKey(), JSON);
+        auth = new TokenService(signingKey(), JSON);
         teacherJwt = "Bearer " + auth.issue(owner, "TEACHER");
         otherJwt = "Bearer " + auth.issue(other, "TEACHER");
         learnerJwt = "Bearer " + auth.issue(learner, "LEARNER");
@@ -265,6 +266,68 @@ class ListeningCatalogDatabaseIntegrationTest {
                 UUID.class, published)).isEqualTo(quiz);
         expectError(update(published, teacherJwt, quizMetadata(3, quiz)), 409, "LINKED_QUIZ_INVALID");
         expectError(action(draft, "publish", 1, teacherJwt), 409, "LINKED_QUIZ_INVALID");
+    }
+
+    @Test
+    void catalogCreationAndDraftWritesCheckRoleAndOwnershipBeforeChangingRows() throws Exception {
+        UUID mediaId = ready(owner);
+        var creation = upload(mediaId, "Owned draft", "CATALOG");
+        mvc.perform(post(LESSONS).contentType("application/json").content(JSON.writeValueAsBytes(creation)))
+                .andExpect(status().isUnauthorized());
+        expectError(mvc.perform(body(post(LESSONS), learnerJwt, creation)), 403, "FORBIDDEN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_lessons", Long.class)).isZero();
+        createdId(mvc.perform(body(post(LESSONS), adminJwt,
+                upload(ready(other), "Admin draft", "CATALOG"))), "DRAFT");
+        UUID id = createUpload(mediaId, "Owned draft", "CATALOG");
+        var initial = jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id);
+        mvc.perform(put(path(id)).contentType("application/json").content("{\"version\":0}"))
+                .andExpect(status().isUnauthorized());
+        for (String jwt : List.of(learnerJwt, otherJwt, adminJwt)) {
+            mvc.perform(auth(get(path(id)), jwt)).andExpect(status().isNotFound());
+            update(id, jwt, metadata(0, "Foreign edit")).andExpect(status().isNotFound());
+        }
+        assertThat(jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id)).isEqualTo(initial);
+        mvc.perform(auth(get(path(id)), teacherJwt)).andExpect(status().isOk());
+        update(id, teacherJwt, metadata(0, "Owner edit")).andExpect(status().isOk());
+    }
+
+    @Test
+    void catalogListAndPublishedPlaybackCoverAllViewerRoles() throws Exception {
+        UUID mediaId = ready(owner);
+        UUID id = createUpload(mediaId, "Published playback", "CATALOG");
+        publish(id, metadata(0, "Published playback"));
+        var anonymous = mvc.perform(get(LESSONS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id.toString())).andReturn().getResponse();
+        var metadata = JSON.readTree(anonymous.getContentAsByteArray());
+        assertThat(metadata.path("items").get(0).path("source").propertyNames()).containsExactly("type");
+        assertThat(metadata.at("/items/0/source/type").asText()).isEqualTo("UPLOAD");
+        mvc.perform(post(path(id) + "/playback")).andExpect(status().isUnauthorized());
+        String learnerAtOwnerId = "Bearer " + auth.issue(owner, "LEARNER");
+        for (String token : List.of(learnerAtOwnerId, learnerJwt, teacherJwt, otherJwt, adminJwt)) {
+            var listed = mvc.perform(auth(get(LESSONS), token)).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(JSON.readTree(listed.getContentAsByteArray())).isEqualTo(metadata);
+            mvc.perform(auth(post(path(id) + "/playback"), token)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.stream.url").value(stream(mediaId)))
+                    .andExpect(header().exists(HttpHeaders.SET_COOKIE));
+        }
+    }
+
+    @Test
+    void catalogLifecycleRejectsUnauthorizedActorsWithoutChangingVersionOrState() throws Exception {
+        UUID id = createUpload(ready(owner), "Lifecycle", "CATALOG");
+        update(id, teacherJwt, metadata(0, "Lifecycle")).andExpect(status().isOk());
+        String learnerAtOwnerId = "Bearer " + auth.issue(owner, "LEARNER");
+        long version = 1;
+        for (String operation : List.of("publish", "archive", "restore")) {
+            var initial = jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id);
+            mvc.perform(post(path(id) + "/" + operation).contentType("application/json")
+                    .content(JSON.writeValueAsBytes(Map.of("version", version)))).andExpect(status().isUnauthorized());
+            action(id, operation, version, learnerAtOwnerId).andExpect(status().isForbidden());
+            action(id, operation, version, otherJwt).andExpect(status().isNotFound());
+            action(id, operation, version, adminJwt).andExpect(status().isNotFound());
+            assertThat(jdbc.queryForMap("SELECT * FROM listening_lessons WHERE lesson_id = ?", id)).isEqualTo(initial);
+            action(id, operation, version++, teacherJwt).andExpect(status().isOk());
+        }
     }
 
     @Test

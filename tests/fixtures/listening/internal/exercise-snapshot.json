@@ -1,0 +1,24 @@
+{
+  "accessible": true,
+  "lessonVersion": 2,
+  "title": "Listening practice",
+  "topic": "TRAVEL",
+  "level": "BEGINNER",
+  "questions": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000001",
+      "position": 1,
+      "prompt": "Where is the meeting?",
+      "options": {
+        "A": "First",
+        "B": "Second",
+        "C": "Third",
+        "D": "Fourth"
+      },
+      "correctChoice": "D",
+      "explanation": "Listen for the location.",
+      "startMs": 100,
+      "endMs": 200
+    }
+  ]
+}
