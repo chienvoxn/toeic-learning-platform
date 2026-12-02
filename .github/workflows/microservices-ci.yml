@@ -191,7 +191,7 @@ jobs:
           TOEIC_INTERACTION_TEST_DB_USER: test
           TOEIC_INTERACTION_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
+        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
 
       - name: Verify both Interaction Listening reports without failures or skips
         run: |
@@ -210,6 +210,7 @@ jobs:
           }
           verify_report InteractionListeningDatabaseIntegrationTest 12
           verify_report InteractionExerciseDatabaseIntegrationTest 28
+          verify_report InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest 6
           verify_report FlywayMigrationChainDatabaseIT 4
 
 
