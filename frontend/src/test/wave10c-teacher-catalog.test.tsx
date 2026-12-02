@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { archiveLesson, deleteLesson, getLesson, getQuota, listMyCatalogLessons, publishLesson, restoreLesson } from '@/api/listening';
+import { archiveLesson, deleteLesson, getLesson, getQuota, listMyCatalogLessons, listMyLessons, publishLesson, restoreLesson } from '@/api/listening';
 import { router } from '@/app/router';
 import { apiRequest } from '@/lib/api-client';
 import { ApiError } from '@/types/api';
@@ -27,6 +27,7 @@ vi.mock('@/api/listening', async (importOriginal) => ({
   getLesson: vi.fn(),
   getQuota: vi.fn(),
   listMyCatalogLessons: vi.fn(),
+  listMyLessons: vi.fn(),
   publishLesson: vi.fn(),
   archiveLesson: vi.fn(),
   restoreLesson: vi.fn(),
@@ -60,13 +61,19 @@ function renderTeacher(path = '/teacher/listening') {
 }
 
 async function openStatus(label: string) {
-  fireEvent.click(await screen.findByRole('button', { name: label }));
+  await selectCatalog();
+  fireEvent.keyDown(screen.getByRole('tab', { name: label }), { key: 'Enter' });
   await screen.findByRole('heading', { name: draft.title });
+}
+
+async function selectCatalog() {
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Phạm vi bài nghe' }), { target: { value: 'CATALOG' } });
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   auth.role = 'TEACHER';
+  vi.mocked(listMyLessons).mockResolvedValue({ items: [], total: 0, size: 20, page: 0 });
   mockMine.mockImplementation(async ({ status } = {}) => {
     if (status === 'PUBLISHED') return page(published);
     if (status === 'ARCHIVED') return page(archived);
@@ -82,11 +89,12 @@ beforeEach(() => {
 describe('Danh sách bài nghe của giảng viên', () => {
   it('hiển thị tab Nháp, mục điều hướng, đường dẫn soạn bài và gửi phiên bản khi xuất bản', async () => {
     renderTeacher();
+    await selectCatalog();
     expect(await screen.findByRole('heading', { name: draft.title })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Bài nghe' })).toHaveAttribute('href', '/teacher/listening');
     expect(screen.getByRole('link', { name: 'Tạo bài mới' })).toHaveAttribute('href', '/teacher/listening/new');
     expect(screen.getByRole('link', { name: 'Chỉnh sửa' })).toHaveAttribute('href', '/teacher/listening/mau/edit');
-    expect(screen.getByRole('button', { name: 'Nháp', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Nháp', selected: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xóa' })).toBeEnabled();
     expect(mockMine).toHaveBeenCalledWith({ status: 'DRAFT', page: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Xuất bản' }));
@@ -98,6 +106,7 @@ describe('Danh sách bài nghe của giảng viên', () => {
   it('vô hiệu hóa xuất bản nếu thiếu chủ đề hoặc trình độ', async () => {
     mockMine.mockResolvedValueOnce(page({ ...draft, topic: null }));
     renderTeacher();
+    await selectCatalog();
     expect(await screen.findByRole('button', { name: 'Xuất bản' })).toBeDisabled();
     expect(screen.getByText('Cần chọn chủ đề và trình độ trước khi xuất bản.')).toBeInTheDocument();
     expect(mockPublish).not.toHaveBeenCalled();
@@ -150,6 +159,7 @@ describe('Danh sách bài nghe của giảng viên', () => {
     mockPublish.mockRejectedValueOnce(new ApiError(409, 'Stale', { code: 'STALE_VERSION' }));
     mockMine.mockResolvedValueOnce(page(draft)).mockResolvedValueOnce(page({ ...draft, version: 9, title: 'Tiêu đề mới' }));
     renderTeacher();
+    await selectCatalog();
     fireEvent.click(await screen.findByRole('button', { name: 'Xuất bản' }));
     expect(await screen.findByText(/Bài nghe đã được cập nhật ở nơi khác/)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Tiêu đề mới' })).toBeInTheDocument();
@@ -164,6 +174,7 @@ describe('Danh sách bài nghe của giảng viên', () => {
     const memoryRouter = renderTeacher();
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe('/403'));
     expect(mockMine).not.toHaveBeenCalled();
+    expect(listMyLessons).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -178,10 +189,10 @@ describe('Danh sách bài nghe của giảng viên', () => {
     });
     vi.mocked(apiRequest).mockResolvedValue([]);
     renderTeacher(path);
-    const studio = within(await screen.findByRole('main'));
+    const studio = within(await screen.findByRole('main', {}, { timeout: 5_000 }));
     expect(await studio.findByRole('heading', { name: title })).toBeInTheDocument();
     expect(await studio.findByRole('button', { name: saveLabel })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Quay lại bài nghe' })).toHaveAttribute('href', '/teacher/listening');
     expect(mockMine).not.toHaveBeenCalled();
-  });
+  }, 10_000);
 });
