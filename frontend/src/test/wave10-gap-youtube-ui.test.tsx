@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, Link } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ListeningPlayerPage } from '@/pages/learner/listening/ListeningPlayerPage';
 import {
@@ -176,30 +176,50 @@ describe('Wave 10 GAP — YouTube, Responsive & A11y (YT-VIEWPORT, YT-AUTOPLAY, 
     expect(responsiveGrid).not.toBeNull();
   });
 
-  it('YT-AUTOPLAY: destroys previous player when switching lessons so only one player exists at a time', async () => {
-    vi.mocked(getLesson).mockResolvedValueOnce(makeYoutubeLesson('yt-1', 'videoA111111'));
-    const { unmount } = renderPlayer('/learner/listening/yt-1');
+  it('YT-AUTOPLAY: destroys previous player when switching lessons within mounted router so only one player exists at a time', async () => {
+    vi.mocked(getLesson)
+      .mockResolvedValueOnce(makeYoutubeLesson('yt-1', 'videoA111111'))
+      .mockResolvedValueOnce(makeYoutubeLesson('yt-2', 'videoB222222'));
+    vi.mocked(startLessonPlayback)
+      .mockResolvedValueOnce({
+        sourceType: 'YOUTUBE',
+        youtube: {
+          videoId: 'videoA111111',
+          embed: true,
+          reason: null,
+          watchUrl: 'https://www.youtube.com/watch?v=videoA111111',
+        },
+      })
+      .mockResolvedValueOnce({
+        sourceType: 'YOUTUBE',
+        youtube: {
+          videoId: 'videoB222222',
+          embed: true,
+          reason: null,
+          watchUrl: 'https://www.youtube.com/watch?v=videoB222222',
+        },
+      });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/learner/listening/yt-1']}>
+          <Link to="/learner/listening/yt-2">Switch to yt-2</Link>
+          <Routes>
+            <Route path="/learner/listening/:lessonId" element={<ListeningPlayerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => expect(createdPlayers.length).toBe(1));
     expect(createdPlayers[0].options.playerVars?.autoplay).toBe(0);
     expect(createdPlayers[0].options.playerVars?.origin).toBe(window.location.origin);
 
-    unmount();
-    expect(createdPlayers[0].destroy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Switch to yt-2' }));
 
-    vi.mocked(getLesson).mockResolvedValueOnce(makeYoutubeLesson('yt-2', 'videoB222222'));
-    vi.mocked(startLessonPlayback).mockResolvedValueOnce({
-      sourceType: 'YOUTUBE',
-      youtube: {
-        videoId: 'videoB222222',
-        embed: true,
-        reason: null,
-        watchUrl: 'https://www.youtube.com/watch?v=videoB222222',
-      },
-    });
-
-    renderPlayer('/learner/listening/yt-2');
     await waitFor(() => expect(createdPlayers.length).toBe(2));
+    expect(createdPlayers[0].destroy).toHaveBeenCalledTimes(1);
     expect(createdPlayers[1].options.playerVars?.autoplay).toBe(0);
   });
 
