@@ -1093,6 +1093,43 @@ class ListeningMediaDatabaseIntegrationTest {
         return failure;
     }
 
+    @Test
+    void acceptsTraversalFileNameOverHttpAndSanitizesWithoutWritingOutsideRoot() throws Exception {
+        // AT-M09
+        var reserved = mvc.perform(post("/ms/v1/contents/listening/media/uploads")
+                        .header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .contentType("application/json")
+                        .content("{\"fileName\":\"../../etc/passwd.mp4\",\"contentType\":\"video/mp4\",\"sizeBytes\":32}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse();
+        UUID id = UUID.fromString(JSON.readTree(reserved.getContentAsString()).path("mediaId").asText());
+        mvc.perform(put(uploadUrl(id))
+                        .header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .contentType("video/mp4")
+                        .content(mp4(32)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY"));
+        MediaRecord saved = record(id);
+        assertThat(saved.originalName()).isEqualTo("passwd.mp4");
+        assertThat(saved.originalName()).doesNotContain("..", "/", "\\");
+        Path stored = finalPath(saved);
+        assertThat(stored).exists();
+        assertThat(stored.toString()).doesNotContain("etc", "passwd");
+    }
+
+    @Test
+    void rejectsPreV4JwtWithoutPermissionsOnMediaUploadReservation() throws Exception {
+        // AT-A01: JWT issued before Identity V4 migration lacks permissions claim
+        String preV4Jwt = "Bearer " + auth.issue(OWNER, "LEARNER");
+        mvc.perform(post("/ms/v1/contents/listening/media/uploads")
+                        .header(HttpHeaders.AUTHORIZATION, preV4Jwt)
+                        .contentType("application/json")
+                        .content("{\"fileName\":\"video.mp4\",\"contentType\":\"video/mp4\",\"sizeBytes\":32}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        assertThat(usage()).isEqualTo(new Usage(0, 0));
+    }
+
     private String bearer(List<String> permissions) throws Exception {
         return learnerBearer(OWNER, permissions);
     }
