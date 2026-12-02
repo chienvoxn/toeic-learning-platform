@@ -1096,6 +1096,11 @@ class ListeningMediaDatabaseIntegrationTest {
     @Test
     void acceptsTraversalFileNameOverHttpAndSanitizesWithoutWritingOutsideRoot() throws Exception {
         // AT-M09
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        java.util.Set<Path> parentEntriesBefore;
+        try (var before = Files.list(normalizedRoot.getParent())) {
+            parentEntriesBefore = before.collect(java.util.stream.Collectors.toSet());
+        }
         var reserved = mvc.perform(post("/ms/v1/contents/listening/media/uploads")
                         .header(HttpHeaders.AUTHORIZATION, ownerJwt)
                         .contentType("application/json")
@@ -1112,15 +1117,19 @@ class ListeningMediaDatabaseIntegrationTest {
         MediaRecord saved = record(id);
         assertThat(saved.originalName()).isEqualTo("passwd.mp4");
         assertThat(saved.originalName()).doesNotContain("..", "/", "\\");
-        Path stored = finalPath(saved);
+        Path stored = finalPath(saved).toAbsolutePath().normalize();
         assertThat(stored).exists();
-        assertThat(stored.toString()).doesNotContain("etc", "passwd");
+        assertThat(stored.startsWith(normalizedRoot)).isTrue();
+        assertThat(normalizedRoot.resolve("../../etc/passwd.mp4").normalize()).doesNotExist();
+        try (var after = Files.list(normalizedRoot.getParent())) {
+            assertThat(after.collect(java.util.stream.Collectors.toSet())).isEqualTo(parentEntriesBefore);
+        }
     }
 
     @Test
     void rejectsPreV4JwtWithoutPermissionsOnMediaUploadReservation() throws Exception {
-        // AT-A01: JWT issued before Identity V4 migration lacks permissions claim
-        String preV4Jwt = "Bearer " + auth.issue(OWNER, "LEARNER");
+        // AT-A01: JWT issued before Identity V4 migration lacks permissions claim entirely
+        String preV4Jwt = preV4LearnerBearer(OWNER);
         mvc.perform(post("/ms/v1/contents/listening/media/uploads")
                         .header(HttpHeaders.AUTHORIZATION, preV4Jwt)
                         .contentType("application/json")
@@ -1143,6 +1152,14 @@ class ListeningMediaDatabaseIntegrationTest {
         long now = Instant.now().getEpochSecond();
         String claims = base64(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity", "aud", "toeic-services",
                 "sub", subject.toString(), "roles", List.of("LEARNER"), "permissions", permissions, "iat", now, "exp", now + 1800)));
+        String header = base64(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
+        return "Bearer " + sign(header + "." + claims, jwtSecret);
+    }
+
+    private String preV4LearnerBearer(UUID subject) throws Exception {
+        long now = Instant.now().getEpochSecond();
+        String claims = base64(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity", "aud", "toeic-services",
+                "sub", subject.toString(), "roles", List.of("LEARNER"), "iat", now, "exp", now + 1800)));
         String header = base64(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
         return "Bearer " + sign(header + "." + claims, jwtSecret);
     }
