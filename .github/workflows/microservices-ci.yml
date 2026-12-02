@@ -395,6 +395,58 @@ jobs:
             python3 scripts/ci/check_compose_env_wiring.py
           python3 -m unittest discover -s scripts/ci -p test_check_compose_env_wiring.py
 
+      - name: Gateway static config tests
+        run: python3 -m unittest tests/gateway/test_nginx_conf_static.py -v
+
+  t1-node-legacy:
+    name: T1 Node Legacy Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JS syntax
+        run: node --check web/app.js
+
+      - name: Run legacy Node tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports/node-legacy
+          for test_file in tests/*.test.cjs; do
+            echo "Running $test_file"
+            name="$(basename "$test_file" .test.cjs)"
+            node "$test_file" | tee "reports/node-legacy/${name}.tap"
+          done
+
+      - name: Upload Node legacy test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t1-node-legacy-reports
+          path: reports/node-legacy/
+
+      - name: Gate - Verify Node legacy reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(attempt_frontend frontend_regions quiz_authoring)
+          for name in "${required[@]}"; do
+            report="reports/node-legacy/${name}.tap"
+            if [ ! -s "$report" ]; then
+              echo "ERROR: Missing or empty report $report"
+              exit 1
+            fi
+            if ! grep -q '^# fail 0$' "$report" || ! grep -q '^# skipped 0$' "$report"; then
+              echo "ERROR: Failures or skipped tests in $report"
+              exit 1
+            fi
+          done
+
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
     runs-on: ubuntu-latest
