@@ -102,9 +102,15 @@ class FlywayMigrationChainDatabaseIT {
     @Test
     void missingAppliedMigrationFailsValidation(@TempDir Path tempMigrations) throws IOException {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
-
         copyMigrations(tempMigrations);
+        // Keep a higher resolved version so Flyway classifies the deleted migration as missing.
+        Files.writeString(tempMigrations.resolve("V999999__test_validation_marker.sql"), "SELECT 1;");
+        Flyway.configure()
+                .dataSource(url, user, password)
+                .schemas(schema)
+                .locations("filesystem:" + tempMigrations)
+                .load()
+                .migrate();
         Files.delete(tempMigrations.resolve("V2__seed_toeic_vocabulary.sql"));
 
         Flyway missing = Flyway.configure()
@@ -113,7 +119,9 @@ class FlywayMigrationChainDatabaseIT {
                 .locations("filesystem:" + tempMigrations)
                 .load();
 
-        assertThatThrownBy(missing::validate).isInstanceOf(FlywayException.class);
+        assertThatThrownBy(missing::validate)
+                .isInstanceOf(FlywayException.class)
+                .hasMessageContaining("Detected applied migration not resolved locally: 2.");
     }
 
     private static void copyMigrations(Path targetDir) throws IOException {
