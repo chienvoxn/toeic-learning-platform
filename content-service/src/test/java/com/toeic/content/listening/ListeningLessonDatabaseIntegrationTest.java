@@ -146,6 +146,33 @@ class ListeningLessonDatabaseIntegrationTest {
     }
 
     @Test
+    void privateLessonCreationAndPlaybackFollowOwnerRoleMatrix() throws Exception {
+        UUID mediaId = ready(owner);
+        mvc.perform(post(LESSONS).contentType("application/json").content(uploadBody(mediaId, true, "PRIVATE")))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_lessons", Long.class)).isZero();
+        for (String role : List.of("LEARNER", "TEACHER", "ADMIN")) {
+            UUID creator = UUID.randomUUID();
+            String creatorToken = role.equals("LEARNER")
+                    ? learner(creator, List.of("listening:private:write")) : "Bearer " + auth.issue(creator, role);
+            UUID id = create(ready(creator), creatorToken);
+            String route = LESSONS + "/" + id;
+            mvc.perform(get(route)).andExpect(status().isUnauthorized());
+            mvc.perform(post(route + "/playback")).andExpect(status().isUnauthorized());
+            mvc.perform(get(route).header(HttpHeaders.AUTHORIZATION, creatorToken)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.isOwner").value(true));
+            mvc.perform(post(route + "/playback").header(HttpHeaders.AUTHORIZATION, creatorToken))
+                    .andExpect(status().isOk()).andExpect(header().exists(HttpHeaders.SET_COOKIE));
+            for (String foreignRole : List.of("LEARNER", "TEACHER", "ADMIN")) {
+                String token = "Bearer " + auth.issue(other, foreignRole);
+                mvc.perform(get(route).header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isNotFound());
+                mvc.perform(post(route + "/playback").header(HttpHeaders.AUTHORIZATION, token))
+                        .andExpect(status().isNotFound()).andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+            }
+        }
+    }
+
+    @Test
     void createsPublishedPrivateLessonAndPaginatesOwnerList() throws Exception {
         // AT-L01
         UUID mediaId = ready(owner);
