@@ -37,6 +37,12 @@ dừng phiên build và báo Orchestrator.
 
 Các thao tác phục vụ smoke:
 
+- Trên stack Full đã chạy, dùng `python tests/listening_runtime_smoke.py --local`
+  (POSIX dùng `python3`). Có thể chỉ định
+  `--base-url http://127.0.0.1:18088 --summary-path <tệp-kết-quả>`.
+  Smoke kiểm tra cờ YouTube thật trong Content, tự khôi phục Listening nếu R15
+  dở dang, và bật lại Listening sau hai phép kiểm chạy với cờ tắt (R15, R30).
+  Dùng `--local --failure-logs` để lấy log đã che bí mật.
 - config trả projection đã lọc. --dry-run config còn xác thực container hiện có.
 - ps và logs <service> xem trạng thái và log đã che bí mật.
 - content-flags lấy trạng thái Listening và YouTube từ Content đang chạy.

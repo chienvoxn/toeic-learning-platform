@@ -7,7 +7,9 @@ import json
 import os
 import re
 import secrets
+import argparse
 import subprocess
+from pathlib import Path
 import sys
 import time
 
@@ -32,6 +34,9 @@ INTERNAL_MEDIA_FIELDS = {"storageKey", "storagePath", "filePath", "diskPath", "p
 CATALOG_TITLE = "Smoke Catalog Lesson"
 CATALOG_TOPIC = "TRAVEL"
 CATALOG_LEVEL = "BEGINNER"
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL_URL = "http://127.0.0.1:18088"
+local_stack = None
 
 
 class CheckFailed(Exception):
@@ -43,15 +48,29 @@ def require(condition, message):
         raise CheckFailed(message)
 
 
-def compose(*args, env=None, timeout=45):
+def compose(*args, env=None, timeout=45, stdin=None, check=True, error=None, local_args=None):
+    command = ["docker", "compose", *args]
+    encoding = {"encoding": "utf-8", "errors": "replace"} if check else {}
+    if local_stack is not None:
+        require(local_args is not None, "Thiếu thao tác E2E tương ứng")
+        launcher = (["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
+                     str(ROOT / "scripts/e2e/compose.ps1")] if os.name == "nt"
+                    else ["sh", str(ROOT / "scripts/e2e/compose.sh")])
+        command = [*launcher, *local_args]
+        env, stdin = local_stack.env, None
+        encoding = {"encoding": "utf-8", "errors": "replace"}
     try:
         result = subprocess.run(
-            ["docker", "compose", *args], env=env, timeout=timeout,
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            command, env=env, timeout=timeout, input=stdin,
+            capture_output=True, text=True, **encoding,
         )
     except (OSError, subprocess.TimeoutExpired):
-        raise CheckFailed(f"Không hoàn tất docker compose {args[0]}") from None
-    require(result.returncode == 0, f"docker compose {args[0]} thoát mã {result.returncode}")
+        operation = local_args[0] if local_stack is not None else f"docker compose {args[0]}"
+        raise CheckFailed(error or f"Không hoàn tất {operation}") from None
+    if not check:
+        return result
+    operation = f"Wrapper E2E {local_args[0]}" if local_stack is not None else f"docker compose {args[0]}"
+    require(result.returncode == 0, f"{operation} thoát mã {result.returncode}")
     return result.stdout
 
 
@@ -92,7 +111,7 @@ def request(method, path, *, payload=None, body=None, headers=None, timeout=30):
     if payload is not None:
         body = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
-    conn = http.client.HTTPConnection("127.0.0.1", 8088, timeout=timeout)
+    conn = http.client.HTTPConnection("127.0.0.1", 18088 if local_stack is not None else 8088, timeout=timeout)
     try:
         # Gateway có thể đóng phía đọc ngay khi trả 413 cho request lớn.
         try:
@@ -140,7 +159,7 @@ def psql(service, sql):
     return compose(
         "exec", "-T", service, "sh", "-c",
         'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"',
-        "psql", sql,
+        "psql", sql, local_args=("smoke-sql", service, sql),
     ).strip()
 
 
@@ -202,14 +221,16 @@ def fixture_auth(endpoint, payload):
 
 def failure_logs():
     try:
-        raw = compose("logs", "--no-color", "--tail=300", *SERVICES)
+        raw = compose("logs", "--no-color", "--tail=300", *SERVICES,
+                      local_args=("smoke-logs", "diagnostics", *SERVICES))
     except CheckFailed as error:
         print(error)
         return 1
-    for key in (*SECRET_KEYS, "RABBIT_PASSWORD"):
-        value = os.environ.get(key)
-        if value:
-            raw = raw.replace(value, "[REDACTED]")
+    values = {os.environ.get(key) for key in (*SECRET_KEYS, "RABBIT_PASSWORD", "YOUTUBE_API_KEY")}
+    if local_stack is not None:
+        values.update(local_stack.secrets)
+    for value in sorted(filter(None, values), key=len, reverse=True):
+        raw = raw.replace(value, "[REDACTED]")
     raw = TOKEN.sub("[REDACTED]", raw)
     raw = TAKEDOWN_NOTE.sub("[REDACTED]", raw)
     for line in raw.splitlines():
@@ -430,13 +451,13 @@ class ListeningSmoke:
         result = compose(
             "exec", "-T", "content-service", "sh", "-ec",
             'dir=/var/toeic/listening; test "$(id -u)" = 10001; ls -ldn "$dir"; '
-            'probe=$(mktemp "$dir/.smoke-XXXXXX"); rm -- "$probe"',
+            'probe=$(mktemp "$dir/.smoke-XXXXXX"); rm -- "$probe"', local_args=("probe-media",),
         )
         require(re.search(r"^d\S+\s+\d+\s+10001\s+.* /var/toeic/listening\s*$", result, re.MULTILINE),
                 "Listening volume không thuộc UID 10001")
 
     def r14(self):
-        logs = compose("logs", "--no-color", *SERVICES)
+        logs = compose("logs", "--no-color", *SERVICES, local_args=("smoke-logs", "assertions", *SERVICES))
         require(self.token and self.cookie, "Thiếu JWT hoặc cookie đã phát để kiểm tra log")
         values = {key: os.environ.get(key) for key in SECRET_KEYS}
         values.update({"JWT learner": self.token, "cookie phát": self.cookie[1]})
@@ -774,7 +795,8 @@ class ListeningSmoke:
         require(learner.usage() == (0, 0), "Xóa PRIVATE lần hai làm đổi usage")
 
     def r25(self):
-        logs = compose("logs", "--no-color", "gateway", "content-service")
+        logs = compose("logs", "--no-color", "gateway", "content-service",
+                       local_args=("smoke-logs", "assertions", "gateway", "content-service"))
         require(self.lesson_cookies and TAKEDOWN_NOTE.fullmatch(self.takedown_note),
                 "Thiếu cookie bài nghe hoặc nội dung takedown dùng để đối chiếu log")
         test_values = {
@@ -816,14 +838,12 @@ class ListeningSmoke:
         )
         for supplied, expected in (("", "403"), ("smoke-invalid-key", "403"), (key, "200")):
             for route in routes:
-                try:
-                    result = subprocess.run(
-                        ["docker", "compose", "exec", "-T", "gateway", "sh", "-c", command,
-                         "sh", "http://content-service:8085" + LISTENING + route],
-                        input=supplied + "\n", capture_output=True, text=True, timeout=45,
-                    )
-                except (OSError, subprocess.TimeoutExpired):
-                    raise CheckFailed("Không hoàn tất kiểm tra HTTP nội bộ Content") from None
+                mode = "missing" if not supplied else "fixture" if supplied == key else "invalid"
+                result = compose("exec", "-T", "gateway", "sh", "-c", command,
+                                 "sh", "http://content-service:8085" + LISTENING + route,
+                                 stdin=supplied + "\n", check=False,
+                                 error="Không hoàn tất kiểm tra HTTP nội bộ Content",
+                                 local_args=("smoke-internal", mode, route))
                 statuses = re.findall(
                     r"(?m)^[ \t]*(?:wget: server returned error: )?HTTP/\S+ (\d{3})\b", result.stdout)
                 require(result.returncode == 0 and statuses and set(statuses) == {expected},
@@ -953,7 +973,8 @@ class ListeningSmoke:
         require(denied.get("code") == "NOT_FOUND", "Start không trả NOT_FOUND khi bài hết câu hỏi")
 
     def r29(self):
-        logs = compose("logs", "--no-color", "gateway", "content-service", "interaction-service")
+        logs = compose("logs", "--no-color", "gateway", "content-service", "interaction-service",
+                       local_args=("smoke-logs", "assertions", "gateway", "content-service", "interaction-service"))
         require(all(value not in logs for value in self.exercise_canaries + self.exercise_answer_texts)
                 and not re.search(r"\b(?:correctChoice|explanation)\s*[\x22']?\s*[:=]", logs),
                 "Log Gateway/Content/Interaction chứa canary, đáp án hoặc giải thích")
@@ -998,7 +1019,7 @@ class ListeningSmoke:
         require(self.token, "Thiếu JWT từ R02 để kiểm chứng route khi tắt Listening")
         args = ("up", "-d", "--no-deps", "--force-recreate", "content-service")
         compose(*args, env={**os.environ, "LISTENING_ENABLED": "false", "LISTENING_MEDIA_SIGNING_KEY": ""},
-                timeout=90)
+                timeout=500 if local_stack is not None else 90, local_args=("recreate-content", "disable"))
         wait_for_gateway(QUIZZES, 200, 120)
         self.reserve(len(self.small_mp4)).expect(404)
         # R16 chỉ dùng Identity. Giữ container Content để lấy log trước khi dọn stack.
@@ -1056,33 +1077,113 @@ CHECKS = (
 )
 
 
-def main():
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        print("Smoke test chỉ dành cho GitHub Actions.")
-        return 1
-    if sys.argv[1:] == ["--failure-logs"]:
-        return failure_logs()
-
+def run_checks(summary_path, *, local=False):
     test = ListeningSmoke()
     rows = ["| ID | Kết quả | Chi tiết |", "| --- | --- | --- |"]
     failed = False
-    for check_id, description in CHECKS:
-        status = "PASS"
-        try:
-            getattr(test, check_id.lower())()
-        except CheckFailed as error:
-            status, description = "FAIL", str(error)
-        except Exception as error:
-            # Không in exception/traceback tùy ý vì có thể chứa payload hoặc credential.
-            status, description = "FAIL", f"Lỗi kiểm tra ({type(error).__name__})"
+
+    def record(check_id, status, description):
+        nonlocal failed
         failed |= status == "FAIL"
         row = f"| {check_id} | {status} | {description} |"
         rows.append(row)
         print(row, flush=True)
 
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-        summary.write("## Listening runtime smoke\n\n" + "\n".join(rows) + "\n")
+    def run(checks):
+        for check_id, description in checks:
+            try:
+                getattr(test, check_id.lower())()
+            except CheckFailed as error:
+                record(check_id, "FAIL", str(error))
+            except Exception as error:
+                # Không in exception/traceback tùy ý vì có thể chứa payload hoặc credential.
+                record(check_id, "FAIL", f"Lỗi kiểm tra ({type(error).__name__})")
+            else:
+                record(check_id, "PASS", description)
+
+    def write_summary(destination):
+        with open(destination, "a", encoding="utf-8") as summary:
+            summary.write("## Listening runtime smoke\n\n" + "\n".join(rows) + "\n")
+
+    if local:
+        try:
+            # AT-X42b (R30) phải chạy khi Content vẫn tắt Listening.
+            run(CHECKS[:-3])
+            try:
+                run(CHECKS[-3:-1])
+            finally:
+                try:
+                    restore_listening()
+                except CheckFailed as error:
+                    record("R15 restore", "FAIL", str(error))
+                    raise
+            run(CHECKS[-1:])
+        finally:
+            if summary_path is not None:
+                write_summary(summary_path)
+    else:
+        run(CHECKS)
+        write_summary(os.environ["GITHUB_STEP_SUMMARY"])
     return int(failed)
+
+
+def restore_listening():
+    compose(local_args=("recreate-content", "restore"), timeout=500)
+    wait_for_gateway(LESSONS, 200, 120)
+
+
+def local_main(argv):
+    global local_stack
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--local", action="store_true")
+    parser.add_argument("--base-url", default=LOCAL_URL)
+    parser.add_argument("--summary-path", type=Path)
+    parser.add_argument("--failure-logs", action="store_true")
+    args = parser.parse_args(argv)
+    if args.base_url != LOCAL_URL:
+        parser.error("Đích cục bộ phải là http://127.0.0.1:18088")
+
+    sys.path.insert(0, str(ROOT / "scripts/e2e"))
+    from compose import Rejected, Stack, private_directory
+
+    try:
+        local_stack = Stack(private_directory(), minimal=False)
+        local_stack.load()
+        if args.summary_path is not None:
+            destination = args.summary_path.resolve()
+            require(not destination.name.lower().startswith(".env") and
+                    local_stack.directory not in destination.parents and
+                    not (destination.exists() and destination.stat().st_nlink > 1),
+                    "Đường dẫn summary trùng vùng dữ liệu cấu hình")
+            args.summary_path = destination
+        os.environ.update({key: local_stack.env[key] for key in SECRET_KEYS})
+        if args.failure_logs:
+            return failure_logs()
+        flags = json.loads(compose(local_args=("content-flags",)))
+        require(flags["youtube"] == "false" and not flags["youtubeKeyPresent"],
+                "Content E2E đang bật YouTube hoặc giữ khóa YouTube")
+        if flags["listening"] == "false":
+            restore_listening()
+            print("Preflight E2E đã khôi phục Listening sau R15 dở dang.", flush=True)
+        wait_for_gateway(LESSONS, 200, 120)
+        compose(local_args=("media-space", "0", str(30 * 2**20)))
+        return run_checks(args.summary_path, local=True)
+    except CheckFailed as error:
+        print(error, file=sys.stderr)
+    except (Rejected, OSError, ValueError, KeyError, subprocess.SubprocessError, KeyboardInterrupt) as error:
+        print(f"Smoke E2E thất bại ({type(error).__name__})", file=sys.stderr)
+    return 1
+
+
+def main():
+    if "--local" in sys.argv[1:]:
+        return local_main(sys.argv[1:])
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("Smoke test chỉ dành cho GitHub Actions.")
+        return 1
+    if sys.argv[1:] == ["--failure-logs"]:
+        return failure_logs()
+    return run_checks(None)
 
 
 if __name__ == "__main__":

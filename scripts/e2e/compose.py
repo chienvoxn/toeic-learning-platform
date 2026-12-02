@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -43,6 +44,27 @@ MOUNTS = {
     "content-service": {"/var/toeic/media": "content_media", "/var/toeic/listening": "listening_media"},
 }
 PORTS = {"gateway": ("8088", "18088"), "rabbitmq": ("15672", "15673")}
+LESSONS = "/ms/v1/contents/listening/lessons"
+UUID_PATTERN = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+SMOKE_SQL = {
+    "identity-db": (
+        r"SELECT count\(\*\) FROM flyway_schema_history WHERE version='4' AND success",
+        r"SELECT role_code FROM identity_role_permissions WHERE permission_code='listening:private:write' ORDER BY role_code",
+        rf"WITH updated_user AS \(UPDATE identity_users SET role='(TEACHER|ADMIN)' WHERE user_id='{UUID_PATTERN}' RETURNING user_id\), "
+        r"updated_role AS \(UPDATE identity_user_roles SET role_code='\1' WHERE user_id IN "
+        r"\(SELECT user_id FROM updated_user\) AND role_code='LEARNER' RETURNING role_code\) SELECT role_code FROM updated_role",
+    ),
+    "content-db": (
+        r"SELECT count\(\*\) FROM flyway_schema_history WHERE version='5' AND success",
+        r"SELECT to_regclass\('public\.listening_media'\) IS NOT NULL AND to_regclass\('public\.listening_user_usage'\) IS NOT NULL",
+        rf"SELECT action FROM listening_moderation_log WHERE lesson_id='{UUID_PATTERN}' ORDER BY action",
+    ),
+}
+SMOKE_INTERNAL = (
+    'IFS= read -r key; '
+    'if [ -n "$key" ]; then set -- --header "X-Service-Key: $key" "$1"; fi; '
+    'wget -S -O /dev/null "$@" 2>&1 || :'
+)
 
 
 class RejectRedirect(HTTPRedirectHandler):
@@ -198,19 +220,23 @@ class Stack:
                        "-f", str(ROOT / "docker-compose.e2e.yml"))
 
     def docker(self, *argv, timeout=90, stdin=None):
-        result = subprocess.run(["docker", *argv], cwd=ROOT, env=self.env, input=stdin,
-                                capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+        # Giữ LF khi truyền khóa qua stdin cho shell Linux từ máy Windows.
+        result = subprocess.run(["docker", *argv], cwd=ROOT, env=self.env,
+                                input=stdin.encode("utf-8") if stdin is not None else None,
+                                capture_output=True, timeout=timeout)
+        stdout = result.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
+        stderr = result.stderr.decode("utf-8", errors="replace")
         if result.returncode:
             # Compose, shell, and SQL errors can echo input or interpolated secrets.
-            if any(message in (result.stdout + result.stderr).lower() for message in
+            if any(message in (stdout + stderr).lower() for message in
                    ("no space left on device", "not enough space on the disk", "disk full")):
                 raise Rejected("Docker ran out of disk space. E2E stopped without cleanup.")
             detail = ""
             if argv[0] == "compose" and argv[len(self.prefix)] in ("build", "up"):
-                lines = (result.stderr or result.stdout).splitlines()
+                lines = (stderr or stdout).splitlines()
                 detail = "\n" + self.redact("\n".join(lines[-12:]))
             raise Rejected(f"Docker operation failed ({argv[0]}, exit {result.returncode}).{detail}")
-        return result.stdout
+        return stdout
 
     def compose(self, *argv, **options):
         return self.docker(*self.prefix, *argv, **options)
@@ -301,11 +327,12 @@ class Stack:
                 and raw[2] in ("present", "empty"), "Unexpected Content flags.")
         return {"listening": raw[0], "youtube": raw[1], "youtubeKeyPresent": raw[2] == "present"}
 
-    def ready(self):
+    def ready(self, listening=False):
         deadline = time.monotonic() + 300
+        routes = ROUTES[:len(self.contexts)] + (((LESSONS, 200),) if listening else ())
         while time.monotonic() < deadline:
-            statuses = [http(path)[0] for path, _ in ROUTES[:len(self.contexts)]]
-            if statuses == [status for _, status in ROUTES[:len(self.contexts)]]:
+            statuses = [http(path)[0] for path, _ in routes]
+            if statuses == [status for _, status in routes]:
                 try:
                     if all(self.sql(db, "SELECT EXISTS (SELECT 1 FROM flyway_schema_history) "
                                     "AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE NOT success);") == "t"
@@ -319,7 +346,7 @@ class Stack:
         raise Rejected(f"Gateway/Flyway readiness timed out. HTTP statuses: {statuses}.")
 
     def redact(self, output):
-        for value in self.secrets:
+        for value in sorted(filter(None, self.secrets), key=len, reverse=True):
             output = output.replace(value, "[redacted]")
         return re.sub(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[redacted]", output)
 
@@ -364,7 +391,7 @@ class Stack:
             self.containers(services, ("gateway", "content-service"), active=True)
             require(self.flags() == {"listening": listening, "youtube": youtube, "youtubeKeyPresent": bool(key)},
                     "Content did not apply the requested flags.")
-            self.ready()
+            self.ready(listening=listening == "true" and youtube == "false")
         finally:
             self.env.update(original)
 
@@ -382,7 +409,7 @@ class Stack:
         self.containers(services, (*self.databases, "rabbitmq", *self.apps), active=True)
         require(self.flags() == {"listening": "true", "youtube": "false", "youtubeKeyPresent": False},
                 "Content flags are unsafe.")
-        self.ready()
+        self.ready(listening=True)
         self.media_space(0, 0)
 
     def seed(self):
@@ -444,7 +471,8 @@ def arguments(argv):
     parser.add_argument("--target", default=GATEWAY)
     parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
                                             "flyway", "probe-media", "media-space", "content-flags",
-                                            "recreate-content", "seed", "check-accounts"))
+                                            "recreate-content", "seed", "check-accounts",
+                                            "smoke-sql", "smoke-internal", "smoke-logs"))
     parser.add_argument("parameters", nargs="*")
     parser.add_argument("-d", action="store_true")
     args = parser.parse_args(argv)
@@ -467,6 +495,18 @@ def arguments(argv):
     elif args.action == "media-space":
         require(len(parameters) == 2 and all(re.fullmatch(r"[0-9]{1,20}", p) for p in parameters),
                 "Expected reservation and next file in bytes.")
+    elif args.action == "smoke-sql":
+        require(len(parameters) == 2 and any(re.fullmatch(pattern, parameters[1])
+                for pattern in SMOKE_SQL.get(parameters[0], ())), "Unexpected smoke SQL.")
+    elif args.action == "smoke-internal":
+        require(len(parameters) == 2 and parameters[0] in ("missing", "invalid", "fixture")
+                and re.fullmatch(rf"/internal/lessons/{UUID_PATTERN}/"
+                                 rf"(?:exercise-snapshot|access\?userId={UUID_PATTERN})", parameters[1]),
+                "Unexpected internal smoke probe.")
+    elif args.action == "smoke-logs":
+        require(len(parameters) >= 2 and parameters[0] in ("assertions", "diagnostics")
+                and set(parameters[1:]) <= {"gateway", "content-service", "identity-service",
+                                            "interaction-service"}, "Unexpected smoke log request.")
     else:
         require(not parameters, "This operation takes no arguments.")
     return args
@@ -502,6 +542,31 @@ def run(args, stack):
         print(stack.compose("ps", "-a"))
     elif action == "logs":
         stack.logs(parameters[0])
+    elif action == "smoke-sql":
+        db, sql = parameters
+        stack.containers(services, ("gateway", db), active=True)
+        print(stack.sql(db, sql + ";\n"))
+    elif action == "smoke-internal":
+        mode, route = parameters
+        stack.containers(services, ("gateway", "content-service"), active=True)
+        key = {"missing": "", "invalid": "smoke-invalid-key", "fixture": stack.env["INTERNAL_SERVICE_KEY"]}[mode]
+        output = stack.compose("exec", "-T", "gateway", "sh", "-c", SMOKE_INTERNAL, "sh",
+                               "http://content-service:8085/ms/v1/contents/listening" + route, stdin=key + "\n")
+        print(output, end="")
+    elif action == "smoke-logs":
+        mode, *targets = parameters
+        containers = stack.containers(services, ("gateway", *targets), active=mode == "assertions")
+        sys.stdout.reconfigure(encoding="utf-8")
+        if mode == "assertions":
+            require(stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode),
+                    "Smoke assertions must capture logs in memory.")
+            print(stack.compose("logs", "--no-color", *targets), end="")
+        else:
+            if "content-service" in containers:
+                stack.secrets.extend(value.split("=", 1)[1]
+                                     for value in containers["content-service"]["Config"]["Env"]
+                                     if value.startswith("YOUTUBE_API_KEY="))
+            print(stack.redact(stack.compose("logs", "--no-color", "--tail=300", *targets)), end="")
     elif action == "recreate-content":
         if args.youtube_checkpoint:
             key = os.environ.get("YOUTUBE_API_KEY", "")

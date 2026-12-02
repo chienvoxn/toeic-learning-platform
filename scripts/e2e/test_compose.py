@@ -1,6 +1,7 @@
 import copy
 import contextlib
 import io
+import importlib.util
 import os
 from pathlib import Path
 import tempfile
@@ -8,6 +9,11 @@ import unittest
 from unittest.mock import patch
 
 import compose
+
+smoke_spec = importlib.util.spec_from_file_location(
+    "listening_runtime_smoke", compose.ROOT / "tests/listening_runtime_smoke.py")
+smoke = importlib.util.module_from_spec(smoke_spec)
+smoke_spec.loader.exec_module(smoke)
 
 
 def model():
@@ -104,6 +110,65 @@ class SafetyTests(unittest.TestCase):
                 with self.assertRaises(compose.Rejected):
                     stack.init()
             self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_smoke_rejects_non_e2e_target_and_arbitrary_commands(self):
+        with patch.object(smoke, "compose") as command, contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                smoke.local_main(["--local", "--base-url", "http://127.0.0.1:8088"])
+            self.assertEqual(error.exception.code, 2)
+            command.assert_not_called()
+
+        for argv in (["smoke-sql", "identity-db", "DELETE FROM identity_users"],
+                     ["smoke-internal", "fixture", "/admin"],
+                     ["smoke-logs", "assertions", "assessment-service"]):
+            with self.subTest(argv=argv), self.assertRaises(compose.Rejected):
+                compose.arguments(argv)
+
+    def test_smoke_sql_validates_target_before_fixture_update(self):
+        args = compose.arguments(["smoke-sql", "identity-db",
+                                  "SELECT count(*) FROM flyway_schema_history WHERE version='4' AND success"])
+        for message in ("Wrong container project", "Wrong active port", "Wrong runtime mount"):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as directory:
+                stack = compose.Stack(Path(directory), False)
+                with patch.object(stack, "load"), patch.object(stack, "config", return_value=({}, {})), \
+                        patch.object(stack, "containers", side_effect=compose.Rejected(message)), \
+                        patch.object(stack, "sql") as sql:
+                    with self.assertRaises(compose.Rejected):
+                        compose.run(args, stack)
+                    sql.assert_not_called()
+
+    def test_r15_restores_after_failing_or_interrupted_disabled_checks(self):
+        for error in (smoke.CheckFailed("forced R15 failure"), KeyboardInterrupt()):
+            with self.subTest(error=type(error).__name__), \
+                    patch.object(smoke, "CHECKS", smoke.CHECKS[-3:]), \
+                    patch.object(smoke, "ListeningSmoke") as test, \
+                    patch.object(smoke, "restore_listening") as restore, contextlib.redirect_stdout(io.StringIO()):
+                test.return_value.r15.side_effect = error
+                if isinstance(error, KeyboardInterrupt):
+                    with self.assertRaises(KeyboardInterrupt):
+                        smoke.run_checks(None, local=True)
+                else:
+                    self.assertEqual(smoke.run_checks(None, local=True), 1)
+                    test.return_value.r30.assert_called_once()
+                restore.assert_called_once()
+
+    def test_diagnostics_hide_youtube_and_fixture_canaries(self):
+        canaries = {"YOUTUBE_API_KEY": "youtube-secret-canary",
+                    "SMOKE_LEARNER_PASSWORD": "fixture-secret-canary"}
+        with patch.dict(os.environ, canaries), \
+                patch.object(smoke, "compose", return_value=" ".join(canaries.values())), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(smoke.failure_logs(), 0)
+        self.assertEqual(output.getvalue(), "[REDACTED] [REDACTED]\n")
+
+    def test_internal_probe_stdin_preserves_lf_on_windows(self):
+        stack = compose.Stack(Path("unused"), False)
+        with patch.object(compose.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = b""
+            run.return_value.stderr = b""
+            stack.compose("exec", stdin="canary\n")
+        self.assertEqual(run.call_args.kwargs["input"], b"canary\n")
 
 
 if __name__ == "__main__":
