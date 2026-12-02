@@ -387,8 +387,11 @@ jobs:
 
       - name: Compose validation
         run: |
-          cp .env.example .env
-          docker compose config --quiet
+          set -o pipefail
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example config --no-interpolate --format json |
+            python3 scripts/ci/check_compose_env_wiring.py
+          python3 -m unittest discover -s scripts/ci -p test_check_compose_env_wiring.py
 
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
@@ -435,13 +438,36 @@ jobs:
               printf '%s=%s\n' "$key" "$value" >> .env
             fi
           done
-          sed -i '/^LISTENING_ENABLED=/d; /^LISTENING_MEDIA_HOST_DIR=/d' .env
-          printf 'LISTENING_ENABLED=true\nLISTENING_MEDIA_HOST_DIR=\n' >> .env
+          sed -i '/^LISTENING_ENABLED=/d; /^LISTENING_MEDIA_HOST_DIR=/d; /^LISTENING_YOUTUBE_ENABLED=/d; /^YOUTUBE_API_KEY=/d' .env
+          printf 'LISTENING_ENABLED=true\nLISTENING_MEDIA_HOST_DIR=\nLISTENING_YOUTUBE_ENABLED=false\nYOUTUBE_API_KEY=\n' >> .env
+          printf 'LISTENING_YOUTUBE_ENABLED=false\nYOUTUBE_API_KEY=\n' >> "$GITHUB_ENV"
+
+      - name: Verify YouTube stays disabled with inherited canary values
+        shell: bash
+        env:
+          LISTENING_YOUTUBE_ENABLED: 'true'
+          YOUTUBE_API_KEY: canary
+        run: |
+          if docker compose config --format json |
+            python3 scripts/ci/check_compose_env_wiring.py --youtube-disabled; then
+            echo "YouTube safety check accepted an enabled canary"
+            exit 1
+          fi
+          env -u LISTENING_YOUTUBE_ENABLED -u YOUTUBE_API_KEY docker compose config --format json |
+            python3 scripts/ci/check_compose_env_wiring.py --youtube-disabled
 
       - name: Build and start the minimal Compose stack
         run: |
           docker compose up -d --no-deps --wait --wait-timeout 120 identity-db content-db interaction-db rabbitmq
           docker compose up -d --build --no-deps identity-service content-service interaction-service gateway
+
+      - name: Verify the running Content container has YouTube disabled
+        run: |
+          docker compose exec -T content-service sh -ec '
+            test "$LISTENING_YOUTUBE_ENABLED" = false
+            test "${YOUTUBE_API_KEY+x}" = x
+            test -z "$YOUTUBE_API_KEY"
+          '
 
       - name: Wait for Content, Identity and Interaction through Gateway
         shell: bash
