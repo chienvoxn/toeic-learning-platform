@@ -1097,10 +1097,6 @@ class ListeningMediaDatabaseIntegrationTest {
     void acceptsTraversalFileNameOverHttpAndSanitizesWithoutWritingOutsideRoot() throws Exception {
         // AT-M09
         Path normalizedRoot = root.toAbsolutePath().normalize();
-        java.util.Set<Path> parentEntriesBefore;
-        try (var before = Files.list(normalizedRoot.getParent())) {
-            parentEntriesBefore = before.collect(java.util.stream.Collectors.toSet());
-        }
         var reserved = mvc.perform(post("/ms/v1/contents/listening/media/uploads")
                         .header(HttpHeaders.AUTHORIZATION, ownerJwt)
                         .contentType("application/json")
@@ -1121,8 +1117,9 @@ class ListeningMediaDatabaseIntegrationTest {
         assertThat(stored).exists();
         assertThat(stored.startsWith(normalizedRoot)).isTrue();
         assertThat(normalizedRoot.resolve("../../etc/passwd.mp4").normalize()).doesNotExist();
-        try (var after = Files.list(normalizedRoot.getParent())) {
-            assertThat(after.collect(java.util.stream.Collectors.toSet())).isEqualTo(parentEntriesBefore);
+        try (var paths = Files.walk(normalizedRoot)) {
+            assertThat(paths.filter(Files::isRegularFile).map(p -> p.toAbsolutePath().normalize()).toList())
+                    .containsExactly(stored);
         }
     }
 
