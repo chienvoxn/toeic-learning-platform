@@ -508,8 +508,8 @@ jobs:
         env:
           F02_POSTGRES_PASSWORD: f02_it_ci_pg_password
           F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
-          F02_RETRY_QUEUE: f02.retry.${{ github.run_id }}.${{ github.run_attempt }}
         run: |
+          export F02_RETRY_QUEUE="f02.retry.$(openssl rand -hex 16)"
           mvn -B -f assessment-service/pom.xml '-Dtest=F02OutboxRetryIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
           mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
 
@@ -527,9 +527,11 @@ jobs:
         run: |
           set -euo pipefail
           verify_f02_report() {
-            local file="$1"
-            if [ ! -f "$file" ]; then
-              echo "ERROR: Missing Surefire report $file"
+            local dir="$1" class="$2"
+            local file
+            file="$(find "$dir" -maxdepth 1 -name "*${class}.txt" | head -n 1)"
+            if [ -z "$file" ] || [ ! -f "$file" ]; then
+              echo "ERROR: Missing Surefire report for $class in $dir"
               exit 1
             fi
             cat "$file"
@@ -538,9 +540,9 @@ jobs:
               exit 1
             fi
           }
-          verify_f02_report assessment-service/target/surefire-reports/com.toeic.assessment.F02RabbitPublisherIT.txt
-          verify_f02_report assessment-service/target/surefire-reports/com.toeic.assessment.F02OutboxRetryIT.txt
-          verify_f02_report interaction-service/target/surefire-reports/com.toeic.interaction.F02InteractionPostgresIT.txt
+          verify_f02_report assessment-service/target/surefire-reports F02RabbitPublisherIT
+          verify_f02_report assessment-service/target/surefire-reports F02OutboxRetryIT
+          verify_f02_report interaction-service/target/surefire-reports F02InteractionPostgresIT
 
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
