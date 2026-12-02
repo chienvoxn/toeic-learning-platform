@@ -40,6 +40,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  vi.useRealTimers();
   fetchMock.mockReset();
   setAuthToken('teacher-session');
   vi.stubGlobal('fetch', fetchMock);
