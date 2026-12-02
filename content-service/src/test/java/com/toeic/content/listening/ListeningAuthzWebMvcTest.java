@@ -1,5 +1,7 @@
 package com.toeic.content.listening;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -12,8 +14,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.toeic.content.adapters.security.TokenService;
+import com.toeic.content.listening.core.LessonAccessPort;
+import com.toeic.content.listening.core.LessonAccessPort.LessonPlaybackState;
+import com.toeic.content.listening.core.LessonRepository;
 import com.toeic.content.listening.core.LessonService;
+import com.toeic.content.listening.core.ListeningException;
+import com.toeic.content.listening.core.MediaRepository;
+import com.toeic.content.listening.core.MediaService;
 import com.toeic.content.listening.core.ModerationService;
+import com.toeic.content.listening.core.YoutubeVideoStatusChecker;
 import com.toeic.content.listening.core.ModerationService.AdminLessonItem;
 import com.toeic.content.listening.core.ModerationService.AdminLessonPage;
 import com.toeic.content.listening.core.ModerationService.StorageResponse;
@@ -154,6 +163,67 @@ class ListeningAuthzWebMvcTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(ListeningController.BASE + "/admin/storage"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void draftCatalogLessonRequiresContentWriteToReadDetail() {
+        UUID ownerId = UUID.randomUUID();
+        UUID otherId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID lessonId = UUID.randomUUID();
+
+        LessonRepository lessonRepo = mock(LessonRepository.class);
+        var draftLesson = new com.toeic.content.listening.core.Lesson(
+                lessonId,
+                ownerId,
+                "CATALOG",
+                LessonPlaybackState.DRAFT,
+                new com.toeic.content.listening.core.Lesson.Metadata("Draft Lesson", "Description", "DAILY", "BEGINNER"),
+                new com.toeic.content.listening.core.Lesson.Source(
+                        com.toeic.content.listening.core.Lesson.SourceType.YOUTUBE, null, "dQw4w9WgXcQ", null, null),
+                null,
+                Instant.now(),
+                1L,
+                null,
+                Instant.now(),
+                Instant.now());
+
+        when(lessonRepo.findReadable(ownerId, lessonId)).thenReturn(java.util.Optional.of(draftLesson));
+        when(lessonRepo.findReadable(otherId, lessonId)).thenReturn(java.util.Optional.empty());
+        when(lessonRepo.findReadable(adminId, lessonId)).thenReturn(java.util.Optional.empty());
+
+        var noTx = org.springframework.transaction.support.TransactionOperations.withoutTransaction();
+        LessonService service = new LessonService(
+                lessonRepo,
+                mock(LessonAccessPort.class),
+                mock(MediaRepository.class),
+                mock(MediaService.class),
+                mock(YoutubeVideoStatusChecker.class),
+                false,
+                20,
+                50,
+                20,
+                noTx,
+                noTx,
+                java.time.Clock.systemUTC());
+
+        ListeningException ownerLearnerEx = assertThrows(
+                ListeningException.class,
+                () -> service.get(ownerId, lessonId, false));
+        assertEquals(404, ownerLearnerEx.status());
+
+        LessonService.Detail ownerTeacherDetail = service.get(ownerId, lessonId, true);
+        assertEquals(lessonId, ownerTeacherDetail.id());
+
+        ListeningException otherEx = assertThrows(
+                ListeningException.class,
+                () -> service.get(otherId, lessonId, true));
+        assertEquals(404, otherEx.status());
+
+        ListeningException adminEx = assertThrows(
+                ListeningException.class,
+                () -> service.get(adminId, lessonId, true));
+        assertEquals(404, adminEx.status());
     }
 
     private static String signJwt(UUID userId, List<String> roles, List<String> permissions) throws Exception {
