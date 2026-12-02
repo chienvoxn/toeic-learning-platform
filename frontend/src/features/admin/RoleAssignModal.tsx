@@ -27,7 +27,8 @@ type AssignableRole = 'LEARNER' | 'TEACHER' | 'ADMIN';
 
 export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssignModalProps) {
   const queryClient = useQueryClient();
-  const [selectedRole, setSelectedRole] = useState<AssignableRole>('TEACHER');
+  const defaultRole = user?.roles.includes('ADMIN') ? 'ADMIN' : user?.roles.includes('TEACHER') ? 'TEACHER' : 'LEARNER';
+  const [selectedRole, setSelectedRole] = useState<AssignableRole>(defaultRole);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const activeUserIdRef = useRef<string | null>(null);
 
@@ -38,15 +39,15 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
   // Reset selected role and errors whenever modal opens or target user changes
   useEffect(() => {
     if (isOpen) {
-      setSelectedRole('TEACHER');
+      setSelectedRole(defaultRole);
       setErrorMessage(null);
     }
-  }, [isOpen, user?.userId]);
+  }, [isOpen, user?.userId, defaultRole]);
 
-  const grantMutation = useMutation({
+  const replaceMutation = useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: AssignableRole }) => {
       return apiRequest<RbacAccess>(`/ms/v1/identity/admin/users/${userId}/roles`, {
-        method: 'POST',
+        method: 'PUT',
         body: JSON.stringify({ role }),
       });
     },
@@ -60,7 +61,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
     },
     onError: (err: unknown, variables) => {
       if (activeUserIdRef.current !== variables.userId) return;
-      const msg = err instanceof Error ? err.message : 'Lỗi khi gán vai trò';
+      const msg = err instanceof Error ? err.message : 'Lỗi khi cập nhật vai trò';
       setErrorMessage(msg);
     },
   });
@@ -68,15 +69,16 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
   if (!user) return null;
 
   const currentRoles = user.roles || [];
-  const alreadyHasRole = currentRoles.includes(selectedRole);
+  const rolesUnchanged = currentRoles.includes('LEARNER') && currentRoles.includes(selectedRole)
+    && currentRoles.length === (selectedRole === 'LEARNER' ? 1 : 2);
 
-  const handleConfirmGrant = () => {
-    if (grantMutation.isPending) return;
-    grantMutation.mutate({ userId: user.userId, role: selectedRole });
+  const handleConfirmReplacement = () => {
+    if (replaceMutation.isPending) return;
+    replaceMutation.mutate({ userId: user.userId, role: selectedRole });
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && !grantMutation.isPending && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !replaceMutation.isPending && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -85,7 +87,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
             </div>
             <div>
               <DialogTitle>Phân quyền vai trò người dùng</DialogTitle>
-              <DialogDescription>Cấp thêm vai trò mới cho tài khoản được chọn</DialogDescription>
+              <DialogDescription>Giữ vai trò Học viên và thay thế các vai trò bổ sung theo lựa chọn dưới đây.</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -120,7 +122,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
 
         {/* Role Options */}
         <div className="space-y-2.5">
-          <span className="text-xs font-extrabold text-foreground block">Chọn vai trò muốn cấp thêm:</span>
+          <span className="text-xs font-extrabold text-foreground block">Chọn vai trò muốn áp dụng</span>
           <div className="space-y-2">
             {[
               {
@@ -148,7 +150,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
                     isSelected
                       ? 'border-border bg-warning/35 shadow-subtle'
                       : 'border-border/50 bg-surface hover:bg-muted',
-                    grantMutation.isPending && 'opacity-60 pointer-events-none'
+                    replaceMutation.isPending && 'opacity-60 pointer-events-none'
                   )}
                 >
                   <input
@@ -156,7 +158,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
                     name="roleSelection"
                     value={item.role}
                     checked={isSelected}
-                    disabled={grantMutation.isPending}
+                    disabled={replaceMutation.isPending}
                     onChange={() => setSelectedRole(item.role)}
                     className="mt-0.5 h-4 w-4 accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
@@ -169,28 +171,28 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
             })}
           </div>
 
-          {alreadyHasRole && (
+          {rolesUnchanged && (
             <p className="text-xs text-foreground bg-warning/45 p-2.5 rounded-md border border-border leading-relaxed">
               Lưu ý: Người dùng này đã sở hữu vai trò <strong>{selectedRole}</strong>. Hệ thống sẽ giữ nguyên và xác nhận lại quyền.
             </p>
           )}
 
           <p className="text-[11px] text-ink-muted leading-relaxed">
-            Lưu ý nghiệp vụ: Sau khi được cấp vai trò mới, người dùng cần đăng xuất và đăng nhập lại để JWT cập nhật quyền mới.
+            Phiên hiện tại giữ quyền cũ đến khi hết hạn. Người dùng có thể đăng xuất và đăng nhập lại để nhận quyền mới.
           </p>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={grantMutation.isPending}>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={replaceMutation.isPending}>
             Hủy bỏ
           </Button>
           <Button
             variant="primary"
             size="sm"
-            onClick={handleConfirmGrant}
-            isLoading={grantMutation.isPending}
+            onClick={handleConfirmReplacement}
+            isLoading={replaceMutation.isPending}
           >
-            {grantMutation.isPending ? 'Đang cấp quyền...' : `Xác nhận cấp vai trò ${selectedRole}`}
+            {replaceMutation.isPending ? 'Đang cập nhật...' : `Xác nhận vai trò ${selectedRole}`}
           </Button>
         </DialogFooter>
       </DialogContent>

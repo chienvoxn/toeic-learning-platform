@@ -148,7 +148,7 @@ export function AdminUsersPage() {
             Danh bạ người dùng &amp; quản trị RBAC
           </h1>
           <p className="text-sm text-ink-muted">
-            Tìm kiếm tài khoản theo tên hoặc email, kiểm tra vai trò hiện có và cấp quyền mới
+            Tìm kiếm tài khoản theo tên hoặc email, kiểm tra và cập nhật vai trò
           </p>
         </div>
         {usersPage && (
