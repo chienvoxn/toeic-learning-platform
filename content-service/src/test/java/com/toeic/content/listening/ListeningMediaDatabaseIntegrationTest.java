@@ -1093,6 +1093,49 @@ class ListeningMediaDatabaseIntegrationTest {
         return failure;
     }
 
+    @Test
+    void acceptsTraversalFileNameOverHttpAndSanitizesWithoutWritingOutsideRoot() throws Exception {
+        // AT-M09
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        var reserved = mvc.perform(post("/ms/v1/contents/listening/media/uploads")
+                        .header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .contentType("application/json")
+                        .content("{\"fileName\":\"../../etc/passwd.mp4\",\"contentType\":\"video/mp4\",\"sizeBytes\":32}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse();
+        UUID id = UUID.fromString(JSON.readTree(reserved.getContentAsString()).path("mediaId").asText());
+        mvc.perform(put(uploadUrl(id))
+                        .header(HttpHeaders.AUTHORIZATION, ownerJwt)
+                        .contentType("video/mp4")
+                        .content(mp4(32)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY"));
+        MediaRecord saved = record(id);
+        assertThat(saved.originalName()).isEqualTo("passwd.mp4");
+        assertThat(saved.originalName()).doesNotContain("..", "/", "\\");
+        Path stored = finalPath(saved).toAbsolutePath().normalize();
+        assertThat(stored).exists();
+        assertThat(stored.startsWith(normalizedRoot)).isTrue();
+        assertThat(normalizedRoot.resolve("../../etc/passwd.mp4").normalize()).doesNotExist();
+        try (var paths = Files.walk(normalizedRoot)) {
+            assertThat(paths.filter(Files::isRegularFile).map(p -> p.toAbsolutePath().normalize()).toList())
+                    .containsExactly(stored);
+        }
+    }
+
+    @Test
+    void rejectsPreV4JwtWithoutPermissionsOnMediaUploadReservation() throws Exception {
+        // AT-A01: JWT issued before Identity V4 migration lacks permissions claim entirely
+        String preV4Jwt = preV4LearnerBearer(OWNER);
+        mvc.perform(post("/ms/v1/contents/listening/media/uploads")
+                        .header(HttpHeaders.AUTHORIZATION, preV4Jwt)
+                        .contentType("application/json")
+                        .content("{\"fileName\":\"video.mp4\",\"contentType\":\"video/mp4\",\"sizeBytes\":32}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        assertThat(usage()).isEqualTo(new Usage(0, 0));
+    }
+
     private String bearer(List<String> permissions) throws Exception {
         return learnerBearer(OWNER, permissions);
     }
@@ -1106,6 +1149,14 @@ class ListeningMediaDatabaseIntegrationTest {
         long now = Instant.now().getEpochSecond();
         String claims = base64(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity", "aud", "toeic-services",
                 "sub", subject.toString(), "roles", List.of("LEARNER"), "permissions", permissions, "iat", now, "exp", now + 1800)));
+        String header = base64(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
+        return "Bearer " + sign(header + "." + claims, jwtSecret);
+    }
+
+    private String preV4LearnerBearer(UUID subject) throws Exception {
+        long now = Instant.now().getEpochSecond();
+        String claims = base64(JSON.writeValueAsBytes(Map.of("iss", "toeic-identity", "aud", "toeic-services",
+                "sub", subject.toString(), "roles", List.of("LEARNER"), "iat", now, "exp", now + 1800)));
         String header = base64(JSON.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));
         return "Bearer " + sign(header + "." + claims, jwtSecret);
     }
