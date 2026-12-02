@@ -33,3 +33,21 @@ Worker Codex · T1-1 · baseline `ae7e18cd0ed03d6fae45fb2fd83eaa89d252fc8e`. Ph�
   - `contract@v1 · AT-A03`, `contract@v1 · AT-X02`, `contract@v1 · QUYEN-15`, `10D-0@v5 · QUYEN-05`, `T1@v4 · NGINX`, `T1@v4 · RATE-SHARED`.
 - [runtime](runtime.md) — 55 hàng, 46 MAPPED, 8 GAP, 1 checkpoint T2.
   - `contract@v1 · AT-P24`, `contract@v1 · AT-R01`, `contract@v1 · AT-R02`, `T1@v4 · CONFIG-CANARY`, `T1@v4 · REGRESSION-SKIP`, `T1@v4 · CI-LEGACY`, `T1@v4 · CI-F02`, `T1@v4 · CI-PYTHON`.
+
+## Tổng hợp thực chạy T1-4 (`39ce1b8736a4d59771b9db3976c141bc0c79bbe6`)
+
+- **CI (`develop-micro`, run `46857669642`)**: 19/19 jobs **PASS** (gồm 6 service build, Content/Interaction/Vocabulary DB, Flyway chain, `T1 Node Legacy Tests`, `T1 F02 Integration Tests`, `Frontend React Verification`, `Validate Gateway Nginx configuration`, `Validate Docker Compose and JavaScript`, `listening-runtime-smoke`).
+- **P1a (Java mặc định + `toeic-t1` DB)**: **PASS** (6/6 service mặc định, Content Listening DB 107/107, QuizAuthoringTest 5/5, Interaction DB 47/47, Vocabulary DB 8/8, Flyway `*IT` 5/5 service, `Skipped: 0` ở các lượt có DB).
+- **P1b (F02 RabbitMQ + PG)**: **PASS** (`scripts/t1/f02.ps1 run`, exit 0).
+- **P2 (Frontend, Node legacy, Compose tĩnh, Gateway)**:
+  - Frontend (`frontend/`): **PASS** (48 files, 416 tests, typecheck, lint, build).
+  - Node legacy (`web/app.js`, `tests/*.test.cjs`): **PASS** (10/10, 29/29, 9/9).
+  - Compose `config-check`: **PASS**.
+  - Gateway `nginx -t` cục bộ: **NOT_RUN** (thiếu image `nginx:1.27-alpine`, chưa được phép pull; có CI `Validate Gateway Nginx configuration` PASS).
+- **P3 (`toeic-e2e` Full, `http://127.0.0.1:18088`)**:
+  - `tests/smoke.py --local`: **PASS** (10/10).
+  - `tests/test_quota_concurrency.py --local`: **PASS**.
+  - `tests/test_concurrent_submit.py --local`: **FAIL** (exit 2, lỗi preflight Compose thiếu `DB_PASSWORD`).
+  - `tests/test_fault_injection.py --local`: **FAIL** (exit 1, lỗi preflight Compose thiếu `DB_PASSWORD`).
+  - `tests/listening_runtime_smoke.py --local`: **PASS** (30/30 R01–R30 với stdout mặc định cp1258; đóng finding `T1-2-P3-01`).
+- **Ngoài phạm vi T1 (chuyển T2)**: YouTube thật, `FE-A11Y` (contrast), `FE-RESPONSIVE` (layout).
