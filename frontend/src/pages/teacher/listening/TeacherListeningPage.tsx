@@ -15,7 +15,7 @@ import { CatalogLifecycleDialog, type ConfirmedCatalogAction } from '@/features/
 import { CatalogResults, getCatalogErrorMessage, listeningCatalogKey } from '@/features/listening/catalog/CatalogResults';
 import { formatListeningDate } from '@/features/listening/format';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
-import type { LessonDetail, LessonScope, PageResult } from '@/types/listening';
+import type { CatalogLessonDetail, LessonDetail, LessonScope, PageResult } from '@/types/listening';
 
 const tabs = [
   { status: 'DRAFT', label: 'Nháp' },
@@ -25,7 +25,8 @@ const tabs = [
 ] as const;
 type CatalogStatus = (typeof tabs)[number]['status'];
 type CatalogAction = ConfirmedCatalogAction | 'publish' | 'restore';
-type LessonAction = { action: CatalogAction; lesson: LessonDetail };
+type TeacherLesson = LessonDetail | CatalogLessonDetail;
+type LessonAction = { action: CatalogAction; lesson: TeacherLesson };
 
 const actionMessages: Record<CatalogAction, string> = {
   publish: 'Đã xuất bản bài nghe.',
@@ -44,10 +45,10 @@ function TeacherListeningContent() {
   const [scope, setScope] = useState<LessonScope>('PRIVATE');
   const [status, setStatus] = useState<CatalogStatus>('DRAFT');
   const [page, setPage] = useState(0);
-  const [confirmation, setConfirmation] = useState<{ action: ConfirmedCatalogAction; lesson: LessonDetail } | null>(null);
+  const [confirmation, setConfirmation] = useState<{ action: ConfirmedCatalogAction; lesson: TeacherLesson } | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const ownerKey = ['listening', 'lessons', 'mine', 'CATALOG', user?.userId] as const;
-  const query = useQuery<PageResult<LessonDetail>>({
+  const query = useQuery<PageResult<TeacherLesson>>({
     queryKey: ['listening', 'lessons', 'mine', scope, user?.userId, status, page],
     queryFn: () => scope === 'CATALOG'
       ? listMyCatalogLessons({ status, page })
@@ -96,7 +97,7 @@ function TeacherListeningContent() {
     },
   });
 
-  function requestAction(action: CatalogAction, lesson: LessonDetail) {
+  function requestAction(action: CatalogAction, lesson: TeacherLesson) {
     setFeedback(null);
     if (action === 'archive' || action === 'delete') {
       setConfirmation({ action, lesson });
@@ -153,9 +154,9 @@ function TeacherListeningContent() {
 }
 
 function TeacherLessonCard({ lesson, isPending, onAction }: {
-  lesson: LessonDetail;
+  lesson: TeacherLesson;
   isPending: boolean;
-  onAction: (action: CatalogAction, lesson: LessonDetail) => void;
+  onAction: (action: CatalogAction, lesson: TeacherLesson) => void;
 }) {
   const { status, id, title, topic, level, updatedAt } = lesson;
   const statusLabel = status === 'TAKEN_DOWN' ? 'Bị quản trị viên gỡ' : tabs.find((tab) => tab.status === status)?.label;
