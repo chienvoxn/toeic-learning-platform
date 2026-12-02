@@ -1,15 +1,14 @@
 
 import concurrent.futures
 import json
-import os
 import uuid
 
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
-BASE = os.getenv(
-    "GATEWAY_URL", "http://localhost:8088"
-).rstrip("/")
+from _compose import gateway_url, open_gateway, preflight
+
+BASE = gateway_url()
 
 FREE_QUIZ_ID = (
     "11111111-1111-1111-1111-111111111111"
@@ -36,7 +35,7 @@ def request(method, path, payload=None, token=None):
     )
 
     try:
-        with urlopen(req, timeout=30) as response:
+        with open_gateway(req, timeout=30) as response:
             body = response.read().decode("utf-8")
             return response.status, json.loads(body)
 
@@ -54,6 +53,7 @@ def create_attempt(token):
 
 
 def main():
+    preflight()
     email = f"quota-test-{uuid.uuid4().hex}@example.test"
 
     status, registered = request(
@@ -67,7 +67,7 @@ def main():
     )
 
     assert status == 200, (
-        f"Register failed: {status} {registered}"
+        f"Register failed: {status}"
     )
 
     token = registered["accessToken"]
@@ -79,7 +79,7 @@ def main():
 
         assert status == 200, (
             f"Attempt {index + 1} failed: "
-            f"{status} {body}"
+            f"{status}"
         )
 
     print("PASS: 9 attempts created")

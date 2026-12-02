@@ -7,16 +7,15 @@ import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from pathlib import Path
 from threading import Barrier, BrokenBarrierError
 from time import perf_counter
 
+from _compose import compose, preflight
 from smoke import BASE, req
 
 
 WORKERS = 10
 HTTP_STATUSES = range(100, 600)
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def setup_request(method, path, **kwargs):
@@ -150,23 +149,17 @@ def read_database(attempt_id):
         ) FROM attempts a WHERE a.attempt_id = '{attempt_id}'::uuid;
         ROLLBACK;
     """
-    result = subprocess.run(
-        [
-            "docker", "compose", "exec", "-T", "assessment-db",
-            "psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
-            "-U", "toeic", "-d", "assessment_db", "-c", sql,
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=20,
+    output = compose(
+        "exec", "-T", "assessment-db",
+        "psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+        "-U", "toeic", "-d", "assessment_db", "-c", sql,
+        e2e=("qa-read-database", attempt_id),
     )
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or f"psql exit {result.returncode}")
-    return json.loads(result.stdout) if result.stdout.strip() else None
+    return json.loads(output) if output.strip() else None
 
 
 def main():
+    preflight()
     print(f"QA-02 Concurrent Submit | {datetime.now(timezone.utc).isoformat()} | {BASE}")
     try:
         attempt_id, token = prepare_attempt()
