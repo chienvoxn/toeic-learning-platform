@@ -7,3 +7,6 @@
 **/__pycache__/
 .vscode/
 .idea/
+.e2e-accounts.json
+e2e.env
+accounts.json
