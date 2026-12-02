@@ -58,6 +58,7 @@ SMOKE_SQL = {
         r"SELECT count\(\*\) FROM flyway_schema_history WHERE version='5' AND success",
         r"SELECT to_regclass\('public\.listening_media'\) IS NOT NULL AND to_regclass\('public\.listening_user_usage'\) IS NOT NULL",
         rf"SELECT action FROM listening_moderation_log WHERE lesson_id='{UUID_PATTERN}' ORDER BY action",
+        rf"SELECT video_count, used_bytes FROM listening_user_usage WHERE user_id='{UUID_PATTERN}'",
     ),
 }
 SMOKE_INTERNAL = (
