@@ -241,7 +241,8 @@ def pg(action, base):
 
 
 def f02(base):
-    require(shutil.which("mvn"), "Maven (mvn) is required on PATH.")
+    maven = shutil.which("mvn")
+    require(maven, "Maven (mvn) is required on PATH.")
     fixture = Fixture(F02)
     for services, tests in F02_GROUPS:
         fixture.preflight()
@@ -256,7 +257,7 @@ def f02(base):
                 fixture.compose_up(Path(path), token, services)
                 for service, selector, faults in tests:
                     check_ram()
-                    args = ["mvn", "-B", "-f", f"{service}-service/pom.xml", f"-Dtest={selector}",
+                    args = [maven, "-B", "-f", f"{service}-service/pom.xml", f"-Dtest={selector}",
                             "-Dtoeic.f02.it=true"]
                     if faults:
                         args.append("-Dtoeic.f02.faults=true")

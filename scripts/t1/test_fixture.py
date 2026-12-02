@@ -100,7 +100,8 @@ class FixtureSafetyTest(unittest.TestCase):
             ("assessment", "F02OutboxRetryIT", True),
             ("interaction", "F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity", True),
         )
-        with tempfile.TemporaryDirectory() as directory, patch("fixture.shutil.which", return_value="mvn"), patch(
+        maven = str(Path("toolchain", "bin", "mvn.cmd").resolve())
+        with tempfile.TemporaryDirectory() as directory, patch("fixture.shutil.which", return_value=maven), patch(
             "fixture.check_ram"
         ), patch.object(Fixture, "preflight"), patch.object(Fixture, "compose_up") as up, patch.object(
             Fixture, "cleanup"
@@ -113,7 +114,7 @@ class FixtureSafetyTest(unittest.TestCase):
             self.assertEqual(cleanup.call_count, 3)
             self.assertEqual(run.call_count, len(expected))
             for call, (service, selector, faults) in zip(run.call_args_list, expected):
-                args = ["mvn", "-B", "-f", f"{service}-service/pom.xml", f"-Dtest={selector}",
+                args = [maven, "-B", "-f", f"{service}-service/pom.xml", f"-Dtest={selector}",
                         "-Dtoeic.f02.it=true"]
                 if faults:
                     args.append("-Dtoeic.f02.faults=true")
