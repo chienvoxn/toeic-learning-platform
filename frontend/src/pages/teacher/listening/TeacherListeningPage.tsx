@@ -15,7 +15,7 @@ import { CatalogLifecycleDialog, type ConfirmedCatalogAction } from '@/features/
 import { CatalogResults, getCatalogErrorMessage, listeningCatalogKey } from '@/features/listening/catalog/CatalogResults';
 import { formatListeningDate } from '@/features/listening/format';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
-import type { LessonDetail, LessonScope } from '@/types/listening';
+import type { LessonDetail, LessonScope, PageResult } from '@/types/listening';
 
 const tabs = [
   { status: 'DRAFT', label: 'Nháp' },
@@ -47,7 +47,7 @@ function TeacherListeningContent() {
   const [confirmation, setConfirmation] = useState<{ action: ConfirmedCatalogAction; lesson: LessonDetail } | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const ownerKey = ['listening', 'lessons', 'mine', 'CATALOG', user?.userId] as const;
-  const query = useQuery({
+  const query = useQuery<PageResult<LessonDetail>>({
     queryKey: ['listening', 'lessons', 'mine', scope, user?.userId, status, page],
     queryFn: () => scope === 'CATALOG'
       ? listMyCatalogLessons({ status, page })
