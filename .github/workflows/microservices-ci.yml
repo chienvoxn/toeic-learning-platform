@@ -447,6 +447,101 @@ jobs:
             fi
           done
 
+  t1-f02-integration:
+    name: T1 F02 Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: f02_it
+          POSTGRES_USER: f02_it
+          POSTGRES_PASSWORD: f02_it_ci_pg_password
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U f02_it -d f02_it"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 12
+
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: f02_it
+          RABBITMQ_DEFAULT_VHOST: f02_it
+          RABBITMQ_DEFAULT_PASS: f02_it_ci_rabbit_password
+        ports:
+          - 55672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            assessment-service/pom.xml
+            interaction-service/pom.xml
+
+      - name: Run F02 PostgreSQL only
+        env:
+          F02_POSTGRES_PASSWORD: f02_it_ci_pg_password
+        run: mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#twoRealTransactionsCommitWithOneInsertAndOneNoOp' '-Dtoeic.f02.it=true' '-DargLine=-Xmx256m' test
+
+      - name: Run F02 RabbitMQ only (routed ACK and fault fixtures)
+        env:
+          F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
+        run: |
+          mvn -B -f assessment-service/pom.xml '-Dtest=F02RabbitPublisherIT#routedBrokerAckMarksTheRow' '-Dtoeic.f02.it=true' '-DargLine=-Xmx256m' test
+          mvn -B -f assessment-service/pom.xml '-Dtest=F02RabbitPublisherIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
+
+      - name: Run F02 Combined retry and idempotency
+        env:
+          F02_POSTGRES_PASSWORD: f02_it_ci_pg_password
+          F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
+          F02_RETRY_QUEUE: f02.retry.${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          mvn -B -f assessment-service/pom.xml '-Dtest=F02OutboxRetryIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
+          mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
+
+      - name: Upload F02 Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t1-f02-surefire-reports
+          path: |
+            assessment-service/target/surefire-reports/*.txt
+            interaction-service/target/surefire-reports/*.txt
+
+      - name: Gate - Verify F02 Surefire reports without failures or skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_f02_report() {
+            local file="$1"
+            if [ ! -f "$file" ]; then
+              echo "ERROR: Missing Surefire report $file"
+              exit 1
+            fi
+            cat "$file"
+            if ! grep -qE '^Tests run: [1-9][0-9]*, Failures: 0, Errors: 0, Skipped: 0,' "$file"; then
+              echo "ERROR: Expected >= 1 test with 0 failures, 0 errors, and 0 skipped in $file"
+              exit 1
+            fi
+          }
+          verify_f02_report assessment-service/target/surefire-reports/com.toeic.assessment.F02RabbitPublisherIT.txt
+          verify_f02_report assessment-service/target/surefire-reports/com.toeic.assessment.F02OutboxRetryIT.txt
+          verify_f02_report interaction-service/target/surefire-reports/com.toeic.interaction.F02InteractionPostgresIT.txt
+
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
     runs-on: ubuntu-latest
