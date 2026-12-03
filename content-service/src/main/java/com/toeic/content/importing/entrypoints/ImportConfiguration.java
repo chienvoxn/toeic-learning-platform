@@ -23,6 +23,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -36,6 +37,7 @@ public class ImportConfiguration {
     private static final Logger log = LoggerFactory.getLogger(ImportConfiguration.class);
 
     @Bean
+    @ConditionalOnMissingBean(SourceApprovalRegistry.class)
     @ConditionalOnProperty(name = "import.exam.enabled", havingValue = "true")
     public SourceApprovalRegistry sourceApprovalRegistry(ImportProperties properties) {
         SourceApprovalRegistryLoader loader = new SourceApprovalRegistryLoader();
