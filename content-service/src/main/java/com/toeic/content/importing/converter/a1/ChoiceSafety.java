@@ -21,7 +21,7 @@ final class ChoiceSafety {
     }
 
     private static final Pattern STANDALONE_LETTER = Pattern.compile(
-            "(?<![A-Za-z0-9_])(?:[A-Db-d]|a(?=\\h*+(?:\\z|[.,;:!????????])))(?![A-Za-z0-9_])"
+            "(?<![A-Za-z0-9_])(?:[A-Db-d]|a(?=\\h*+(?:\\z|[.,;:!\\u3002\\uFF0C\\uFF1B\\uFF1A\\uFF01\\uFF1F\\u3001])))(?![A-Za-z0-9_])"
             + "|(?<=\\()a(?=\\))|(?<=\\[)a(?=\\])");
     private static final Pattern ARTICLE = Pattern.compile(
             "[Aa]\\h+(?!(?:and|or|but|because|is|was|would)\\b)\\p{Ll}+");
