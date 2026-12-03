@@ -161,6 +161,9 @@ jobs:
             if [ ! -f "$report" ]; then
               report="target/surefire-reports/com.toeic.content.importing.data.$class.txt"
             fi
+            if [ ! -f "$report" ]; then
+              report="target/surefire-reports/com.toeic.content.importing.service.$class.txt"
+            fi
             test -f "$report"
             awk -v min="$minimum" '
               /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
