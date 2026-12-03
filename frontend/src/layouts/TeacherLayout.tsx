@@ -11,16 +11,18 @@ import {
   ShieldAlert,
   ExternalLink,
   Headphones,
+  Upload,
 } from 'lucide-react';
 
 export function TeacherLayout() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, logout, hasRole, hasPermission } = useAuth();
   const location = useLocation();
 
   const navItems = [
     { label: 'Bàn làm việc giảng viên', path: '/teacher/dashboard', icon: LayoutDashboard },
     { label: 'Kho đề thi của tôi', path: '/teacher/quizzes', icon: ListChecks },
     { label: 'Biên soạn đề mới', path: '/teacher/quizzes/new', icon: BookPlus },
+    ...(hasPermission('content:write') ? [{ label: 'Nhập gói đề thi', path: '/teacher/quizzes/import', icon: Upload }] : []),
     { label: 'Bài nghe', path: '/teacher/listening', icon: Headphones },
   ];
 
@@ -29,6 +31,7 @@ export function TeacherLayout() {
     if (location.pathname.startsWith('/teacher/listening/') && location.pathname.endsWith('/edit')) return 'Chỉnh sửa bài nghe';
     if (location.pathname === '/teacher/listening') return 'Bài nghe';
     if (location.pathname === '/teacher/quizzes/new') return 'Biên soạn đề thi mới';
+    if (location.pathname.startsWith('/teacher/quizzes/import')) return 'Nhập gói đề thi';
     if (location.pathname.includes('/edit')) return 'Chỉnh sửa bản nháp';
     if (location.pathname === '/teacher/quizzes') return 'Kho đề thi của tôi';
     return 'Bàn làm việc giảng viên';
