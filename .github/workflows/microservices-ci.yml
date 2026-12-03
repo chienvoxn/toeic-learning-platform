@@ -56,6 +56,7 @@ jobs:
           verify_report adapters.StagingStoreTest 18
           verify_report examschema.ExamPackageValidatorTest 19
           verify_report converter.jsliteral.JsLiteralParserTest 112
+          verify_report converter.a1.A1ReadingConverterTest 83
 
   content-database-integration:
     name: Content Database Integration Tests
