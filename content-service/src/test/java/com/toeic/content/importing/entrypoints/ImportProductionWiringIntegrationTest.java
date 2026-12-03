@@ -7,6 +7,7 @@ import com.toeic.content.importing.service.ExamImportService;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * import & commit wire cleanly without any {@code @Primary} or {@code @TestConfiguration} overrides.
  */
 @SpringBootTest
+@EnabledIfEnvironmentVariable(named = "DB_URL", matches = ".+")
 class ImportProductionWiringIntegrationTest {
 
     @TempDir
