@@ -60,7 +60,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("6", "listening lessons", 900931596),
             new BaselineEntry("7", "listening moderation", -1298418015),
             new BaselineEntry("8", "listening exercises", 1897173931),
-            new BaselineEntry("9", "content provenance", 941696806)
+            new BaselineEntry("9", "content provenance", 941696806),
+            new BaselineEntry("10", "import jobs", 496049101)
     );
 
     private static String url;
@@ -105,7 +106,7 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(10);
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -115,7 +116,7 @@ class FlywayMigrationChainDatabaseIT {
     }
 
     @Test
-    void upgradeFromV8PreservesLegacyRowsAndAddsOnlyV9() {
+    void upgradesFromV8ToV9AndV9ToV10PreserveExistingData() {
         String schema = newSchema();
         Flyway.configure().dataSource(url, user, password).schemas(schema).target("8").load().migrate();
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -149,18 +150,45 @@ class FlywayMigrationChainDatabaseIT {
         var beforeHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 8));
 
+        Flyway v9 = Flyway.configure().dataSource(url, user, password).schemas(schema).target("9").load();
+        assertThat(v9.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 9));
+        assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table)).toList())
+                .isEqualTo(beforeRows);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_sources", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
+
+        jdbc.update("""
+                INSERT INTO content_sources (source_id, name, kind, url, revision, retrieved_at, license_spdx,
+                    license_text_sha256, attribution, approval_ref, approved_at)
+                VALUES ('fixture', 'Fixture', 'DATASET', 'https://example.test', '1', now(), 'CC0-1.0',
+                    repeat('a', 64), 'Fixture', 'fixture-approval', now())
+                """);
+        jdbc.update("""
+                INSERT INTO content_provenance (resource_type, resource_id, source_id, source_item_id, content_hash,
+                    third_party, transforms)
+                VALUES ('QUIZ', ?, 'fixture', 'quiz-1', repeat('b', 64), true, '{}'::jsonb)
+                """, quiz);
+        var sources = jdbc.queryForList("SELECT * FROM content_sources");
+        var provenance = jdbc.queryForList("SELECT * FROM content_provenance");
+        var v9History = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
+        assertThat(v9History.subList(0, beforeHistory.size())).isEqualTo(beforeHistory);
+
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
 
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
         var afterHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(beforeHistory.size() + 1);
-        assertThat(afterHistory.subList(0, beforeHistory.size())).isEqualTo(beforeHistory);
+        assertThat(afterHistory).hasSize(v9History.size() + 1);
+        assertThat(afterHistory.subList(0, v9History.size())).isEqualTo(v9History);
         assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table)).toList())
                 .isEqualTo(beforeRows);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_sources", Long.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT * FROM content_sources")).isEqualTo(sources);
+        assertThat(jdbc.queryForList("SELECT * FROM content_provenance")).isEqualTo(provenance);
+        for (String table : List.of("import_jobs", "import_job_results", "import_media_ledger", "import_slots")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
+        }
     }
 
     private static List<BaselineEntry> history(JdbcTemplate jdbc) {
@@ -210,7 +238,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(9);
+        assertThat(afterHistory).hasSize(10);
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 
