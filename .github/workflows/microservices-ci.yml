@@ -129,13 +129,16 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
           verify_report() {
             local class="$1" minimum="$2"
             local report="target/surefire-reports/com.toeic.content.listening.$class.txt"
+            if [ ! -f "$report" ]; then
+              report="target/surefire-reports/com.toeic.content.provenance.data.$class.txt"
+            fi
             test -f "$report"
             awk -v min="$minimum" '
               /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
@@ -152,6 +155,7 @@ jobs:
           verify_report ListeningExerciseConnectorIntegrationTest 1
           verify_report FlywayMigrationChainDatabaseIT 5
           verify_report ContentProvenanceDatabaseIT 5
+          verify_report SourceApprovalRegistrySyncIT 3
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests
