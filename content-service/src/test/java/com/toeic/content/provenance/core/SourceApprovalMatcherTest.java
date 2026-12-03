@@ -111,4 +111,13 @@ class SourceApprovalMatcherTest {
         assertFalse(res.approved());
         assertEquals(ProvenanceErrorCode.RESOURCE_KIND_NOT_ALLOWED, res.errorCode());
     }
+
+    @Test
+    void nullResourceKindIsRejected() {
+        var registry = new SourceApprovalRegistry(List.of(sampleEntry(ThirdPartyPolicy.DENY)));
+        var res = matcher.match(registry,
+                new PackageSourceDeclaration("synthetic/sample-source", "rev-1", null, null, null, null, null, null, null));
+        assertFalse(res.approved());
+        assertEquals(ProvenanceErrorCode.RESOURCE_KIND_NOT_ALLOWED, res.errorCode());
+    }
 }

@@ -23,8 +23,8 @@ public class SourceApprovalMatcher {
 
         SourceApprovalEntry entry = maybeEntry.get();
 
-        if (declaration.resourceKind() != null
-                && !entry.allowedResourceKinds().contains(declaration.resourceKind())) {
+        if (declaration.resourceKind() == null
+                || !entry.allowedResourceKinds().contains(declaration.resourceKind())) {
             return SourceMatchResult.rejected(
                     ProvenanceErrorCode.RESOURCE_KIND_NOT_ALLOWED,
                     "Resource kind not allowed for source: " + declaration.resourceKind()
