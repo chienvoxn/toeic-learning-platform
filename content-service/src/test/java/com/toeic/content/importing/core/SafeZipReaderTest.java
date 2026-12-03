@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -222,6 +223,50 @@ class SafeZipReaderTest {
             assertEquals("manifest.json", name);
             assertEquals(name, new String(stream.readAllBytes(), StandardCharsets.UTF_8));
         });
+    }
+
+    @Test
+    void readsStoredEntriesWithDescriptorsFromNonSeekablePythonZip() throws IOException {
+        byte[] bytes = pythonStoredZip();
+        ByteBuffer fields = littleEndian(bytes);
+        assertEquals(8, fields.getShort(6));
+        assertEquals(ZipEntry.STORED, fields.getShort(8));
+        assertEquals(0, fields.getInt(18));
+        assertEquals(0x08074b50, fields.getInt(fields.getInt(centralOffset(fields) + 42)
+                + 30 + "manifest.json".length() + 15));
+        List<String> entries = new ArrayList<>();
+        new SafeZipReader(limits(2, 19, 15, 1)).read(file(bytes), (name, stream) ->
+                entries.add(name + "=" + new String(stream.readAllBytes(), StandardCharsets.UTF_8)));
+        assertEquals(List.of("manifest.json={\"kind\":\"EXAM\"}", "tail.txt=next"), entries);
+    }
+
+    @Test
+    void rejectsStoredDescriptorThatDisagreesWithCentralDirectory() throws IOException {
+        byte[] bytes = pythonStoredZip();
+        littleEndian(bytes).putInt(30 + "manifest.json".length() + 15 + 8, 14);
+        reject(file(bytes), IMPORT_ARCHIVE_UNSAFE);
+    }
+
+    @Test
+    void rejectsStoredDescriptorEntryWithCorruptPayload() throws IOException {
+        byte[] bytes = pythonStoredZip();
+        bytes[30 + "manifest.json".length()] = '!';
+        reject(file(bytes), IMPORT_ARCHIVE_UNSAFE);
+    }
+
+    @Test
+    void enforcesActualByteLimitForStoredDescriptorEntry() throws IOException {
+        assertEquals("Expanded archive exceeds the size limit.",
+                reject(file(pythonStoredZip()), limits(2, 19, 14, 1), IMPORT_ARCHIVE_UNSAFE).getMessage());
+    }
+
+    private static byte[] pythonStoredZip() {
+        // Python zipfile.ZipFile default compression, writing to a non-seekable stream.
+        return Base64.getDecoder().decode(
+                "UEsDBBQACAAAAAAAIQAAAAAAAAAAAAAAAAANAAAAbWFuaWZlc3QuanNvbnsia2luZCI6IkVYQU0ifVBLBwgKUSzA"
+                + "DwAAAA8AAABQSwMEFAAIAAAAAAAhAAAAAAAAAAAAAAAAAAgAAAB0YWlsLnR4dG5leHRQSwcIPBAvBAQAAAAEAAAA"
+                + "UEsBAhQAFAAIAAAAAAAhAApRLMAPAAAADwAAAA0AAAAAAAAAAAAAAIABAAAAAG1hbmlmZXN0Lmpzb25QSwECFAAUAAgA"
+                + "AAAAACEAPBAvBAQAAAAEAAAACAAAAAAAAAAAAAAAgAFKAAAAdGFpbC50eHRQSwUGAAAAAAIAAgBxAAAAhAAAAAAA");
     }
 
     @Test

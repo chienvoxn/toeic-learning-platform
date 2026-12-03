@@ -85,6 +85,7 @@ public final class SafeZipReader {
         try (channel) {
             List<Member> members;
             long centralOffset;
+            long[] payloadOffsets;
             try {
                 long size = channel.size();
                 if (size > limits.maxPackageBytes()) {
@@ -102,15 +103,15 @@ public final class SafeZipReader {
                     throw unsafe();
                 }
                 members = readCentral(channel, centralOffset, u32(end, 12), count);
-                verifyLocalHeaders(channel, members, centralOffset);
-                streamMembers(channel, members, centralOffset, null);
+                payloadOffsets = verifyLocalHeaders(channel, members, centralOffset);
+                streamMembers(channel, members, centralOffset, payloadOffsets, null);
             } catch (ImportPackageException failure) {
                 throw failure;
             } catch (IOException | IllegalArgumentException failure) {
                 throw unsafe();
             }
             if (visitor != null) {
-                streamMembers(channel, members, centralOffset, visitor);
+                streamMembers(channel, members, centralOffset, payloadOffsets, visitor);
             }
         }
     }
@@ -152,7 +153,7 @@ public final class SafeZipReader {
             }
             if (header.getInt(0) != CENTRAL || (flags & ~SUPPORTED_FLAGS) != 0
                     || (method != ZipEntry.STORED && method != ZipEntry.DEFLATED)
-                    || (method == ZipEntry.STORED && (flags & DESCRIPTOR_FLAG) != 0)
+                    || (method == ZipEntry.STORED && u32(header, 20) != u32(header, 24))
                     || nameLength == 0 || nameLength > MAX_NAME_BYTES || next > end
                     || u16(header, 34) != 0 || (type != 0040000 && (mode & 0111) != 0)
                     || (type != 0 && type != 0100000 && type != 0040000)) {
@@ -201,11 +202,12 @@ public final class SafeZipReader {
         }
     }
 
-    private static void verifyLocalHeaders(FileChannel channel, List<Member> members, long central)
+    private static long[] verifyLocalHeaders(FileChannel channel, List<Member> members, long central)
             throws IOException {
         if (members.getFirst().offset() != 0) {
             throw unsafe();
         }
+        long[] payloadOffsets = new long[members.size()];
         for (int index = 0; index < members.size(); index++) {
             Member member = members.get(index);
             long end = nextOffset(members, index, central);
@@ -214,7 +216,8 @@ public final class SafeZipReader {
             }
             ByteBuffer header = readAt(channel, member.offset(), 30);
             int nameLength = u16(header, 26);
-            long dataEnd = member.offset() + 30 + nameLength + u16(header, 28) + member.compressed();
+            long dataStart = member.offset() + 30 + nameLength + u16(header, 28);
+            long dataEnd = dataStart + member.compressed();
             if (header.getInt(0) != LOCAL || u16(header, 6) != member.flags()
                     || u16(header, 8) != member.method() || nameLength == 0
                     || nameLength > MAX_NAME_BYTES || dataEnd > end
@@ -238,7 +241,9 @@ public final class SafeZipReader {
                     throw unsafe();
                 }
             }
+            payloadOffsets[index] = dataStart;
         }
+        return payloadOffsets;
     }
 
     private static boolean matchesSizes(ByteBuffer buffer, int offset, Member member) {
@@ -246,24 +251,15 @@ public final class SafeZipReader {
                 && u32(buffer, offset + 8) == member.expanded();
     }
 
-    private void streamMembers(FileChannel channel, List<Member> members, long central, EntryVisitor visitor)
-            throws IOException {
+    private void streamMembers(FileChannel channel, List<Member> members, long central,
+                               long[] payloadOffsets, EntryVisitor visitor) throws IOException {
         long total = 0;
         byte[] buffer = new byte[BUFFER_SIZE];
         for (int index = 0; index < members.size(); index++) {
             Member member = members.get(index);
-            FileSlice record = new FileSlice(channel, member.offset(), nextOffset(members, index, central));
-            // ZipInputStream reads four bytes ahead even for an unsigned data descriptor.
-            InputStream paddedRecord = new SequenceInputStream(record, new ByteArrayInputStream(new byte[4]));
-            try (MeasuredZip zip = new MeasuredZip(paddedRecord)) {
-                try {
-                    if (zip.getNextEntry() == null) {
-                        throw unsafe();
-                    }
-                } catch (IOException failure) {
-                    throw unsafe();
-                }
-                CheckedEntry checked = new CheckedEntry(zip, member, limits.maxExtractedBytes() - total);
+            try (InputStream payload = openPayload(channel, member, payloadOffsets[index],
+                    nextOffset(members, index, central))) {
+                CheckedEntry checked = new CheckedEntry(payload, member, limits.maxExtractedBytes() - total);
                 PushbackInputStream content = new PushbackInputStream(checked, 4) {
                     @Override
                     public void close() {
@@ -290,16 +286,37 @@ public final class SafeZipReader {
         }
     }
 
+    private static InputStream openPayload(FileChannel channel, Member member, long payloadOffset,
+                                           long recordEnd) throws IOException {
+        if (member.method() == ZipEntry.STORED && (member.flags() & DESCRIPTOR_FLAG) != 0) {
+            // ZipInputStream rejects STORED with a descriptor. The local record was already verified.
+            return new FileSlice(channel, payloadOffset, payloadOffset + member.compressed());
+        }
+        FileSlice record = new FileSlice(channel, member.offset(), recordEnd);
+        // ZipInputStream reads four bytes ahead even for an unsigned data descriptor.
+        MeasuredZip zip = new MeasuredZip(new SequenceInputStream(record, new ByteArrayInputStream(new byte[4])));
+        try {
+            if (zip.getNextEntry() != null) {
+                return zip;
+            }
+        } catch (IOException | IllegalArgumentException failure) {
+            zip.close();
+            throw unsafe();
+        }
+        zip.close();
+        throw unsafe();
+    }
+
     private final class CheckedEntry extends InputStream {
-        private final MeasuredZip zip;
+        private final InputStream payload;
         private final Member member;
         private final long totalRemaining;
         private final CRC32 crc = new CRC32();
         private final byte[] single = new byte[1];
         private long expanded;
 
-        CheckedEntry(MeasuredZip zip, Member member, long totalRemaining) {
-            this.zip = zip;
+        CheckedEntry(InputStream payload, Member member, long totalRemaining) {
+            this.payload = payload;
             this.member = member;
             this.totalRemaining = totalRemaining;
         }
@@ -319,7 +336,7 @@ public final class SafeZipReader {
             int request = remaining < length ? (int) remaining + 1 : length;
             int read;
             try {
-                read = zip.read(bytes, offset, request);
+                read = payload.read(bytes, offset, request);
             } catch (IOException failure) {
                 throw unsafe();
             }
@@ -338,7 +355,7 @@ public final class SafeZipReader {
         }
 
         void verifyEnd() throws ImportPackageException {
-            long compressed = member.method() == ZipEntry.STORED ? expanded : zip.compressedRead();
+            long compressed = member.method() == ZipEntry.STORED ? expanded : ((MeasuredZip) payload).compressedRead();
             if (expanded != member.expanded() || compressed != member.compressed()
                     || crc.getValue() != member.crc() || exceedsRatio(expanded, compressed)) {
                 throw unsafe();

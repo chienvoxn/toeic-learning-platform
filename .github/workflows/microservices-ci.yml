@@ -51,7 +51,7 @@ jobs:
             fi
             cat "$report"
           }
-          verify_report core.SafeZipReaderTest 49
+          verify_report core.SafeZipReaderTest 53
           verify_report core.Sha256Test 4
           verify_report adapters.StagingStoreTest 18
 
