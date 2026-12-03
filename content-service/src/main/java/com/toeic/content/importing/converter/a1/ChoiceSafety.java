@@ -25,6 +25,9 @@ final class ChoiceSafety {
             + "|(?<=\\()a(?=\\))|(?<=\\[)a(?=\\])");
     private static final Pattern ARTICLE = Pattern.compile(
             "[Aa]\\h+(?!(?:and|or|but|because|is|was|would)\\b)\\p{Ll}+");
+    private static final Pattern KEYWORD_BEFORE_LETTER = Pattern.compile(
+            "(?:\\b(?:option|choice|answer)s?(?:\\s+(?:is|was|are|were))?|(?:[\\u9078\\u9009][\\u9805\\u9879]|\\u7B54\\u6848)(?:[\\u662F\\u70BA\\u4E3A])?)\\s*[:\\uFF1A=\\-\\u2013\\u2014]?\\s*\\z",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern CROSS = Pattern.compile(
             "\\b(?:above|below)\\b|\\b[A-D](?:\\s+and\\s+|\\s*,\\s*)[A-D]\\b",
             Pattern.CASE_INSENSITIVE);
@@ -48,8 +51,10 @@ final class ChoiceSafety {
         }
         Matcher letters = STANDALONE_LETTER.matcher(text);
         Matcher article = ARTICLE.matcher(text);
+        Matcher keywordPrefix = KEYWORD_BEFORE_LETTER.matcher(text);
         while (letters.find()) {
-            if (!article.region(letters.start(), text.length()).lookingAt()) {
+            if (keywordPrefix.region(0, letters.start()).find()
+                    || !article.region(letters.start(), text.length()).lookingAt()) {
                 return true;
             }
         }

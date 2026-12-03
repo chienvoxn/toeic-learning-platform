@@ -177,7 +177,12 @@ class A1ReadingConverterTest {
             "Answer: d", "The answer is a.", "(a) and [a]", "[C]", "D. End",
             "Choose options b and c.", "options B, C and D", "answer: b or c", "A and B",
             "option b/c", "option b&c", "option b c", "??b?c", "??b?c", "??b?c", "??b?c",
-            "\u6545\u9078B", "B\u70ba\u6b63\u78ba\u7b54\u6848", "Terminal B", "Vitamin C"
+            "\u6545\u9078B", "B\u70ba\u6b63\u78ba\u7b54\u6848", "Terminal B", "Vitamin C",
+            "Option A fits the blank.", "Choice A makes the sentence complete.", "OPTIONS A fits.",
+            "The answers are A today.", "The answer was: A valid.", "Choices = A fits.",
+            "Option - A fits.", "Option \u2013 A fits.", "Option \u2014 A fits.", "Answer\uFF1AA fits.",
+            "\u9078\u9805A\u7B26\u5408", "\u9078\u9805A fits.",
+            "\u9009\u9879\u4E3A\u2014A fits.", "\u7B54\u6848\u70BA\uFF1AA fits."
     })
     void atDs11LetterReferencesKeepSourceOrderInExplanationPromptAndPassage(String text) {
         String prompt = "_____ " + text;
