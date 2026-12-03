@@ -209,6 +209,32 @@ public class JdbcImportJobRepository {
         return new TransitionResult.Transitioned(versions.get(0));
     }
 
+    public TransitionResult completeValidation(
+            UUID importId,
+            ImportJobState toState,
+            String schemaVersion,
+            String reportJson,
+            long expectedVersion) {
+        if ((toState != ImportJobState.VALIDATED && toState != ImportJobState.REJECTED)
+                || !ImportStateMachine.isValidTransition(ImportJobState.VALIDATING, toState)) {
+            return new TransitionResult.InvalidTransition();
+        }
+        List<Long> versions = jdbc.queryForList("""
+                UPDATE import_jobs
+                SET state = ?,
+                    schema_version = ?,
+                    report_json = CAST(? AS jsonb),
+                    version = version + 1,
+                    updated_at = now()
+                WHERE import_id = ? AND state = 'VALIDATING' AND version = ?
+                RETURNING version
+                """, Long.class, toState.name(), schemaVersion, reportJson, importId, expectedVersion);
+        if (versions.isEmpty()) {
+            return new TransitionResult.Conflict();
+        }
+        return new TransitionResult.Transitioned(versions.get(0));
+    }
+
     public AcquireCommitResult acquireCommit(UUID importId, long expectedVersion, int leaseSeconds) {
         List<AcquireCommitResult.Acquired> acquired = withUniqueConflictSavepoint("import_jobs_active_owner_uidx",
                 () -> jdbc.query("""
