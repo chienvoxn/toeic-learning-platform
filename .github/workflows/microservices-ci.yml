@@ -54,6 +54,7 @@ jobs:
           verify_report core.SafeZipReaderTest 53
           verify_report core.Sha256Test 4
           verify_report adapters.StagingStoreTest 18
+          verify_report examschema.ExamPackageValidatorTest 19
 
   content-database-integration:
     name: Content Database Integration Tests
