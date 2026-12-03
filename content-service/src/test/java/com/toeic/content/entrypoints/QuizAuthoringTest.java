@@ -61,7 +61,7 @@ class QuizAuthoringTest {
         String schema = "phase3b_" + UUID.randomUUID().toString().replace("-", "");
         testSchema = schema;
         Flyway.configure().dataSource(url, user, password).schemas(schema).target("2").load().migrate();
-        properties.add("spring.datasource.url", () -> url);
+        properties.add("spring.datasource.url", () -> url + "?currentSchema=" + schema);
         properties.add("spring.datasource.username", () -> user);
         properties.add("spring.datasource.password", () -> password);
         properties.add("spring.flyway.schemas", () -> schema);

@@ -6,6 +6,7 @@ import com.toeic.content.importing.core.ImportJobState;
 import com.toeic.content.importing.core.ImportKind;
 import com.toeic.content.importing.core.ImportPackageException;
 import com.toeic.content.importing.core.SafeZipReader;
+import com.toeic.content.importing.core.Sha256;
 import com.toeic.content.importing.data.ImportJobRecord;
 import com.toeic.content.importing.data.JdbcImportJobRepository;
 import com.toeic.content.importing.data.JdbcImportJobRepository.CreateJobResult;
@@ -19,6 +20,8 @@ import com.toeic.content.importing.service.ImportServiceResult.CreateAndValidate
 import com.toeic.content.importing.service.ImportServiceResult.GetJobResult;
 import com.toeic.content.importing.service.ImportServiceResult.GetOwnerPreviewResult;
 import com.toeic.content.importing.service.ImportServiceResult.ImportFailureCode;
+import com.toeic.content.importing.service.ImportServiceResult.CommitResult;
+import com.toeic.content.importing.service.ImportServiceResult.ResultRef;
 import com.toeic.content.provenance.core.PackageSourceDeclaration;
 import com.toeic.content.provenance.core.ResourceKind;
 import com.toeic.content.provenance.core.SourceApprovalMatcher;
@@ -42,6 +45,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -63,6 +68,8 @@ public class ExamImportService {
     private final ImportLimitsConfig limits;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final ExamCommitWriter commitWriter;
+    private final int leaseSeconds;
     private volatile FaultHook faultHook = FaultHook.NOOP;
 
     public ExamImportService(
@@ -75,6 +82,15 @@ public class ExamImportService {
             SafeZipReader safeZipReader,
             ImportLimitsConfig limits,
             Clock clock) {
+        this(repository, stagingStore, stagingRoot, sourceRegistry, sourceMatcher, packageValidator,
+                safeZipReader, limits, clock, null, 300);
+    }
+
+    public ExamImportService(
+            JdbcImportJobRepository repository, StagingStore stagingStore, Path stagingRoot,
+            SourceApprovalRegistry sourceRegistry, SourceApprovalMatcher sourceMatcher,
+            ExamPackageValidator packageValidator, SafeZipReader safeZipReader,
+            ImportLimitsConfig limits, Clock clock, ExamCommitWriter commitWriter, int leaseSeconds) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.stagingStore = Objects.requireNonNull(stagingStore, "stagingStore");
         this.stagingRoot = Objects.requireNonNull(stagingRoot, "stagingRoot").toAbsolutePath().normalize();
@@ -85,6 +101,8 @@ public class ExamImportService {
         this.limits = Objects.requireNonNull(limits, "limits");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.objectMapper = JsonMapper.builder().build();
+        this.commitWriter = commitWriter;
+        this.leaseSeconds = leaseSeconds;
     }
 
     void setFaultHook(FaultHook faultHook) {
@@ -147,6 +165,9 @@ public class ExamImportService {
                 finalized = true;
                 ImportJobRecord existing = repository.findById(dup.existingImportId())
                         .orElseThrow(() -> new IllegalStateException("Duplicate target job missing: " + dup.existingImportId()));
+                if (existing.state() == ImportJobState.COMMITTED) {
+                    return new CreateAndValidateResult.AlreadyCommitted(existing.importId(), resultRefs(existing.importId()));
+                }
                 return new CreateAndValidateResult.Success(toJobView(existing, true, null));
             }
             if (!(markResult instanceof MarkUploadedResult.Uploaded(ImportJobRecord uploadedJob))) {
@@ -247,7 +268,146 @@ public class ExamImportService {
         ImportJobRecord job = maybeJob.get();
 
         ValidationReportView report = deserializeReport(job.reportJson());
-        return new GetJobResult.Found(toJobView(job, job.duplicateOf() != null, report), report);
+        return new GetJobResult.Found(toJobView(job, job.duplicateOf() != null, report), report,
+                job.state() == ImportJobState.COMMITTED ? resultRefs(importId) : null);
+    }
+
+    public boolean markOutputDeleted(UUID ownerUserId, UUID quizId) {
+        return repository.markOutputDeleted(ownerUserId, quizId);
+    }
+
+    public CommitResult commit(UUID ownerUserId, UUID importId) {
+        try {
+            ImportJobRecord job = repository.findById(importId).orElse(null);
+            if (job != null && job.ownerUserId().equals(ownerUserId) && job.kind() == ImportKind.EXAM
+                    && job.state() == ImportJobState.COMMITTING
+                    && repository.takeOverExpiredCommit(importId)) {
+                job = repository.findById(importId).orElse(null);
+            }
+            CommitResult result = currentCommitResult(job, ownerUserId);
+            if (result != null) {
+                return result;
+            }
+            if (Files.getFileStore(stagingRoot).getUsableSpace() < limits.minFreeBytes()) {
+                return new CommitResult.Failure(ImportFailureCode.INSUFFICIENT_STORAGE, job.state());
+            }
+            var claim = repository.acquireCommit(importId, job.version(), leaseSeconds);
+            if (!(claim instanceof JdbcImportJobRepository.AcquireCommitResult.Acquired acquired)) {
+                ImportJobRecord current = repository.findById(importId).orElse(null);
+                CommitResult latest = currentCommitResult(current, ownerUserId);
+                return latest == null
+                        ? new CommitResult.Failure(ImportFailureCode.IMPORT_IN_PROGRESS, current.state())
+                        : latest;
+            }
+            return commitAcquired(job, acquired.fenceToken());
+        } catch (DataAccessException | IOException ex) {
+            return new CommitResult.Failure(ImportFailureCode.DEPENDENCY_UNAVAILABLE, null);
+        }
+    }
+
+    private CommitResult currentCommitResult(ImportJobRecord job, UUID owner) {
+        if (job == null || !job.ownerUserId().equals(owner) || job.kind() != ImportKind.EXAM) {
+            return new CommitResult.Failure(ImportFailureCode.IMPORT_NOT_FOUND, null);
+        }
+        return switch (job.state()) {
+            case COMMITTED -> new CommitResult.Committed(job.importId(), resultRefs(job.importId()));
+            case COMMITTING -> new CommitResult.Failure(ImportFailureCode.IMPORT_IN_PROGRESS, job.state());
+            case EXPIRED -> new CommitResult.Failure(ImportFailureCode.IMPORT_EXPIRED, job.state());
+            case DUPLICATE -> repository.findById(job.duplicateOf())
+                    .filter(existing -> existing.ownerUserId().equals(owner) && existing.kind() == job.kind()
+                            && existing.state() == ImportJobState.COMMITTED)
+                    .map(existing -> new CommitResult.AlreadyCommitted(existing.importId(), resultRefs(existing.importId())))
+                    .filter(existing -> existing.resultRefs().stream().anyMatch(ref -> "ACTIVE".equals(ref.outputState())))
+                    .<CommitResult>map(result -> result)
+                    .orElseGet(() -> new CommitResult.Failure(ImportFailureCode.IMPORT_STATE_INVALID, job.state()));
+            case VALIDATED, FAILED_COMMIT -> job.expiresAt().isAfter(OffsetDateTime.now(clock))
+                    ? null : new CommitResult.Failure(ImportFailureCode.IMPORT_EXPIRED, job.state());
+            default -> new CommitResult.Failure(ImportFailureCode.IMPORT_STATE_INVALID, job.state());
+        };
+    }
+
+    private CommitResult commitAcquired(ImportJobRecord job, long fence) {
+        List<ResultRef> refs;
+        try {
+            faultHook.beforeStep("after_acquire_commit");
+            Map<String, byte[]> files = verifiedCommitFiles(job);
+            if (files == null) {
+                return failCommit(job, fence, ImportFailureCode.IMPORT_CHECKSUM_MISMATCH);
+            }
+            ExamValidationReport report = packageValidator.validate(files, limits.examValidationLimits());
+            SourceMatchResult source = matchSource(report.source());
+            if (!source.approved()) {
+                return failCommit(job, fence, ImportFailureCode.SOURCE_MISMATCH);
+            }
+            if (!report.valid()) {
+                return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
+            }
+            var drafts = parseQuizzes(files).stream()
+                    .map(quiz -> new ExamCommitWriter.Draft(quiz, parsePreviewQuestions(files, quiz.quizKey())))
+                    .toList();
+            String transforms = objectMapper.readTree(files.get("manifest.json")).path("transforms").toString();
+            if (drafts.isEmpty()) {
+                return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
+            }
+            refs = commitWriter.write(job, fence, drafts, source.resolvedEntry(),
+                    transforms.isEmpty() ? "[]" : transforms, faultHook::beforeStep);
+        } catch (ExamCommitWriter.SourceChanged ex) {
+            return failCommit(job, fence, ImportFailureCode.SOURCE_MISMATCH);
+        } catch (DataIntegrityViolationException ex) {
+            return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
+        } catch (DataAccessException ex) {
+            return failCommit(job, fence, ImportFailureCode.DEPENDENCY_UNAVAILABLE);
+        } catch (IOException | RuntimeException ex) {
+            return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
+        }
+        try {
+            faultHook.beforeStep("after_commit_before_cleanup");
+            safeDeleteStaging(job.importId());
+        } catch (RuntimeException ignored) {
+            // C2 has committed. Staging can be recovered independently.
+        }
+        return new CommitResult.Committed(job.importId(), refs);
+    }
+
+    private CommitResult failCommit(ImportJobRecord job, long fence, ImportFailureCode code) {
+        if (!repository.failCommit(job.importId(), fence)) {
+            ImportJobRecord current = repository.findById(job.importId()).orElse(null);
+            CommitResult latest = currentCommitResult(current, job.ownerUserId());
+            if (latest != null) {
+                return latest;
+            }
+        }
+        return new CommitResult.Failure(code, ImportJobState.FAILED_COMMIT);
+    }
+
+    private Map<String, byte[]> verifiedCommitFiles(ImportJobRecord job) throws IOException {
+        Path path = stagingRoot.resolve(job.importId().toString()).resolve("package.zip");
+        Path snapshot = stagingStore.createCommitSnapshot(job.importId().toString());
+        try {
+            Sha256.Result digest;
+            try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
+                 var output = Files.newOutputStream(snapshot)) {
+                digest = Sha256.copyAndDigest(input, output, limits.maxPackageBytes());
+            } catch (ImportPackageException ex) {
+                if (ex.code() == ImportErrorCode.IMPORT_PACKAGE_TOO_LARGE) {
+                    return null;
+                }
+                throw ex;
+            }
+            if (!digest.sha256().equals(job.packageSha256())) {
+                return null;
+            }
+            return readZipToMemory(snapshot);
+        } finally {
+            Files.deleteIfExists(snapshot);
+        }
+    }
+
+    private List<ResultRef> resultRefs(UUID importId) {
+        return repository.listResults(importId).stream()
+                .map(result -> new ResultRef(result.position(), result.resultKind().name(), result.resultId(),
+                        result.title(), result.lastKnownStatus(), result.state().name()))
+                .toList();
     }
 
     public GetOwnerPreviewResult getOwnerPreview(UUID ownerUserId, UUID importId, String quizKey, Integer page) {
