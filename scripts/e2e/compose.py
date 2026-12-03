@@ -26,7 +26,9 @@ MINIMAL = FULL[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
 FIXED = {"GATEWAY_PORT": "18088", "RABBIT_UI_PORT": "15673", "LISTENING_ENABLED": "true",
-         "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic"}
+         "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic",
+         "IMPORT_EXAM_ENABLED": "true", "IMPORT_ALLOW_SYNTHETIC_SOURCES": "true",
+         "IMPORT_SYNTHETIC_REGISTRY_PATH": "/etc/toeic/synthetic-registry.json"}
 OS_KEYS = ("PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOME", "TEMP", "TMP",
            "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY",
            "DOCKER_CERT_PATH", "PROGRAMDATA", "LOCALAPPDATA", "APPDATA", "PATHEXT", "ProgramFiles", "ProgramW6432",
@@ -42,7 +44,11 @@ ROUTES = (
 MOUNTS = {
     **{f"{name}-db": {"/var/lib/postgresql/data": f"{name}_data"} for name in FULL},
     "rabbitmq": {"/var/lib/rabbitmq": "rabbit_data"},
-    "content-service": {"/var/toeic/media": "content_media", "/var/toeic/listening": "listening_media"},
+    "content-service": {
+        "/var/toeic/media": "content_media",
+        "/var/toeic/listening": "listening_media",
+        "/var/toeic/import-staging": "import_staging",
+    },
 }
 PORTS = {"gateway": ("8088", "18088"), "rabbitmq": ("15672", "15673")}
 LESSONS = "/ms/v1/contents/listening/lessons"

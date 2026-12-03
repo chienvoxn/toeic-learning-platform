@@ -122,9 +122,14 @@ services:
       LISTENING_MEDIA_SIGNING_KEY: ${LISTENING_MEDIA_SIGNING_KEY:-}
       LISTENING_GLOBAL_CAP_BYTES: ${LISTENING_GLOBAL_CAP_BYTES:-21474836480}
       LISTENING_MIN_FREE_BYTES: ${LISTENING_MIN_FREE_BYTES:-5368709120}
+      IMPORT_EXAM_ENABLED: ${IMPORT_EXAM_ENABLED:-false}
+      IMPORT_ALLOW_SYNTHETIC_SOURCES: ${IMPORT_ALLOW_SYNTHETIC_SOURCES:-false}
+      IMPORT_SYNTHETIC_REGISTRY_PATH: ${IMPORT_SYNTHETIC_REGISTRY_PATH:-}
+      IMPORT_STAGING_DIR: ${IMPORT_STAGING_DIR:-/var/toeic/import-staging}
     volumes:
       - content_media:/var/toeic/media
       - ${LISTENING_MEDIA_HOST_DIR:-listening_media}:/var/toeic/listening
+      - import_staging:/var/toeic/import-staging
     depends_on: { content-db: { condition: service_healthy } }
   membership-service:
     build: ./membership-service
@@ -174,6 +179,7 @@ volumes:
   content_data:
   content_media:
   listening_media:
+  import_staging:
   assessment_data:
   membership_data:
   interaction_data:

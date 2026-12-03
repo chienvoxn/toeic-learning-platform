@@ -13,6 +13,8 @@ import com.toeic.content.provenance.core.SourceKind;
 import com.toeic.content.provenance.core.ThirdPartyPolicy;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -56,6 +58,30 @@ public class SourceApprovalRegistryLoader {
         } catch (IOException e) {
             throw new SourceApprovalRegistryException("Failed to read registry resource: " + resourcePath, e);
         }
+    }
+
+    public SourceApprovalRegistry loadFromFile(Path path) {
+        if (path == null || !Files.exists(path) || !Files.isRegularFile(path)) {
+            throw new SourceApprovalRegistryException("Registry file not found: " + path);
+        }
+        try (InputStream in = Files.newInputStream(path)) {
+            return load(in);
+        } catch (IOException e) {
+            throw new SourceApprovalRegistryException("Failed to read registry file: " + path, e);
+        }
+    }
+
+    public SourceApprovalRegistry loadSyntheticFromFile(Path path) {
+        SourceApprovalRegistry registry = loadFromFile(path);
+        for (SourceApprovalEntry entry : registry.entries()) {
+            if (entry.kind() != SourceKind.SYNTHETIC_TEST) {
+                throw new SourceApprovalRegistryException(
+                        "Synthetic registry entry must have kind SYNTHETIC_TEST: "
+                                + entry.sourceId() + "@" + entry.revision()
+                );
+            }
+        }
+        return registry;
     }
 
     public SourceApprovalRegistry load(InputStream inputStream) {

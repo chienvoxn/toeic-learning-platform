@@ -5,6 +5,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "import.exam")
 public class ImportProperties {
     private boolean enabled = false;
+    private boolean allowSyntheticSources = false;
+    private String syntheticRegistryPath = "";
     private String stagingDir = "/var/toeic/import-staging";
     private long maxPackageBytes = 20_971_520L;
     private long maxExtractedBytes = 104_857_600L;
@@ -22,6 +24,22 @@ public class ImportProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAllowSyntheticSources() {
+        return allowSyntheticSources;
+    }
+
+    public void setAllowSyntheticSources(boolean allowSyntheticSources) {
+        this.allowSyntheticSources = allowSyntheticSources;
+    }
+
+    public String getSyntheticRegistryPath() {
+        return syntheticRegistryPath;
+    }
+
+    public void setSyntheticRegistryPath(String syntheticRegistryPath) {
+        this.syntheticRegistryPath = syntheticRegistryPath;
     }
 
     public String getStagingDir() {
