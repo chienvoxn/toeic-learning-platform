@@ -95,20 +95,30 @@ jobs:
           TOEIC_CONTENT_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_test
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
-        run: mvn -B test -Dtest=QuizAuthoringTest
+          DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_test
+          DB_USER: test
+          DB_PASSWORD: test
+        run: mvn -B test -Dtest=QuizAuthoringTest,ImportDisabledIntegrationTest,ImportControllerIntegrationTest,ImportFailClosedIntegrationTest
 
-      - name: Verify Surefire report executed all 5 tests without skips
+      - name: Verify Surefire report executed all tests without skips
         run: |
-          REPORT="target/surefire-reports/com.toeic.content.entrypoints.QuizAuthoringTest.txt"
-          if [ ! -f "$REPORT" ]; then
-            echo "ERROR: Surefire report not found at $REPORT"
-            exit 1
-          fi
-          cat "$REPORT"
-          if ! grep -q "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
-            echo "ERROR: Expected exactly 5 tests run with 0 failures, 0 errors, and 0 skipped."
-            exit 1
-          fi
+          verify_report() {
+            local report="$1"
+            local expected="$2"
+            if [ ! -f "$report" ]; then
+              echo "ERROR: Surefire report not found at $report"
+              exit 1
+            fi
+            cat "$report"
+            if ! grep -q "$expected" "$report"; then
+              echo "ERROR: Expected '$expected' in $report"
+              exit 1
+            fi
+          }
+          verify_report "target/surefire-reports/com.toeic.content.entrypoints.QuizAuthoringTest.txt" "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportDisabledIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportControllerIntegrationTest.txt" "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportFailClosedIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
 
   content-listening-integration:
     name: Content Listening Integration Tests
