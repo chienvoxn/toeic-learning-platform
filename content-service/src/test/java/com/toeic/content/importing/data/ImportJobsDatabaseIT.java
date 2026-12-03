@@ -367,6 +367,138 @@ class ImportJobsDatabaseIT {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void transitionRejectsDirectCommittingEdgeWhileAcquireCommitSucceeds() {
+        UUID owner = UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_A, 128L);
+        repo.transition(jobId, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
+        repo.transition(jobId, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
+
+        assertThat(repo.transition(jobId, ImportJobState.VALIDATED, ImportJobState.COMMITTING, 3L))
+                .isInstanceOf(TransitionResult.InvalidTransition.class);
+        assertThat(repo.findById(jobId)).get().satisfies(j -> {
+            assertThat(j.state()).isEqualTo(ImportJobState.VALIDATED);
+            assertThat(j.fenceToken()).isZero();
+            assertThat(j.leaseExpiresAt()).isNull();
+        });
+
+        AcquireCommitResult acq1 = repo.acquireCommit(jobId, 3L, 30);
+        assertThat(acq1).isInstanceOf(AcquireCommitResult.Acquired.class);
+        long v4 = ((AcquireCommitResult.Acquired) acq1).newVersion();
+        repo.transition(jobId, ImportJobState.COMMITTING, ImportJobState.FAILED_COMMIT, v4);
+
+        assertThat(repo.transition(jobId, ImportJobState.FAILED_COMMIT, ImportJobState.COMMITTING, v4 + 1))
+                .isInstanceOf(TransitionResult.InvalidTransition.class);
+        assertThat(repo.acquireCommit(jobId, v4 + 1, 30))
+                .isInstanceOf(AcquireCommitResult.Acquired.class);
+    }
+
+    @Test
+    void acquireCommitReturnsConflictWhenOwnerHasAnotherActiveJobAndRacesCleanlyWithCreateUploading()
+            throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID jobA = UUID.randomUUID();
+        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.markUploaded(jobA, owner, ImportKind.EXAM, SHA_A, 128L);
+        repo.transition(jobA, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
+        repo.transition(jobA, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
+
+        // (a) Deterministic conflict when job B is UPLOADING
+        UUID jobB = UUID.randomUUID();
+        assertThat(repo.createUploadingJob(jobB, owner, ImportKind.LESSON, EXPIRES_AT))
+                .isInstanceOf(CreateJobResult.Created.class);
+        assertThat(repo.acquireCommit(jobA, 3L, 30))
+                .isInstanceOf(AcquireCommitResult.Conflict.class);
+        assertThat(repo.findById(jobA)).get().satisfies(j ->
+                assertThat(j.state()).isEqualTo(ImportJobState.VALIDATED));
+
+        // Finish jobB, then race acquireCommit(jobA) vs createUploadingJob(owner)
+        repo.transition(jobB, ImportJobState.UPLOADING, ImportJobState.FAILED, 0L);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<AcquireCommitResult> commitFuture = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return repo.acquireCommit(jobA, 3L, 30);
+            });
+            Future<CreateJobResult> createFuture = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return repo.createUploadingJob(UUID.randomUUID(), owner, ImportKind.LESSON, EXPIRES_AT);
+            });
+            boolean commitWon = commitFuture.get(10, TimeUnit.SECONDS) instanceof AcquireCommitResult.Acquired;
+            boolean createWon = createFuture.get(10, TimeUnit.SECONDS) instanceof CreateJobResult.Created;
+            assertThat(commitWon ^ createWon).as("Exactly one of acquireCommit or createUploadingJob must win").isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void markUploadedRetriesWhenConflictingJobLeavesDedupeIndex() {
+        UUID owner = UUID.randomUUID();
+        UUID jobA = UUID.randomUUID();
+        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.markUploaded(jobA, owner, ImportKind.EXAM, SHA_A, 256L);
+        repo.transition(jobA, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
+        repo.transition(jobA, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
+
+        UUID jobB = UUID.randomUUID();
+        repo.createUploadingJob(jobB, owner, ImportKind.EXAM, EXPIRES_AT);
+
+        // Simulate jobA being cancelled right after jobB hits dedupe index and before lookup
+        MarkUploadedResult result = repo.markUploaded(jobB, owner, ImportKind.EXAM, SHA_A, 256L, () ->
+                repo.transition(jobA, ImportJobState.VALIDATED, ImportJobState.CANCELLED, 3L));
+        assertThat(result).isInstanceOf(MarkUploadedResult.Uploaded.class);
+        assertThat(repo.findById(jobB)).get().satisfies(j ->
+                assertThat(j.state()).isEqualTo(ImportJobState.UPLOADED));
+    }
+
+    @Test
+    void upsertMediaLedgerLocksJobRowAndRejectsStaleWorkerDuringConcurrentTakeOver() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_B, 128L);
+        repo.transition(jobId, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
+        repo.transition(jobId, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
+
+        AcquireCommitResult.Acquired acq1 = (AcquireCommitResult.Acquired) repo.acquireCommit(jobId, 3L, 30);
+        long fence1 = acq1.fenceToken();
+        jdbc.update("UPDATE import_jobs SET lease_expires_at = now() - interval '10 seconds' WHERE import_id = ?", jobId);
+        assertThat(repo.takeOverExpiredCommit(jobId)).isTrue();
+        ImportJobRecord afterTakeOver = repo.findById(jobId).orElseThrow();
+        AcquireCommitResult.Acquired acq2 = (AcquireCommitResult.Acquired) repo.acquireCommit(
+                jobId, afterTakeOver.version(), 30);
+        long fence2 = acq2.fenceToken();
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> staleWrite = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return repo.upsertMediaLedger(jobId, "audio/race.mp3", SHA_A, "stale.mp3",
+                        ImportMediaState.ABANDONED, fence1);
+            });
+            Future<Boolean> freshWrite = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return repo.upsertMediaLedger(jobId, "audio/race.mp3", SHA_B, "fresh.mp3",
+                        ImportMediaState.MOVED, fence2);
+            });
+            assertThat(staleWrite.get(10, TimeUnit.SECONDS)).isFalse();
+            assertThat(freshWrite.get(10, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(repo.listMediaLedger(jobId)).singleElement().satisfies(entry -> {
+            assertThat(entry.finalName()).isEqualTo("fresh.mp3");
+            assertThat(entry.state()).isEqualTo(ImportMediaState.MOVED);
+            assertThat(entry.fenceToken()).isEqualTo(fence2);
+        });
+    }
+
     private static <T> List<T> runConcurrently(int threads, java.util.function.IntFunction<T> task) throws Exception {
         CyclicBarrier barrier = new CyclicBarrier(threads);
         ExecutorService pool = Executors.newFixedThreadPool(threads);

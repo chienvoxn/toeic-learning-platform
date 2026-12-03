@@ -108,6 +108,16 @@ public class JdbcImportJobRepository {
 
     public MarkUploadedResult markUploaded(
             UUID importId, UUID ownerUserId, ImportKind kind, String packageSha256, long packageBytes) {
+        return markUploaded(importId, ownerUserId, kind, packageSha256, packageBytes, () -> {});
+    }
+
+    MarkUploadedResult markUploaded(
+            UUID importId,
+            UUID ownerUserId,
+            ImportKind kind,
+            String packageSha256,
+            long packageBytes,
+            Runnable beforeDedupeLookup) {
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 List<ImportJobRecord> updated = jdbc.query("""
@@ -126,6 +136,10 @@ public class JdbcImportJobRepository {
                 }
                 return new MarkUploadedResult.Uploaded(updated.get(0));
             } catch (DuplicateKeyException ex) {
+                if (!isConstraintViolation(ex, "import_jobs_dedupe_uidx")) {
+                    throw ex;
+                }
+                beforeDedupeLookup.run();
                 List<UUID> existing = jdbc.queryForList("""
                         SELECT import_id
                         FROM import_jobs
@@ -195,6 +209,9 @@ public class JdbcImportJobRepository {
             }
             return acquired.get(0);
         } catch (DuplicateKeyException ex) {
+            if (!isConstraintViolation(ex, "import_jobs_active_owner_uidx")) {
+                throw ex;
+            }
             return new AcquireCommitResult.Conflict();
         }
     }
@@ -323,6 +340,18 @@ public class JdbcImportJobRepository {
     public Optional<ImportJobRecord> findById(UUID importId) {
         return jdbc.query("SELECT " + SELECT_JOB_COLUMNS + " FROM import_jobs WHERE import_id = ?",
                 JdbcImportJobRepository::mapJob, importId).stream().findFirst();
+    }
+
+    private static boolean isConstraintViolation(DuplicateKeyException ex, String constraintName) {
+        Throwable cur = ex;
+        while (cur != null) {
+            String msg = cur.getMessage();
+            if (msg != null && msg.contains(constraintName)) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
     }
 
     private static ImportJobRecord mapJob(ResultSet rs, int rowNum) throws SQLException {
