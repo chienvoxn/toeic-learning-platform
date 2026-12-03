@@ -60,7 +60,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("6", "listening lessons", 900931596),
             new BaselineEntry("7", "listening moderation", -1298418015),
             new BaselineEntry("8", "listening exercises", 1897173931),
-            new BaselineEntry("9", "content provenance", 941696806)
+            new BaselineEntry("9", "content provenance", 941696806),
+            new BaselineEntry("10", "import jobs", -1360249025)
     );
 
     private static String url;
@@ -105,7 +106,7 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(10);
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -150,12 +151,12 @@ class FlywayMigrationChainDatabaseIT {
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 8));
 
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
         flyway.validate();
 
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
         var afterHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(beforeHistory.size() + 1);
+        assertThat(afterHistory).hasSize(beforeHistory.size() + 2);
         assertThat(afterHistory.subList(0, beforeHistory.size())).isEqualTo(beforeHistory);
         assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table)).toList())
                 .isEqualTo(beforeRows);
@@ -210,7 +211,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(9);
+        assertThat(afterHistory).hasSize(10);
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 
