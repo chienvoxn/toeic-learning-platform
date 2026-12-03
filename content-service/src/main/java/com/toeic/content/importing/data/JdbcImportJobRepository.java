@@ -240,27 +240,29 @@ public class JdbcImportJobRepository {
 
     public boolean upsertMediaLedger(
             UUID importId, String ref, String sha256, String finalName, ImportMediaState state, long fenceToken) {
-        int updated = jdbc.update("""
-                INSERT INTO import_media_ledger (import_id, ref, sha256, final_name, state, fence_token)
-                SELECT ?, ?, ?, ?, ?, ?
-                WHERE EXISTS (
-                    SELECT 1 FROM import_jobs
-                    WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
-                )
-                ON CONFLICT (import_id, ref) DO UPDATE SET
-                    sha256 = EXCLUDED.sha256,
-                    final_name = EXCLUDED.final_name,
-                    state = EXCLUDED.state,
-                    fence_token = EXCLUDED.fence_token
-                WHERE EXISTS (
-                    SELECT 1 FROM import_jobs
-                    WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
-                )
-                """,
-                importId, ref, sha256, finalName, state.name(), fenceToken,
-                importId, fenceToken,
-                importId, fenceToken);
-        return updated == 1;
+        Boolean result = tx.execute(status -> {
+            List<Boolean> valid = jdbc.queryForList("""
+                    SELECT (state = 'COMMITTING' AND fence_token = ?)
+                    FROM import_jobs
+                    WHERE import_id = ?
+                    FOR UPDATE
+                    """, Boolean.class, fenceToken, importId);
+            if (valid.isEmpty() || !Boolean.TRUE.equals(valid.get(0))) {
+                return false;
+            }
+            int updated = jdbc.update("""
+                    INSERT INTO import_media_ledger (import_id, ref, sha256, final_name, state, fence_token)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (import_id, ref) DO UPDATE SET
+                        sha256 = EXCLUDED.sha256,
+                        final_name = EXCLUDED.final_name,
+                        state = EXCLUDED.state,
+                        fence_token = EXCLUDED.fence_token
+                    """,
+                    importId, ref, sha256, finalName, state.name(), fenceToken);
+            return updated == 1;
+        });
+        return Boolean.TRUE.equals(result);
     }
 
     public List<ImportMediaLedgerRecord> listMediaLedger(UUID importId) {
