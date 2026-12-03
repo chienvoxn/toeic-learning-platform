@@ -1,0 +1,53 @@
+package com.toeic.content.data.persistence;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class ContentSourceRepository {
+    private final JdbcTemplate jdbc;
+
+    public ContentSourceRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public void insert(ContentSource value) {
+        jdbc.update("""
+                    INSERT INTO content_sources (
+                        source_id, name, kind, url, revision,
+                        retrieved_at, license_spdx, license_text_sha256, attribution, approval_ref,
+                        approved_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                value.sourceId(),
+                value.name(),
+                value.kind(),
+                value.url(),
+                value.revision(),
+                value.retrievedAt(),
+                value.licenseSpdx(),
+                value.licenseTextSha256(),
+                value.attribution(),
+                value.approvalRef(),
+                value.approvedAt());
+    }
+
+    public Optional<ContentSource> findBySourceId(String sourceId) {
+        return jdbc.query("SELECT * FROM content_sources WHERE source_id = ?",
+                (rs, row) -> new ContentSource(
+                        rs.getString("source_id"),
+                        rs.getString("name"),
+                        rs.getString("kind"),
+                        rs.getString("url"),
+                        rs.getString("revision"),
+                        rs.getObject("retrieved_at", OffsetDateTime.class),
+                        rs.getString("license_spdx"),
+                        rs.getString("license_text_sha256"),
+                        rs.getString("attribution"),
+                        rs.getString("approval_ref"),
+                        rs.getObject("approved_at", OffsetDateTime.class)),
+                sourceId).stream().findFirst();
+    }
+}
