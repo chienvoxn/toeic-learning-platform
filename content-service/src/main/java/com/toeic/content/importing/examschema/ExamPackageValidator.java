@@ -457,6 +457,10 @@ public final class ExamPackageValidator {
                                 }
                             } else {
                                 // Part 6 or 7
+                                if (passageRef == null || passageRef.isBlank()) {
+                                    collector.error(itemId, ExamValidationErrorCode.ITEM_PASSAGE_MISSING, "passageRef",
+                                            "Part 6/7 questions must have a passageRef.");
+                                }
                                 if (groupKey == null) {
                                     collector.error(itemId, ExamValidationErrorCode.ITEM_GROUP_INCONSISTENT, "groupKey",
                                             "Part 6/7 questions must have a groupKey.");

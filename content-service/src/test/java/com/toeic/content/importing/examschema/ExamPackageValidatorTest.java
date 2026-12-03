@@ -168,6 +168,23 @@ class ExamPackageValidatorTest {
     }
 
     @Test
+    void part6AndPart7WithoutPassageRefRejected() throws IOException {
+        Map<String, byte[]> pkg = buildValidPackage();
+        String questions = new String(pkg.get("questions.json"), StandardCharsets.UTF_8)
+                .replace("\"passageRef\": \"passages/p6.txt\"", "\"passageRef\": null")
+                .replace("\"passageRef\": \"passages/p7.txt\"", "\"passageRef\": null");
+        pkg.put("questions.json", questions.getBytes(StandardCharsets.UTF_8));
+        refreshManifestFiles(pkg);
+
+        ExamValidationReport report = validator.validate(pkg);
+        assertFalse(report.valid());
+        long missingCount = report.issues().stream()
+                .filter(i -> i.code() == ExamValidationErrorCode.ITEM_PASSAGE_MISSING)
+                .count();
+        assertEquals(3, missingCount);
+    }
+
+    @Test
     void answerKeyMismatchRejected() throws IOException {
         Map<String, byte[]> pkg = buildValidPackage();
         String ak = new String(pkg.get("answer-key.json"), StandardCharsets.UTF_8)
