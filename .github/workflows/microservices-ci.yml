@@ -37,6 +37,24 @@ jobs:
       - name: Build and test
         run: mvn -B clean verify
 
+      - name: Verify Content package utility tests ran without skips
+        if: matrix.service == 'content-service'
+        run: |
+          verify_report() {
+            local report="target/surefire-reports/com.toeic.content.importing.$1.txt"
+            local minimum="$2"
+            local summary
+            summary=$(sed -nE 's/^Tests run: ([0-9]+), Failures: 0, Errors: 0, Skipped: 0,.*/\1/p' "$report")
+            if [[ ! "$summary" =~ ^[0-9]+$ ]] || (( summary < minimum )); then
+              echo "ERROR: $report did not record at least $minimum tests with zero failures, errors and skips."
+              exit 1
+            fi
+            cat "$report"
+          }
+          verify_report core.SafeZipReaderTest 53
+          verify_report core.Sha256Test 4
+          verify_report adapters.StagingStoreTest 18
+
   content-database-integration:
     name: Content Database Integration Tests
     runs-on: ubuntu-latest
