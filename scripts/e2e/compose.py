@@ -25,9 +25,11 @@ FULL = ("identity", "content", "interaction", "assessment", "membership", "vocab
 MINIMAL = FULL[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
-_SYNTHETIC_REGISTRY_JSON = json.dumps(
-    json.loads((ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json").read_text(encoding="utf-8")),
-    separators=(",", ":"),
+_SYNTHETIC_REGISTRY_FILE = ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json"
+_SYNTHETIC_REGISTRY_JSON = (
+    json.dumps(json.loads(_SYNTHETIC_REGISTRY_FILE.read_text(encoding="utf-8")), separators=(",", ":"))
+    if _SYNTHETIC_REGISTRY_FILE.exists()
+    else '{"entries":[]}'
 )
 FIXED = {"GATEWAY_PORT": "18088", "RABBIT_UI_PORT": "15673", "LISTENING_ENABLED": "true",
          "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic",
