@@ -1,4 +1,0 @@
-services:
-  content-service:
-    volumes:
-      - ./scripts/e2e/import/synthetic-registry.json:/etc/toeic/synthetic-registry.json:ro

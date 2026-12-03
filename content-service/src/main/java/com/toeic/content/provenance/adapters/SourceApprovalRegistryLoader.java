@@ -72,7 +72,17 @@ public class SourceApprovalRegistryLoader {
     }
 
     public SourceApprovalRegistry loadSyntheticFromFile(Path path) {
-        SourceApprovalRegistry registry = loadFromFile(path);
+        return validateSynthetic(loadFromFile(path));
+    }
+
+    public SourceApprovalRegistry loadSynthetic(String location) {
+        if (location != null && location.startsWith("classpath:")) {
+            return validateSynthetic(loadFromClasspath(location.substring("classpath:".length())));
+        }
+        return loadSyntheticFromFile(Path.of(location));
+    }
+
+    private SourceApprovalRegistry validateSynthetic(SourceApprovalRegistry registry) {
         for (SourceApprovalEntry entry : registry.entries()) {
             if (entry.kind() != SourceKind.SYNTHETIC_TEST) {
                 throw new SourceApprovalRegistryException(

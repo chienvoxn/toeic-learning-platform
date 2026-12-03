@@ -62,8 +62,8 @@ public class ImportConfiguration {
             throw new IllegalStateException(
                     "IMPORT_SYNTHETIC_REGISTRY_PATH must not be blank when IMPORT_ALLOW_SYNTHETIC_SOURCES=true");
         }
-        SourceApprovalRegistry synthetic = loader.loadSyntheticFromFile(
-                Path.of(properties.getSyntheticRegistryPath()));
+        SourceApprovalRegistry synthetic = loader.loadSynthetic(
+                properties.getSyntheticRegistryPath());
         List<SourceApprovalEntry> merged = new ArrayList<>(production.entries().size() + synthetic.entries().size());
         merged.addAll(production.entries());
         merged.addAll(synthetic.entries());

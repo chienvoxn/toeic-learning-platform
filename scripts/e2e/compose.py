@@ -28,7 +28,7 @@ SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASS
 FIXED = {"GATEWAY_PORT": "18088", "RABBIT_UI_PORT": "15673", "LISTENING_ENABLED": "true",
          "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic",
          "IMPORT_EXAM_ENABLED": "true", "IMPORT_ALLOW_SYNTHETIC_SOURCES": "true",
-         "IMPORT_SYNTHETIC_REGISTRY_PATH": "/etc/toeic/synthetic-registry.json"}
+         "IMPORT_SYNTHETIC_REGISTRY_PATH": "classpath:evo/synthetic-registry.json"}
 OS_KEYS = ("PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOME", "TEMP", "TMP",
            "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY",
            "DOCKER_CERT_PATH", "PROGRAMDATA", "LOCALAPPDATA", "APPDATA", "PATHEXT", "ProgramFiles", "ProgramW6432",
