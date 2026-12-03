@@ -1,0 +1,13 @@
+package com.toeic.content.importing.examschema;
+
+public enum ExamValidationErrorCode {
+    IMPORT_SCHEMA_UNSUPPORTED,
+    FIELD_UNSUPPORTED,
+    ITEM_DUPLICATE_ID,
+    ITEM_OPTIONS_INVALID,
+    ITEM_ANSWER_INVALID,
+    ITEM_GROUP_INCONSISTENT,
+    ITEM_PASSAGE_MISSING,
+    ITEM_EXPLANATION_MISSING,
+    SCHEMA_VALIDATION_ERROR
+}
