@@ -539,6 +539,7 @@ public class ExamImportService {
             case IMPORT_PACKAGE_TOO_LARGE -> ImportFailureCode.IMPORT_PACKAGE_TOO_LARGE;
             case IMPORT_ARCHIVE_UNSAFE -> ImportFailureCode.IMPORT_ARCHIVE_UNSAFE;
             case INSUFFICIENT_STORAGE -> ImportFailureCode.INSUFFICIENT_STORAGE;
+            case IMPORT_STAGING_IO, IMPORT_STAGING_EXISTS -> ImportFailureCode.IMPORT_STAGING_FAILED;
             default -> ImportFailureCode.IMPORT_NOT_A_PACKAGE;
         };
     }

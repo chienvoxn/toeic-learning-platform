@@ -16,6 +16,7 @@ public final class ImportServiceResult {
         IMPORT_STATE_INVALID,
         IMPORT_EXPIRED,
         IMPORT_STAGING_MISSING,
+        IMPORT_STAGING_FAILED,
         INVALID_PARAMETER
     }
 

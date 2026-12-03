@@ -313,6 +313,22 @@ class ExamImportServiceIT {
     }
 
     @Test
+    void failed_missingStagingRoot_returnsStagingFailedNotNotAPackage() throws Exception {
+        ExamImportService service = createService(syntheticApprovedRegistry(), ImportLimitsConfig.defaults());
+        UUID owner = UUID.randomUUID();
+        byte[] zipBytes = buildValidExamZip(SYNTHETIC_SOURCE_ID, SYNTHETIC_REVISION, false);
+
+        Files.delete(tempDir);
+
+        CreateAndValidateResult result = service.createAndValidate(
+                owner, null, new ByteArrayInputStream(zipBytes), ImportKind.EXAM);
+        assertThat(result).isInstanceOf(CreateAndValidateResult.Failure.class);
+        assertThat(((CreateAndValidateResult.Failure) result).code()).isEqualTo(ImportFailureCode.IMPORT_STAGING_FAILED);
+        assertThat(countBusySlots()).isZero();
+        assertThat(countJobsByState(ImportJobState.UPLOADING)).isZero();
+    }
+
+    @Test
     void security_noAnswerLeakInReportJsonView_and404Before403() throws Exception {
         ExamImportService service = createService(syntheticApprovedRegistry(), ImportLimitsConfig.defaults());
         UUID owner = UUID.randomUUID();
