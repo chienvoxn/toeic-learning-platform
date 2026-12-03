@@ -177,7 +177,7 @@ jobs:
           verify_report FlywayMigrationChainDatabaseIT 5
           verify_report ContentProvenanceDatabaseIT 5
           verify_report SourceApprovalRegistrySyncIT 3
-          verify_report ImportJobsDatabaseIT 13
+          verify_report ImportJobsDatabaseIT 24
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

@@ -8,11 +8,14 @@ import com.toeic.content.importing.core.ImportResultState;
 import com.toeic.content.importing.core.ImportStateMachine;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -60,17 +63,19 @@ public class JdbcImportJobRepository {
     }
 
     public CreateJobResult createUploadingJob(UUID importId, UUID ownerUserId, ImportKind kind, OffsetDateTime expiresAt) {
-        try {
-            ImportJobRecord inserted = jdbc.queryForObject("""
-                    INSERT INTO import_jobs (import_id, kind, owner_user_id, state, expires_at)
-                    VALUES (?, ?, ?, 'UPLOADING', ?)
-                    RETURNING\s""" + SELECT_JOB_COLUMNS,
-                    JdbcImportJobRepository::mapJob,
-                    importId, kind.name(), ownerUserId, expiresAt);
-            return new CreateJobResult.Created(inserted);
-        } catch (DuplicateKeyException ex) {
+        List<ImportJobRecord> inserted = jdbc.query("""
+                INSERT INTO import_jobs (import_id, kind, owner_user_id, state, expires_at)
+                VALUES (?, ?, ?, 'UPLOADING', ?)
+                ON CONFLICT (owner_user_id)
+                    WHERE state IN ('UPLOADING', 'UPLOADED', 'VALIDATING', 'COMMITTING')
+                DO NOTHING
+                RETURNING\s""" + SELECT_JOB_COLUMNS,
+                JdbcImportJobRepository::mapJob,
+                importId, kind.name(), ownerUserId, expiresAt);
+        if (inserted.isEmpty()) {
             return new CreateJobResult.ActiveLimit();
         }
+        return new CreateJobResult.Created(inserted.getFirst());
     }
 
     public void ensureSlots(int totalSlots) {
@@ -87,19 +92,32 @@ public class JdbcImportJobRepository {
     }
 
     public boolean claimSlot(UUID importId) {
-        int updated = jdbc.update("""
-                UPDATE import_slots
-                SET import_id = ?
-                WHERE slot_id = (
-                    SELECT slot_id
-                    FROM import_slots
-                    WHERE import_id IS NULL
-                    ORDER BY slot_id
-                    FOR UPDATE SKIP LOCKED
-                    LIMIT 1
-                )
-                """, importId);
-        return updated == 1;
+        return Boolean.TRUE.equals(tx.execute(status -> {
+            // Lock the import before inspecting slots. A separate statement sees the prior claim
+            // after waiting for a concurrent transaction on this import at Read Committed.
+            if (jdbc.queryForList("""
+                    SELECT import_id FROM import_jobs WHERE import_id = ? FOR NO KEY UPDATE
+                    """, UUID.class, importId).isEmpty()) {
+                return false;
+            }
+            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM import_slots WHERE import_id = ?)
+                    """, Boolean.class, importId))) {
+                return true;
+            }
+            return jdbc.update("""
+                    UPDATE import_slots
+                    SET import_id = ?
+                    WHERE slot_id = (
+                        SELECT slot_id
+                        FROM import_slots
+                        WHERE import_id IS NULL
+                        ORDER BY slot_id
+                        FOR UPDATE SKIP LOCKED
+                        LIMIT 1
+                    )
+                    """, importId) == 1;
+        }));
     }
 
     public void releaseSlot(UUID importId) {
@@ -119,39 +137,37 @@ public class JdbcImportJobRepository {
             long packageBytes,
             Runnable beforeDedupeLookup) {
         for (int attempt = 0; attempt < 3; attempt++) {
-            try {
-                List<ImportJobRecord> updated = jdbc.query("""
-                        UPDATE import_jobs
-                        SET state = 'UPLOADED',
-                            package_sha256 = ?,
-                            package_bytes = ?,
-                            version = version + 1,
-                            updated_at = now()
-                        WHERE import_id = ? AND state = 'UPLOADING'
-                        RETURNING\s""" + SELECT_JOB_COLUMNS,
-                        JdbcImportJobRepository::mapJob,
-                        packageSha256, packageBytes, importId);
+            List<ImportJobRecord> updated = withUniqueConflictSavepoint("import_jobs_dedupe_uidx",
+                    () -> jdbc.query("""
+                            UPDATE import_jobs
+                            SET state = 'UPLOADED',
+                                package_sha256 = ?,
+                                package_bytes = ?,
+                                version = version + 1,
+                                updated_at = now()
+                            WHERE import_id = ? AND state = 'UPLOADING' AND owner_user_id = ? AND kind = ?
+                            RETURNING\s""" + SELECT_JOB_COLUMNS,
+                            JdbcImportJobRepository::mapJob,
+                            packageSha256, packageBytes, importId, ownerUserId, kind.name()));
+            if (updated != null) {
                 if (updated.isEmpty()) {
                     return new MarkUploadedResult.NotUpdated();
                 }
-                return new MarkUploadedResult.Uploaded(updated.get(0));
-            } catch (DuplicateKeyException ex) {
-                if (!isConstraintViolation(ex, "import_jobs_dedupe_uidx")) {
-                    throw ex;
-                }
-                beforeDedupeLookup.run();
-                List<UUID> existing = jdbc.queryForList("""
-                        SELECT import_id
-                        FROM import_jobs
-                        WHERE owner_user_id = ?
-                          AND kind = ?
-                          AND package_sha256 = ?
-                          AND state IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'FAILED_COMMIT')
-                        LIMIT 1
-                        """, UUID.class, ownerUserId, kind.name(), packageSha256);
-                if (!existing.isEmpty()) {
-                    return new MarkUploadedResult.DuplicateOf(existing.get(0));
-                }
+                return new MarkUploadedResult.Uploaded(updated.getFirst());
+            }
+            beforeDedupeLookup.run();
+            List<UUID> existing = jdbc.queryForList("""
+                    SELECT import_id
+                    FROM import_jobs
+                    WHERE owner_user_id = ?
+                      AND kind = ?
+                      AND package_sha256 = ?
+                      AND import_id <> ?
+                      AND state IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'FAILED_COMMIT')
+                    LIMIT 1
+                    """, UUID.class, ownerUserId, kind.name(), packageSha256, importId);
+            if (!existing.isEmpty()) {
+                return new MarkUploadedResult.DuplicateOf(existing.getFirst());
             }
         }
         return new MarkUploadedResult.NotUpdated();
@@ -159,18 +175,24 @@ public class JdbcImportJobRepository {
 
     public boolean markDuplicate(UUID importId, UUID duplicateOf) {
         int updated = jdbc.update("""
-                UPDATE import_jobs
+                UPDATE import_jobs AS candidate
                 SET state = 'DUPLICATE',
-                    duplicate_of = ?,
-                    version = version + 1,
+                    duplicate_of = existing.import_id,
+                    version = candidate.version + 1,
                     updated_at = now()
-                WHERE import_id = ? AND state = 'UPLOADING'
-                """, duplicateOf, importId);
+                FROM import_jobs AS existing
+                WHERE candidate.import_id = ? AND candidate.state = 'UPLOADING'
+                  AND existing.import_id = ? AND existing.import_id <> candidate.import_id
+                  AND existing.owner_user_id = candidate.owner_user_id AND existing.kind = candidate.kind
+                  AND existing.package_sha256 IS NOT NULL
+                """, importId, duplicateOf);
         return updated == 1;
     }
 
     public TransitionResult transition(UUID importId, ImportJobState from, ImportJobState to, long expectedVersion) {
-        if (to == ImportJobState.COMMITTING || !ImportStateMachine.isValidTransition(from, to)) {
+        if (from == ImportJobState.COMMITTING
+                || to == ImportJobState.COMMITTING || to == ImportJobState.UPLOADED || to == ImportJobState.DUPLICATE
+                || !ImportStateMachine.isValidTransition(from, to)) {
             return new TransitionResult.InvalidTransition();
         }
         List<Long> versions = jdbc.queryForList("""
@@ -188,32 +210,26 @@ public class JdbcImportJobRepository {
     }
 
     public AcquireCommitResult acquireCommit(UUID importId, long expectedVersion, int leaseSeconds) {
-        try {
-            List<AcquireCommitResult.Acquired> acquired = jdbc.query("""
-                    UPDATE import_jobs
-                    SET state = 'COMMITTING',
-                        fence_token = fence_token + 1,
-                        lease_expires_at = now() + (? * interval '1 second'),
-                        version = version + 1,
-                        updated_at = now()
-                    WHERE import_id = ?
-                      AND state IN ('VALIDATED', 'FAILED_COMMIT')
-                      AND version = ?
-                    RETURNING fence_token, version
-                    """,
-                    (rs, rowNum) -> new AcquireCommitResult.Acquired(
-                            rs.getLong("fence_token"), rs.getLong("version")),
-                    leaseSeconds, importId, expectedVersion);
-            if (acquired.isEmpty()) {
-                return new AcquireCommitResult.Conflict();
-            }
-            return acquired.get(0);
-        } catch (DuplicateKeyException ex) {
-            if (!isConstraintViolation(ex, "import_jobs_active_owner_uidx")) {
-                throw ex;
-            }
+        List<AcquireCommitResult.Acquired> acquired = withUniqueConflictSavepoint("import_jobs_active_owner_uidx",
+                () -> jdbc.query("""
+                        UPDATE import_jobs
+                        SET state = 'COMMITTING',
+                            fence_token = fence_token + 1,
+                            lease_expires_at = now() + (? * interval '1 second'),
+                            version = version + 1,
+                            updated_at = now()
+                        WHERE import_id = ?
+                          AND state IN ('VALIDATED', 'FAILED_COMMIT')
+                          AND version = ?
+                        RETURNING fence_token, version
+                        """,
+                        (rs, rowNum) -> new AcquireCommitResult.Acquired(
+                                rs.getLong("fence_token"), rs.getLong("version")),
+                        leaseSeconds, importId, expectedVersion));
+        if (acquired == null || acquired.isEmpty()) {
             return new AcquireCommitResult.Conflict();
         }
+        return acquired.getFirst();
     }
 
     public boolean renewLease(UUID importId, long fenceToken, int leaseSeconds) {
@@ -227,13 +243,21 @@ public class JdbcImportJobRepository {
     }
 
     public boolean completeCommit(UUID importId, long fenceToken) {
+        return finishCommit(importId, fenceToken, ImportJobState.COMMITTED);
+    }
+
+    public boolean failCommit(UUID importId, long fenceToken) {
+        return finishCommit(importId, fenceToken, ImportJobState.FAILED_COMMIT);
+    }
+
+    private boolean finishCommit(UUID importId, long fenceToken, ImportJobState state) {
         int updated = jdbc.update("""
                 UPDATE import_jobs
-                SET state = 'COMMITTED',
+                SET state = ?,
                     version = version + 1,
                     updated_at = now()
                 WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
-                """, importId, fenceToken);
+                """, state.name(), importId, fenceToken);
         return updated == 1;
     }
 
@@ -342,16 +366,31 @@ public class JdbcImportJobRepository {
                 JdbcImportJobRepository::mapJob, importId).stream().findFirst();
     }
 
-    private static boolean isConstraintViolation(DuplicateKeyException ex, String constraintName) {
-        Throwable cur = ex;
-        while (cur != null) {
-            String msg = cur.getMessage();
-            if (msg != null && msg.contains(constraintName)) {
-                return true;
+    // UPDATE has no ON CONFLICT clause. Recover only the expected index violation,
+    // using the transaction-bound JDBC connection even when the caller owns the transaction.
+    // A null result represents that conflict; an empty RETURNING result represents a CAS miss.
+    private <T> T withUniqueConflictSavepoint(String index, Supplier<T> update) {
+        return tx.execute(status -> jdbc.execute((ConnectionCallback<T>) connection -> {
+            Savepoint savepoint = connection.setSavepoint();
+            T result;
+            try {
+                result = update.get();
+            } catch (DuplicateKeyException ex) {
+                if (!isUniqueIndexViolation(ex, index)) {
+                    throw ex;
+                }
+                connection.rollback(savepoint);
+                result = null;
             }
-            cur = cur.getCause();
-        }
-        return false;
+            connection.releaseSavepoint(savepoint);
+            return result;
+        }));
+    }
+
+    private static boolean isUniqueIndexViolation(DuplicateKeyException ex, String index) {
+        return ex.getMostSpecificCause() instanceof SQLException sql
+                && "23505".equals(sql.getSQLState())
+                && sql.getMessage().contains("\"" + index + "\"");
     }
 
     private static ImportJobRecord mapJob(ResultSet rs, int rowNum) throws SQLException {

@@ -17,7 +17,18 @@ CREATE TABLE import_jobs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at TIMESTAMPTZ NOT NULL,
-    version BIGINT NOT NULL DEFAULT 0
+    version BIGINT NOT NULL DEFAULT 0,
+    CONSTRAINT import_jobs_package_required_chk CHECK (
+        state NOT IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'REJECTED', 'COMMITTING', 'COMMITTED',
+                      'FAILED_COMMIT', 'CANCELLED')
+        OR (package_sha256 IS NOT NULL AND package_bytes IS NOT NULL)
+    ),
+    CONSTRAINT import_jobs_duplicate_required_chk CHECK (
+        state <> 'DUPLICATE' OR (duplicate_of IS NOT NULL AND duplicate_of <> import_id)
+    ),
+    CONSTRAINT import_jobs_commit_lease_required_chk CHECK (
+        state <> 'COMMITTING' OR (fence_token > 0 AND lease_expires_at IS NOT NULL)
+    )
 );
 
 CREATE UNIQUE INDEX import_jobs_active_owner_uidx
@@ -57,3 +68,7 @@ CREATE TABLE import_slots (
     slot_id INT PRIMARY KEY CHECK (slot_id >= 1),
     import_id UUID NULL REFERENCES import_jobs(import_id)
 );
+
+CREATE UNIQUE INDEX import_slots_import_uidx
+    ON import_slots (import_id)
+    WHERE import_id IS NOT NULL;
