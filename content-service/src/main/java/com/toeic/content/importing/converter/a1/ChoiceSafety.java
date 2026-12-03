@@ -18,7 +18,7 @@ final class ChoiceSafety {
 
     private static final Pattern REFERENCES = Pattern.compile(
             "\\(([A-Da-d])\\)|\\[([A-Da-d])\\]"
-            + "|(?i:\\b(?:option|choice|answer)\\s*+(?:is\\b\\s*+)?[:：=＝]?\\s*+)([A-Da-d])(?![\\p{L}\\p{N}_])"
+            + "|(?i:\\b(?:option|choice|answer)s?\\s*+(?:(?:is|are|was)\\b\\s*+)?[:：=＝–—-]?\\s*+)([A-Da-d])(?![\\p{L}\\p{N}_])"
             + "|(?:選項|选项|答案)\\s*+(?:[是為为]\\s*+)?[:：=＝]?\\s*+([A-Da-d])(?![A-Za-z\\p{N}_])"
             + "|(?:^|(?<=[\\r\\n.!?;:。！？；：]))\\h*([A-D])\\.(?!\\p{N})", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern STANDALONE_LETTER = Pattern.compile(
@@ -39,8 +39,6 @@ final class ChoiceSafety {
     private static final Pattern UNCERTAIN = Pattern.compile(
             "\\b(?:other|previous|next|following|preceding|remaining)\\s+(?:option|choice|answer)s?\\b"
             + "|\\b[A-D]\\s*(?:/|&|or)\\s*[A-D]\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern PARTIAL_LIST = Pattern.compile(
-            "(?i:\\h*(?:,|/|&|\\band\\b|\\bor\\b)\\h*)([A-D])(?=\\h*(?:$|[.,;:!?。！？；：/&]))");
 
     private ChoiceSafety() {}
 
@@ -111,13 +109,7 @@ final class ChoiceSafety {
         StringBuilder rewritten = new StringBuilder(text);
         List<String> expected = new ArrayList<>();
         List<Integer> expectedIndices = new ArrayList<>();
-        Matcher partialList = PARTIAL_LIST.matcher(text);
-        boolean orderChanged = !oldOptions.equals(newOptions);
         while (matcher.find()) {
-            // A bare letter joined to a recognized reference may refer to a choice too.
-            if (orderChanged && partialList.region(matcher.end(), text.length()).lookingAt()) {
-                return null;
-            }
             int at = letterPosition(matcher);
             char letter = text.charAt(at);
             int oldIndex = Character.toUpperCase(letter) - 'A';
@@ -140,7 +132,7 @@ final class ChoiceSafety {
             verified.set(at);
             index++;
         }
-        if (index != expected.size() || (orderChanged && hasUnverifiedLetter(rewritten, verified))) {
+        if (index != expected.size() || hasUnverifiedLetter(rewritten, verified)) {
             return null;
         }
         return rewritten.toString();

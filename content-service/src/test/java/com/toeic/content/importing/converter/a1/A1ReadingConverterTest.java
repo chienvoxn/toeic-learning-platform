@@ -200,15 +200,20 @@ class A1ReadingConverterTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "The answer is B because it fits.|The answer is C because it fits.",
+            "The answer was B.|The answer was C.",
+            "The choices are B and option D.|The choices are C and option D.",
             "Answer: B|Answer: C",
+            "Answer：B|Answer：C",
             "Answer = B|Answer = C",
             "答案是B，符合文意。|答案是C，符合文意。",
             "答案：B|答案：C",
             "Choose option b.|Choose option c."
     })
     void atDs11RewritesReferencesWithConnectorsAndPreservesCase(String original, String rewritten) {
-        var item = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 1,
-                ",explanation:'" + original + "'")).canonical().items().getFirst();
+        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 1,
+                ",explanation:'" + original + "'"));
+        assertEquals(1, result.report().accepted());
+        var item = result.canonical().items().getFirst();
         assertEquals(rewritten, item.explanationOriginal().text());
         assertEquals("C", item.correct());
         assertEquals("beta", item.options().get(2));
@@ -216,7 +221,7 @@ class A1ReadingConverterTest {
 
     @Test
     void atDs11QuarantinesConnectorReferencesInPromptsAndPassages() {
-        Result result = convert(row("prompt-ref", 5, "_____ Answer: B", CHOICES, 1, ""),
+        Result result = convert(row("prompt-ref", 5, "_____ The answer is C", CHOICES, 1, ""),
                 group("one", 7, "g", "答案是B，符合文意。", 1),
                 group("two", 7, "g", "答案是B，符合文意。", 0));
         assertEquals(0, result.report().accepted());
@@ -229,10 +234,19 @@ class A1ReadingConverterTest {
     void atDs11QuarantinesUnverifiedStandaloneLetterButKeepsIndefiniteArticle() {
         Result result = convert(row("vector-00", 5, "_____ first parcel", CHOICES, 1,
                         ",explanation:'A parcel fits. Select B because it matches.'"),
-                row("vector-01", 5, "_____ another parcel", CHOICES, 1, ",explanation:'A parcel fits.'"));
+                row("vector-01", 5, "A parcel _____ delivered", CHOICES, 1,
+                        ",explanation:'A parcel was delivered.'"));
         assertEquals(List.of(new A1ReadingConverter.Issue("vector-00", Reason.EXPLANATION_REFERENCE_MISMATCH, null)),
                 result.canonical().quarantined());
-        assertEquals("A parcel fits.", result.canonical().items().getFirst().explanationOriginal().text());
+        assertEquals("A parcel was delivered.", result.canonical().items().getFirst().explanationOriginal().text());
+    }
+
+    @Test
+    void atDs11QuarantinesUnverifiedStandaloneLetterEvenWhenShuffleIsSkipped() {
+        Result result = convert(row("vector-00", 5, "_____ synthetic", "['alpha','beta','gamma','All of the above']",
+                1, ",explanation:'Select B.'"));
+        assertEquals(0, result.report().accepted());
+        assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
     }
 
     @ParameterizedTest
