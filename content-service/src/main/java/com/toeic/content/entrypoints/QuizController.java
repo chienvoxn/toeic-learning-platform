@@ -213,8 +213,9 @@ public class QuizController {
     @GetMapping("/quizzes")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<QuizView> catalog() {
-        return quizzes.findByPublishedTrueOrderByTitleAsc().stream()
-                .map(quiz -> publicView(quiz, questions.countByQuizId(quiz.quizId))).toList();
+        var rows = quizzes.findByPublishedTrueOrderByTitleAsc();
+        var counts = questionCounts(rows);
+        return rows.stream().map(quiz -> publicView(quiz, counts.getOrDefault(quiz.quizId, 0L))).toList();
     }
 
     @GetMapping("/quizzes/{id}")
@@ -253,8 +254,9 @@ public class QuizController {
     @GetMapping("/quizzes/mine")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<OwnedQuiz> mine(@RequestHeader(value = "Authorization", required = false) String bearer) {
-        return quizzes.findByOwnerUserIdOrderByTitleAscQuizIdAsc(author(bearer)).stream()
-                .map(quiz -> ownedView(quiz, questions.countByQuizId(quiz.quizId))).toList();
+        var rows = quizzes.findByOwnerUserIdOrderByTitleAscQuizIdAsc(author(bearer));
+        var counts = questionCounts(rows);
+        return rows.stream().map(quiz -> ownedView(quiz, counts.getOrDefault(quiz.quizId, 0L))).toList();
     }
 
     @PostMapping("/quizzes/drafts")
@@ -320,7 +322,9 @@ public class QuizController {
         int size = 20;
         var result = quizzes.searchAdmin(q.trim(), status, part,
                 PageRequest.of(page, size, Sort.by("title", "quizId")));
-        return new AdminQuizzes(result.getContent().stream().map(this::adminView).toList(),
+        var counts = questionCounts(result.getContent());
+        return new AdminQuizzes(result.getContent().stream()
+                .map(quiz -> adminView(quiz, counts.getOrDefault(quiz.quizId, 0L))).toList(),
                 result.getTotalElements(), page, size);
     }
 
@@ -496,8 +500,18 @@ public class QuizController {
         );
     }
 
-    private AdminQuiz adminView(Quiz q) {
-        return adminView(q, questions.countByQuizId(q.quizId));
+    private Map<UUID, Long> questionCounts(List<Quiz> rows) {
+        var ids = rows.stream().map(quiz -> quiz.quizId).toList();
+        Map<UUID, Long> counts = new HashMap<>();
+        // Bound the number of SQL parameters for unpaginated catalogs.
+        int batchSize = 1000;
+        for (int start = 0; start < ids.size(); start += batchSize) {
+            var batch = ids.subList(start, Math.min(start + batchSize, ids.size()));
+            for (var count : questions.countByQuizIds(batch)) {
+                counts.put(count.getQuizId(), count.getQuestionCount());
+            }
+        }
+        return counts;
     }
 
     private AdminQuiz adminView(Quiz q, long count) {

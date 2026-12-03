@@ -12,6 +12,15 @@ public interface QuizQuestionRepo extends JpaRepository<QuizQuestion, UUID> {
 
     long countByQuizId(UUID quizId);
 
+    interface QuizCount {
+        UUID getQuizId();
+        long getQuestionCount();
+    }
+
+    @Query("select q.quizId as quizId, count(q) as questionCount from QuizQuestion q "
+            + "where q.quizId in :quizIds group by q.quizId")
+    List<QuizCount> countByQuizIds(List<UUID> quizIds);
+
     @Modifying
     @Query("delete from QuizQuestion q where q.quizId = :quizId")
     void deleteAllForQuiz(UUID quizId);

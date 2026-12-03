@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
+import org.hibernate.SessionFactory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -35,7 +37,8 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named = "TOEIC_CONTENT_TEST_DB_URL", matches = "jdbc:postgresql:.*")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "auth.jwt-secret=phase3b-fixture-key-for-isolated-content-tests",
-        "services.internal-key=phase3b-fixture-internal-key"
+        "services.internal-key=phase3b-fixture-internal-key",
+        "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 class QuizAuthoringTest {
     private static final String ROOT = "/ms/v1/contents/quizzes";
@@ -48,6 +51,7 @@ class QuizAuthoringTest {
     @Autowired TokenService tokens;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory entityManagerFactory;
     private final HttpClient http = HttpClient.newHttpClient();
 
     @DynamicPropertySource
@@ -66,6 +70,76 @@ class QuizAuthoringTest {
         properties.add("spring.datasource.password", () -> password);
         properties.add("spring.flyway.schemas", () -> schema);
         properties.add("spring.jpa.properties.hibernate.default_schema", () -> schema);
+    }
+
+    @Test
+    void quizListsCountQuestionsInBatchesAndPreserveVisibilityAndPagination() {
+        String author = teacher(UUID.randomUUID());
+        String other = teacher(UUID.randomUUID());
+        String admin = tokens.issue(UUID.randomUUID(), "ADMIN");
+        String prefix = "QA batch " + UUID.randomUUID();
+        String first = body(request("POST", "", author,
+                quiz(prefix + " 00", List.of(question("First"), question("Second")))), 200).get("id").asText();
+        String second = body(request("POST", "", author,
+                quiz(prefix + " 01", List.of(question("Third")))), 200).get("id").asText();
+        String empty = body(request("POST", "/drafts", author,
+                quiz(prefix + " 02", List.of())), 200).at("/quiz/id").asText();
+        for (int i = 3; i <= 20; i++) {
+            body(request("POST", "/drafts", author, quiz(prefix + " %02d".formatted(i), List.of())), 200);
+        }
+
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        JsonNode catalog = body(request("GET", "", null, null), 200);
+        assertEquals(2L, statistics.getPrepareStatementCount());
+        var publicRows = catalog.findValuesAsString("id");
+        assertTrue(publicRows.contains(first));
+        assertTrue(publicRows.indexOf(first) < publicRows.indexOf(second));
+        assertFalse(publicRows.contains(empty));
+        for (JsonNode row : catalog) {
+            if (row.get("id").asText().equals(first)) assertEquals(2, row.get("count").asInt());
+            if (row.get("id").asText().equals(second)) assertEquals(1, row.get("count").asInt());
+        }
+
+        statistics.clear();
+        JsonNode mine = body(request("GET", "/mine", author, null), 200);
+        assertEquals(2L, statistics.getPrepareStatementCount());
+        assertEquals(21, mine.size());
+        assertEquals(List.of(first, second, empty), mine.findValuesAsString("id").subList(0, 3));
+        assertEquals(2, mine.at("/0/count").asInt());
+        assertEquals(1, mine.at("/1/count").asInt());
+        assertEquals(0, mine.at("/2/count").asInt());
+        assertEquals("DRAFT", mine.at("/2/status").asText());
+        statistics.clear();
+        assertEquals(0, body(request("GET", "/mine", other, null), 200).size());
+        assertEquals(1L, statistics.getPrepareStatementCount());
+
+        String filter = "/admin?q=" + prefix.replace(" ", "%20") + "&part=5";
+        assertEquals(403, request("GET", filter, author, null).statusCode());
+        statistics.clear();
+        JsonNode page = body(request("GET", filter, admin, null), 200);
+        assertEquals(3L, statistics.getPrepareStatementCount());
+        assertEquals(21, page.get("total").asInt());
+        assertEquals(20, page.get("size").asInt());
+        assertEquals(20, page.get("quizzes").size());
+        assertEquals(first, page.at("/quizzes/0/id").asText());
+        assertEquals(2, page.at("/quizzes/0/count").asInt());
+        assertEquals(second, page.at("/quizzes/1/id").asText());
+        assertEquals(1, page.at("/quizzes/1/count").asInt());
+        assertEquals(empty, page.at("/quizzes/2/id").asText());
+        assertEquals(0, page.at("/quizzes/2/count").asInt());
+
+        statistics.clear();
+        JsonNode next = body(request("GET", filter + "&page=1", admin, null), 200);
+        assertTrue(statistics.getPrepareStatementCount() <= 3L);
+        assertEquals(21, next.get("total").asInt());
+        assertEquals(1, next.get("page").asInt());
+        assertEquals(1, next.get("quizzes").size());
+        assertEquals(prefix + " 20", next.at("/quizzes/0/title").asText());
+        assertEquals(0, next.at("/quizzes/0/count").asInt());
+        JsonNode published = body(request("GET", filter + "&status=PUBLISHED", admin, null), 200);
+        assertEquals(List.of(first, second), published.get("quizzes").findValuesAsString("id"));
+        assertEquals(2, published.get("total").asInt());
     }
 
     @Test
