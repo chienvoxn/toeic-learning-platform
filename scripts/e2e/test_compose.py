@@ -184,13 +184,15 @@ class SafetyTests(unittest.TestCase):
             root = Path(directory)
             checkout = root / "checkout"
             external = root / "external"
-            (checkout / "scripts" / "e2e").mkdir(parents=True)
+            (checkout / "scripts" / "e2e" / "import").mkdir(parents=True)
             external.mkdir()
 
             for name in ("docker-compose.yml", "docker-compose.e2e.yml"):
                 shutil.copy2(compose.ROOT / name, checkout / name)
             shutil.copy2(compose.ROOT / "scripts" / "e2e" / "compose.py",
                          checkout / "scripts" / "e2e" / "compose.py")
+            shutil.copy2(compose.ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json",
+                         checkout / "scripts" / "e2e" / "import" / "synthetic-registry.json")
 
             canary_lines = [f"{key}=CANARY-{key}" for key in (*compose.SECRET_KEYS, "YOUTUBE_API_KEY")]
             (checkout / ".env").write_text("\n".join(canary_lines) + "\n", encoding="utf-8")

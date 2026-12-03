@@ -59,6 +59,9 @@ class ImportControllerIntegrationTest {
         registry.add("auth.jwt-secret", () -> "test-jwt-secret-at-least-32-characters-long");
         registry.add("services.internal-key", () -> "test-internal-key");
         registry.add("import.exam.enabled", () -> "true");
+        registry.add("import.exam.allow-synthetic-sources", () -> "true");
+        registry.add("import.exam.synthetic-registry-json",
+                () -> "{\"entries\":[]}");
         registry.add("import.exam.staging-dir", () -> tempStagingDir.toAbsolutePath().toString());
         registry.add("import.exam.max-concurrent", () -> "3");
         registry.add("import.exam.max-package-bytes", () -> "1048576");

@@ -106,7 +106,7 @@ class ExamImportServiceIT {
                 stagingStore,
                 tempDir,
                 registry,
-                new SourceApprovalMatcher(),
+                new SourceApprovalMatcher(true),
                 new ExamPackageValidator(),
                 new SafeZipReader(limits.archiveLimits()),
                 limits,
