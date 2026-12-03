@@ -252,6 +252,51 @@ class ExamPackageValidatorTest {
     }
 
     @Test
+    void warningReportIsCappedAndPackageLimitStopsEarly() throws IOException {
+        Map<String, byte[]> pkg = buildValidPackage();
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 1; i <= 120; i++) {
+            if (i > 1) {
+                sb.append(",");
+            }
+            sb.append("""
+                    {
+                      "sourceItemId": "q5-%d",
+                      "quizKey": "quiz-p5",
+                      "part": 5,
+                      "position": %d,
+                      "groupKey": null,
+                      "prompt": "Prompt %d",
+                      "options": [
+                        {"key": "A", "text": "Opt A"},
+                        {"key": "B", "text": "Opt B"},
+                        {"key": "C", "text": "Opt C"},
+                        {"key": "D", "text": "Opt D"}
+                      ],
+                      "passageRef": null,
+                      "explanation": {"vi": null, "en": null},
+                      "provenance": {"transform": []}
+                    }
+                    """.formatted(i, i, i));
+        }
+        sb.append("]");
+        pkg.put("questions.json", sb.toString().getBytes(StandardCharsets.UTF_8));
+        refreshManifestFiles(pkg);
+
+        ExamValidationLimits warnCapLimits = new ExamValidationLimits(500, 5000, 5 * 1024 * 1024, 25, 240);
+        ExamValidationReport warnReport = validator.validate(pkg, warnCapLimits);
+        assertTrue(warnReport.truncated());
+        assertEquals(25, warnReport.issues().size());
+        assertEquals(120, warnReport.totalWarningCount());
+        assertEquals(120, warnReport.stats().missingExplanationCount());
+
+        ExamValidationLimits pkgLimit = new ExamValidationLimits(500, 50, 5 * 1024 * 1024, 200, 240);
+        ExamValidationReport limitReport = validator.validate(pkg, pkgLimit);
+        assertFalse(limitReport.valid());
+        assertEquals(0, limitReport.totalWarningCount());
+    }
+
+    @Test
     void validatorHasNoNetworkDbOrProcessDependencies() throws IOException {
         Path source = Path.of("src/main/java/com/toeic/content/importing/examschema/ExamPackageValidator.java");
         String code = Files.readString(source, StandardCharsets.UTF_8);

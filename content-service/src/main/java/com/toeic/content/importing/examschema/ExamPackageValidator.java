@@ -363,9 +363,8 @@ public final class ExamPackageValidator {
                     if (totalQuestions > limits.maxQuestionsPerPackage()) {
                         collector.error(null, ExamValidationErrorCode.SCHEMA_VALIDATION_ERROR, "questions.json",
                                 "Total questions exceed package limit of " + limits.maxQuestionsPerPackage());
-                    }
-
-                    for (int i = 0; i < questionsNode.size(); i++) {
+                    } else {
+                        for (int i = 0; i < questionsNode.size(); i++) {
                         JsonNode qNode = questionsNode.get(i);
                         if (!qNode.isObject()) {
                             collector.error(null, ExamValidationErrorCode.SCHEMA_VALIDATION_ERROR,
@@ -541,6 +540,7 @@ public final class ExamPackageValidator {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -871,7 +871,7 @@ public final class ExamPackageValidator {
 
         void error(String sourceItemId, ExamValidationErrorCode code, String field, String message) {
             errorCount++;
-            if (errorCount <= limits.maxErrorsInReport()) {
+            if (issues.size() < limits.maxErrorsInReport()) {
                 issues.add(new ExamValidationIssue(
                         sourceItemId,
                         ExamValidationSeverity.ERROR,
@@ -886,13 +886,17 @@ public final class ExamPackageValidator {
 
         void warn(String sourceItemId, ExamValidationErrorCode code, String field, String message) {
             warningCount++;
-            issues.add(new ExamValidationIssue(
-                    sourceItemId,
-                    ExamValidationSeverity.WARN,
-                    code,
-                    field,
-                    truncateMessage(message)
-            ));
+            if (issues.size() < limits.maxErrorsInReport()) {
+                issues.add(new ExamValidationIssue(
+                        sourceItemId,
+                        ExamValidationSeverity.WARN,
+                        code,
+                        field,
+                        truncateMessage(message)
+                ));
+            } else {
+                truncated = true;
+            }
         }
 
         private String truncateMessage(String message) {
