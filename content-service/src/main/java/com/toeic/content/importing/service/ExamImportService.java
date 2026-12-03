@@ -534,13 +534,13 @@ public class ExamImportService {
         }
     }
 
-    private ImportFailureCode mapArchiveError(ImportErrorCode code) {
+    static ImportFailureCode mapArchiveError(ImportErrorCode code) {
         return switch (code) {
             case IMPORT_PACKAGE_TOO_LARGE -> ImportFailureCode.IMPORT_PACKAGE_TOO_LARGE;
             case IMPORT_ARCHIVE_UNSAFE -> ImportFailureCode.IMPORT_ARCHIVE_UNSAFE;
             case INSUFFICIENT_STORAGE -> ImportFailureCode.INSUFFICIENT_STORAGE;
-            case IMPORT_STAGING_IO, IMPORT_STAGING_EXISTS -> ImportFailureCode.IMPORT_STAGING_FAILED;
-            default -> ImportFailureCode.IMPORT_NOT_A_PACKAGE;
+            case IMPORT_STAGING_IO, IMPORT_STAGING_EXISTS, IMPORT_INVALID_ID -> ImportFailureCode.IMPORT_STAGING_FAILED;
+            case IMPORT_NOT_A_PACKAGE -> ImportFailureCode.IMPORT_NOT_A_PACKAGE;
         };
     }
 

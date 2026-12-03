@@ -182,7 +182,7 @@ jobs:
           verify_report ContentProvenanceDatabaseIT 5
           verify_report SourceApprovalRegistrySyncIT 3
           verify_report ImportJobsDatabaseIT 24
-          verify_report ExamImportServiceIT 10
+          verify_report ExamImportServiceIT 13
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

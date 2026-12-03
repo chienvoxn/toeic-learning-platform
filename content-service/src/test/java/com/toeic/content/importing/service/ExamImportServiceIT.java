@@ -329,6 +329,44 @@ class ExamImportServiceIT {
     }
 
     @Test
+    void failed_stagedZipMissingOnRead_returnsStagingFailed() throws Exception {
+        ExamImportService service = createService(syntheticApprovedRegistry(), ImportLimitsConfig.defaults());
+        UUID owner = UUID.randomUUID();
+        byte[] zipBytes = buildValidExamZip(SYNTHETIC_SOURCE_ID, SYNTHETIC_REVISION, false);
+
+        service.setFaultHook(step -> {
+            if ("before_validate".equals(step)) {
+                try (var dirs = Files.list(tempDir)) {
+                    dirs.forEach(dir -> {
+                        try {
+                            Files.deleteIfExists(dir.resolve("package.zip"));
+                        } catch (IOException ignored) {
+                        }
+                    });
+                } catch (IOException ignored) {
+                }
+            }
+        });
+
+        CreateAndValidateResult result = service.createAndValidate(
+                owner, null, new ByteArrayInputStream(zipBytes), ImportKind.EXAM);
+        service.setFaultHook(null);
+
+        assertThat(result).isInstanceOf(CreateAndValidateResult.Failure.class);
+        CreateAndValidateResult.Failure failure = (CreateAndValidateResult.Failure) result;
+        assertThat(failure.code()).isEqualTo(ImportFailureCode.IMPORT_STAGING_FAILED);
+        assertThat(countBusySlots()).isZero();
+        assertThat(repository.findById(failure.importId()).orElseThrow().state()).isEqualTo(ImportJobState.FAILED);
+    }
+
+    @Test
+    void allImportErrorCodes_haveExplicitMapping() {
+        for (com.toeic.content.importing.core.ImportErrorCode code : com.toeic.content.importing.core.ImportErrorCode.values()) {
+            assertThat(ExamImportService.mapArchiveError(code)).isNotNull();
+        }
+    }
+
+    @Test
     void security_noAnswerLeakInReportJsonView_and404Before403() throws Exception {
         ExamImportService service = createService(syntheticApprovedRegistry(), ImportLimitsConfig.defaults());
         UUID owner = UUID.randomUUID();
