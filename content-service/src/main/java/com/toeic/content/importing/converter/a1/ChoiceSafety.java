@@ -16,10 +16,16 @@ import java.util.regex.Pattern;
 final class ChoiceSafety {
     enum Skip { CROSS_REFERENCE, ORDER_DEPENDENT, SEMANTICS_UNCERTAIN }
 
+    private static final String CLAUSE_END = "\\h*+(?:\\z|[.,;:!?。．，；：！？])";
+    // In a keyword reference, a lowercase 'a' before another word may be an article.
+    private static final String KEYWORD_LETTER = "([A-Db-d]|a(?=" + CLAUSE_END + "))";
+    private static final Pattern END_OF_CLAUSE = Pattern.compile(CLAUSE_END, Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern REFERENCES = Pattern.compile(
             "\\(([A-Da-d])\\)|\\[([A-Da-d])\\]"
-            + "|(?i:\\b(?:option|choice|answer)s?\\s*+(?:(?:is|are|was)\\b\\s*+)?[:：=＝–—-]?\\s*+)([A-Da-d])(?![\\p{L}\\p{N}_])"
-            + "|(?:選項|选项|答案)\\s*+(?:[是為为]\\s*+)?[:：=＝]?\\s*+([A-Da-d])(?![A-Za-z\\p{N}_])"
+            + "|(?i:\\b(?:option|choice|answer)s?\\s*+(?:(?:is|are|was)\\b\\s*+)?[:：=＝–—-]?\\s*+)"
+            + KEYWORD_LETTER + "(?![\\p{L}\\p{N}_])"
+            + "|(?:選項|选项|答案)\\s*+(?:[是為为]\\s*+)?[:：=＝]?\\s*+"
+            + KEYWORD_LETTER + "(?![A-Za-z\\p{N}_])"
             + "|(?:^|(?<=[\\r\\n.!?;:。！？；：]))\\h*([A-D])\\.(?!\\p{N})", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern STANDALONE_LETTER = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])[A-D](?![\\p{L}\\p{N}_])");
@@ -109,12 +115,16 @@ final class ChoiceSafety {
         StringBuilder rewritten = new StringBuilder(text);
         List<String> expected = new ArrayList<>();
         List<Integer> expectedIndices = new ArrayList<>();
+        Matcher clauseEnd = END_OF_CLAUSE.matcher(text);
         while (matcher.find()) {
             int at = letterPosition(matcher);
             char letter = text.charAt(at);
             int oldIndex = Character.toUpperCase(letter) - 'A';
             int newIndex = order.indexOf(oldIndex);
-            rewritten.setCharAt(at, (char) ((Character.isLowerCase(letter) ? 'a' : 'A') + newIndex));
+            boolean lowercase = Character.isLowerCase(letter)
+                    && (newIndex != 0 || matcher.group(1) != null || matcher.group(2) != null
+                    || clauseEnd.region(at + 1, text.length()).lookingAt());
+            rewritten.setCharAt(at, (char) ((lowercase ? 'a' : 'A') + newIndex));
             expected.add(oldOptions.get(oldIndex));
             expectedIndices.add(newIndex);
         }

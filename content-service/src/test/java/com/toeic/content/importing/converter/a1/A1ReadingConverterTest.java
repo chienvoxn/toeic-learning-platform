@@ -249,6 +249,49 @@ class A1ReadingConverterTest {
         assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
     }
 
+    @Test
+    void atDs11PreservesIndefiniteArticleAfterAnswerInExplanation() {
+        String explanation = "The answer is a verb because it fits.";
+        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 0,
+                ",explanation:'" + explanation + "'"));
+        assertEquals(1, result.report().accepted());
+        var item = result.canonical().items().getFirst();
+        assertNotEquals(ORIGINAL, item.permutation());
+        assertEquals(explanation, item.explanationOriginal().text());
+    }
+
+    @Test
+    void atDs11PreservesIndefiniteArticleAfterChoiceInPromptAndPassage() {
+        String sentence = "This is the best choice a manager can make.";
+        String prompt = sentence + " It _____ yesterday.";
+        Result result = convert(row("vector-00", 5, prompt, CHOICES, 0, ""),
+                group("one", 7, "g", sentence, 1), group("two", 7, "g", sentence, 2));
+        assertEquals(3, result.report().accepted());
+        assertEquals(prompt, result.canonical().items().getFirst().prompt());
+        assertEquals(sentence, result.canonical().items().get(1).passage());
+        assertTrue(result.canonical().quarantined().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "0|The answer is a.|The answer is b.",
+            "0|(a) fits.|(b) fits.",
+            "0|[a] fits.|[b] fits.",
+            "1|option b|option c",
+            "1|Answer: b|Answer: c",
+            "0|答案是a。|答案是b。",
+            "2|option c because it fits.|option A because it fits."
+    })
+    void atDs11RewritesUnambiguousLowercaseReferences(int raw, String original, String rewritten) {
+        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, raw,
+                ",explanation:'" + original + "'"));
+        assertEquals(1, result.report().accepted());
+        var item = result.canonical().items().getFirst();
+        assertEquals(rewritten, item.explanationOriginal().text());
+        assertEquals(List.of("alpha", "beta", "gamma", "delta").get(raw),
+                item.options().get(item.correct().charAt(0) - 'A'));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"All of the above","None of the above","Both of the above","Both A and B",
             "A and B","A, B","see ABOVE","see below"})
