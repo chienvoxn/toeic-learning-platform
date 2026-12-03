@@ -341,6 +341,21 @@ jobs:
             exit 1
           fi
 
+      - name: Run RBAC PostgreSQL IT and verify all 5 tests executed without skips
+        if: matrix.service == 'identity-service'
+        env:
+          TOEIC_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/flyway_test
+          TOEIC_TEST_DB_USER: test
+          TOEIC_TEST_DB_PASSWORD: test
+        run: |
+          mvn -B test -Dtest=RbacServiceDatabaseIT
+          REPORT="target/surefire-reports/com.toeic.identity.entrypoints.RbacServiceDatabaseIT.txt"
+          cat "$REPORT"
+          if ! grep -q "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
+            echo "ERROR: Expected exactly 5 RBAC tests run with 0 failures, 0 errors, and 0 skipped."
+            exit 1
+          fi
+
   frontend-react:
     name: Frontend React Verification
     runs-on: ubuntu-latest
