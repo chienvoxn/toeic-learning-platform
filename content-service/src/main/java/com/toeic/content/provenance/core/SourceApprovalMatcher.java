@@ -3,6 +3,15 @@ package com.toeic.content.provenance.core;
 import java.util.Objects;
 
 public class SourceApprovalMatcher {
+    private final boolean allowSyntheticSources;
+
+    public SourceApprovalMatcher() {
+        this(false);
+    }
+
+    public SourceApprovalMatcher(boolean allowSyntheticSources) {
+        this.allowSyntheticSources = allowSyntheticSources;
+    }
 
     public SourceMatchResult match(SourceApprovalRegistry registry, PackageSourceDeclaration declaration) {
         if (registry == null || declaration == null
@@ -22,6 +31,13 @@ public class SourceApprovalMatcher {
         }
 
         SourceApprovalEntry entry = maybeEntry.get();
+
+        if (entry.kind() == SourceKind.SYNTHETIC_TEST && !allowSyntheticSources) {
+            return SourceMatchResult.rejected(
+                    ProvenanceErrorCode.SOURCE_NOT_APPROVED,
+                    "Synthetic source is not allowed when synthetic sources are disabled"
+            );
+        }
 
         if (declaration.resourceKind() == null
                 || !entry.allowedResourceKinds().contains(declaration.resourceKind())) {
