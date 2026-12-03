@@ -66,7 +66,7 @@ public final class A1ReadingConverter {
         OUTSIDE_READING_MVP, INVALID_RECORD, INVALID_ID, INVALID_PART, INVALID_PROMPT,
         MISSING_PART5_BLANK, INVALID_OPTIONS, INVALID_ANSWER, INVALID_PASSAGE,
         INVALID_EXPLANATION, INVALID_METADATA, DUPLICATE_ID, DUPLICATE_CONTENT,
-        UNSAFE_LETTER_REFERENCE, EXPLANATION_REFERENCE_MISMATCH, MISSING_GROUP_ID,
+        MISSING_GROUP_ID,
         MIXED_GROUP_PART, INCONSISTENT_GROUP_PASSAGE, NONCONTIGUOUS_GROUP,
         INVALID_GROUP_SIZE, INVALID_GROUP_MEMBER
     }
@@ -222,21 +222,9 @@ public final class A1ReadingConverter {
             row.duplicateOf = duplicate.id;
             return;
         }
-        if (ChoiceSafety.hasReference(row.prompt) || ChoiceSafety.hasReference(row.rawPassage)) {
-            row.quarantine = Reason.UNSAFE_LETTER_REFERENCE;
-            return;
-        }
-        row.skip = ChoiceSafety.skip(row.options);
+        row.skip = ChoiceSafety.skip(row.options, row.prompt, row.rawPassage, row.explanation);
         row.order = row.skip == null ? AnswerShuffle.permutation(row.id) : ORIGINAL_ORDER;
         row.shuffledOptions = row.order.stream().map(row.options::get).toList();
-        if (row.explanation != null) {
-            String rewritten = ChoiceSafety.rewrite(row.explanation, row.order, row.options, row.shuffledOptions);
-            if (rewritten == null) {
-                row.quarantine = Reason.EXPLANATION_REFERENCE_MISMATCH;
-            } else {
-                row.rewritten = new Explanation("zh-TW", rewritten);
-            }
-        }
     }
 
     private Reason groupFailure(List<Row> members) {
@@ -296,7 +284,7 @@ public final class A1ReadingConverter {
                 if (row.skip == null) {
                     shuffled++;
                 } else {
-                    increment(skipped, row.skip.name());
+                    increment(skipped, row.skip.reason());
                 }
             }
             parts.put(row.part, new PartCounts(counts.read() + 1, counts.accepted() + acceptedCount,
@@ -404,7 +392,6 @@ public final class A1ReadingConverter {
         ChoiceSafety.Skip skip;
         List<Integer> order;
         List<String> shuffledOptions;
-        Explanation rewritten;
 
         Row(int position, Object value) {
             this.position = position;
@@ -452,9 +439,10 @@ public final class A1ReadingConverter {
         }
 
         Item item() {
-            String transform = skip == null ? "shuffle(fy-sha256-v1,v1)" : "shuffle:skipped(" + skip + ")";
+            String transform = skip == null ? "shuffle(fy-sha256-v1,v1)" : "shuffle:skipped(" + skip.reason() + ")";
+            Explanation original = explanation == null ? null : new Explanation("zh-TW", explanation);
             return new Item(id, part, part == 5 ? null : group, groupKey, prompt, shuffledOptions,
-                    answer, LETTERS.get(order.indexOf(answer)), passage, rewritten, tags, sourceNote,
+                    answer, LETTERS.get(order.indexOf(answer)), passage, original, tags, sourceNote,
                     List.of(transform), order);
         }
     }

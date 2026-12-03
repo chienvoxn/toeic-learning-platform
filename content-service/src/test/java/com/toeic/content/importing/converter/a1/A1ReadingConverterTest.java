@@ -7,9 +7,7 @@ import com.toeic.content.importing.converter.a1.A1ReadingConverter.Result;
 import com.toeic.content.importing.converter.jsliteral.JsLiteralParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
@@ -20,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import static com.toeic.content.importing.core.Sha256.digest;
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,11 +42,10 @@ class A1ReadingConverterTest {
         Result fixture = fixture();
         assertTrue(fixture.canonical().quarantined().contains(
                 new A1ReadingConverter.Issue("same-content", Reason.DUPLICATE_CONTENT, "same")));
-        var first = fixture.canonical().items().getFirst();
         String samePermutedOrder = "['gamma','alpha','beta','delta']";
         Result result = convert(row("vector-00", 5, "_____ synthetic invitation", CHOICES, 0, ""),
                 row("second", 5, "_____ synthetic invitation", samePermutedOrder, 1, ""));
-        assertEquals(first.options(), result.canonical().items().getFirst().options());
+        assertEquals(List.of("gamma", "alpha", "beta", "delta"), result.canonical().items().getFirst().options());
         assertEquals(List.of(new A1ReadingConverter.Issue("second", Reason.DUPLICATE_CONTENT, "vector-00")),
                 result.canonical().quarantined());
     }
@@ -120,11 +116,17 @@ class A1ReadingConverterTest {
     }
 
     @Test
-    void atDs06UnsafePassageQuarantinesWholeGroup() {
-        Result result = convert(group("one", 7, "g", "Memo: choice B", 0),
-                group("two", 7, "g", "Memo: choice B", 1));
-        assertGroupFailure(result, Reason.INVALID_GROUP_MEMBER, 2);
-        assertEquals(2, result.report().quarantinedMembers().get(Reason.UNSAFE_LETTER_REFERENCE));
+    void atDs06LetterReferenceSkipsOnlyAffectedGroupMember() {
+        Result result = convert(row("vector-00", 7, "Question one", CHOICES, 0,
+                        ",groupId:'g',passage:'Shared memo',explanation:'Choose B.'"),
+                group("vector-04", 7, "g", "Shared memo", 1));
+        assertEquals(2, result.report().accepted());
+        assertEquals(1, result.report().rekeyedGroups());
+        var members = result.canonical().items();
+        assertEquals(members.getFirst().groupKey(), members.getLast().groupKey());
+        assertEquals(ORIGINAL, members.getFirst().permutation());
+        assertEquals(List.of(3, 2, 1, 0), members.getLast().permutation());
+        assertEquals(Map.of("letter-reference", 1), result.report().skippedShuffle());
     }
 
     @Test
@@ -169,203 +171,54 @@ class A1ReadingConverterTest {
         assertEquals(text, item.options().get(letter.charAt(0) - 'A'));
     }
 
-    @Test
-    void atDs11RewritesAllReferenceFormsKeepingTheReferencedText() throws IOException {
-        var item = fixture().canonical().items().getFirst();
-        assertEquals("vector-00", item.sourceItemId());
-        assertEquals("zh-TW", item.explanationOriginal().lang());
-        assertEquals("答案(B); choice C; [A]; D. End", item.explanationOriginal().text());
-        assertEquals(List.of("gamma", "alpha", "beta", "delta"), item.options());
-        assertEquals("B. C. A. D. A parcel", ChoiceSafety.rewrite("A. B. C. D. A parcel",
-                item.permutation(), List.of("alpha", "beta", "gamma", "delta"), item.options()));
-        assertEquals("optionB or optionC?", ChoiceSafety.rewrite("optionA or optionB?",
-                item.permutation(), List.of("alpha", "beta", "gamma", "delta"), item.options()));
-    }
-
-    @Test
-    void atDs11VerificationRejectsWrongOptionTextAndConverterQuarantinesPromptReference() {
-        assertNull(ChoiceSafety.rewrite("(A)", List.of(2, 0, 1, 3),
-                List.of("alpha", "beta", "gamma", "delta"), List.of("gamma", "wrong", "beta", "delta")));
-        Result result = convert(row("bad", 5, "_____ (A)", CHOICES, 0, ""),
-                row("article", 5, "A parcel _____ yesterday", CHOICES, 0, ",explanation:'A parcel'"));
-        assertEquals(Reason.UNSAFE_LETTER_REFERENCE, result.canonical().quarantined().getFirst().reason());
-        assertEquals("A parcel", result.canonical().items().getFirst().explanationOriginal().text());
-    }
-
-    @Test
-    void atDs11UnverifiedPartialExplanationReferenceQuarantines() {
-        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 0,
-                ",explanation:'choice A or B.'"));
-        assertEquals(0, result.report().accepted());
-        assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "The answer is B because it fits.|The answer is C because it fits.",
-            "The answer was B.|The answer was C.",
-            "The choices are B and option D.|The choices are C and option D.",
-            "Answer: B|Answer: C",
-            "Answer：B|Answer：C",
-            "Answer = B|Answer = C",
-            "答案是B，符合文意。|答案是C，符合文意。",
-            "答案：B|答案：C",
-            "Choose option b.|Choose option c."
-    })
-    void atDs11RewritesReferencesWithConnectorsAndPreservesCase(String original, String rewritten) {
-        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 1,
-                ",explanation:'" + original + "'"));
-        assertEquals(1, result.report().accepted());
-        var item = result.canonical().items().getFirst();
-        assertEquals(rewritten, item.explanationOriginal().text());
-        assertEquals("C", item.correct());
-        assertEquals("beta", item.options().get(2));
-    }
-
-    @Test
-    void atDs11QuarantinesConnectorReferencesInPromptsAndPassages() {
-        Result result = convert(row("prompt-ref", 5, "_____ The answer is C", CHOICES, 1, ""),
-                group("one", 7, "g", "答案是B，符合文意。", 1),
-                group("two", 7, "g", "答案是B，符合文意。", 0));
-        assertEquals(0, result.report().accepted());
-        assertEquals(3, result.report().quarantinedMembers().get(Reason.UNSAFE_LETTER_REFERENCE));
-        assertEquals(1, result.report().quarantinedGroups().get(Reason.INVALID_GROUP_MEMBER));
-        assertEquals(2, result.report().perPart().get(7).quarantined());
-    }
-
-    @Test
-    void atDs11QuarantinesUnverifiedStandaloneLetterButKeepsIndefiniteArticle() {
-        Result result = convert(row("vector-00", 5, "_____ first parcel", CHOICES, 1,
-                        ",explanation:'A parcel fits. Select B because it matches.'"),
-                row("vector-01", 5, "A parcel _____ delivered", CHOICES, 1,
-                        ",explanation:'A parcel was delivered.'"));
-        assertEquals(List.of(new A1ReadingConverter.Issue("vector-00", Reason.EXPLANATION_REFERENCE_MISMATCH, null)),
-                result.canonical().quarantined());
-        assertEquals("A parcel was delivered.", result.canonical().items().getFirst().explanationOriginal().text());
-    }
-
-    @Test
-    void atDs11QuarantinesUnverifiedStandaloneLetterEvenWhenShuffleIsSkipped() {
-        Result result = convert(row("vector-00", 5, "_____ synthetic", "['alpha','beta','gamma','All of the above']",
-                1, ",explanation:'Select B.'"));
-        assertEquals(0, result.report().accepted());
-        assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
-    }
-
-    @Test
-    void atDs11PreservesIndefiniteArticleAfterAnswerInExplanation() {
-        String explanation = "The answer is a verb because it fits.";
-        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 0,
-                ",explanation:'" + explanation + "'"));
-        assertEquals(1, result.report().accepted());
-        var item = result.canonical().items().getFirst();
-        assertNotEquals(ORIGINAL, item.permutation());
-        assertEquals(explanation, item.explanationOriginal().text());
-    }
-
-    @Test
-    void atDs11PreservesIndefiniteArticleAfterChoiceInPromptAndPassage() {
-        String sentence = "This is the best choice a manager can make.";
-        String prompt = sentence + " It _____ yesterday.";
-        Result result = convert(row("vector-00", 5, prompt, CHOICES, 0, ""),
-                group("one", 7, "g", sentence, 1), group("two", 7, "g", sentence, 2));
-        assertEquals(3, result.report().accepted());
-        assertEquals(prompt, result.canonical().items().getFirst().prompt());
-        assertEquals(sentence, result.canonical().items().get(1).passage());
-        assertTrue(result.canonical().quarantined().isEmpty());
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "0|The answer is a.|The answer is b.",
-            "0|(a) fits.|(b) fits.",
-            "0|[a] fits.|[b] fits.",
-            "1|option b|option c",
-            "1|Answer: b|Answer: c",
-            "0|答案是a。|答案是b。",
-            "2|option c because it fits.|option A because it fits."
-    })
-    void atDs11RewritesUnambiguousLowercaseReferences(int raw, String original, String rewritten) {
-        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, raw,
-                ",explanation:'" + original + "'"));
-        assertEquals(1, result.report().accepted());
-        var item = result.canonical().items().getFirst();
-        assertEquals(rewritten, item.explanationOriginal().text());
-        assertEquals(List.of("alpha", "beta", "gamma", "delta").get(raw),
-                item.options().get(item.correct().charAt(0) - 'A'));
-    }
-
-    @ParameterizedTest
-    @MethodSource("referenceMatrix")
-    void atDs11ReferenceMatrixVerifiesChoiceTextOrQuarantines(char original, String explanation, String rewritten) {
-        int raw = Character.toUpperCase(original) - 'A';
-        Result result = convert(row("vector-04", 5, "_____ synthetic", CHOICES, raw,
-                ",explanation:'" + explanation + "'"));
-        if (rewritten == null) {
-            assertEquals(0, result.report().accepted());
-            assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
-        } else {
-            assertEquals(1, result.report().accepted());
-            var item = result.canonical().items().getFirst();
-            assertEquals(List.of(3, 2, 1, 0), item.permutation());
-            assertEquals(rewritten, item.explanationOriginal().text());
-            assertEquals(List.of("alpha", "beta", "gamma", "delta").get(raw),
-                    item.options().get(item.correct().charAt(0) - 'A'));
-        }
-    }
-
-    private static Stream<Arguments> referenceMatrix() {
-        return Stream.of("(%s)", "[%s]", "option %s", "choice %s", "answer is %s",
-                        "選項 %s", "答案是%s", "%s.", "%s")
-                .flatMap(form -> "ABCDabcd".chars().mapToObj(value -> (char) value)
-                        .flatMap(letter -> IntStream.range(0, 4).mapToObj(position -> {
-                            char base = Character.isUpperCase(letter) ? 'A' : 'a';
-                            char mapped = (char) (base + 3 - (letter - base));
-                            String source = matrixPosition(form.formatted(letter), 'D', position);
-                            boolean recognized = !form.equals("%s") && (!form.equals("%s.")
-                                    || (Character.isUpperCase(letter) && position != 3));
-                            String expected = recognized ? matrixPosition(form.formatted(mapped), 'A', position) : null;
-                            return Arguments.of(letter, source, expected);
-                        })));
-    }
-
-    private static String matrixPosition(String reference, char anchor, int position) {
-        return switch (position) {
-            case 0 -> reference + "; continue.";
-            case 1 -> "Read this; " + reference + "; continue.";
-            case 2 -> "Read this; " + reference;
-            case 3 -> "[" + anchor + "] and " + reference + ".";
-            default -> throw new IllegalArgumentException("Unexpected test position");
-        };
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
+            "The answer is B because it fits.", "Answer?B", "Choose option b.", "Choose option c.",
+            "Answer: d", "The answer is a.", "(a) and [a]", "[C]", "D. End",
             "Choose options b and c.", "options B, C and D", "answer: b or c", "A and B",
-            "選項 b 和 c", "選項b和c", "選項b與c", "選項bとc", "選項b、c",
-            "option b,c", "option b/c", "option b&c", "option b c", "option b and a."
+            "option b/c", "option b&c", "option b c", "??b?c", "??b?c", "??b?c", "??b?c",
+            "\u6545\u9078B", "B\u70ba\u6b63\u78ba\u7b54\u6848", "Terminal B", "Vitamin C"
     })
-    void atDs11UnverifiedConnectedReferencesQuarantineInAllFields(String text) {
-        Result explanation = convert(row("vector-04", 5, "_____ synthetic", CHOICES, 1,
-                ",explanation:'" + text + "'"));
-        assertEquals(0, explanation.report().accepted());
-        assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, explanation.canonical().quarantined().getFirst().reason());
-
-        Result promptAndPassage = convert(row("vector-04", 5, "_____ " + text, CHOICES, 1, ""),
-                group("one", 7, "g", text, 1), group("two", 7, "g", text, 2));
-        assertEquals(0, promptAndPassage.report().accepted());
-        assertEquals(3, promptAndPassage.report().quarantinedMembers().get(Reason.UNSAFE_LETTER_REFERENCE));
+    void atDs11LetterReferencesKeepSourceOrderInExplanationPromptAndPassage(String text) {
+        String prompt = "_____ " + text;
+        Result result = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 0, ",explanation:'" + text + "'"),
+                row("vector-01", 5, prompt, CHOICES, 1, ""),
+                group("vector-02", 7, "g", text, 2), group("vector-04", 7, "g", text, 3));
+        assertEquals(4, result.report().accepted());
+        assertTrue(result.canonical().quarantined().isEmpty());
+        assertEquals(1, result.report().rekeyedGroups());
+        var items = result.canonical().items();
+        assertEquals(new A1ReadingConverter.Explanation("zh-TW", text), items.getFirst().explanationOriginal());
+        assertEquals(prompt, items.get(1).prompt());
+        assertEquals(text, items.get(2).passage());
+        assertEquals(text, items.get(3).passage());
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            assertEquals(ORIGINAL, item.permutation());
+            assertEquals(List.of("alpha", "beta", "gamma", "delta"), item.options());
+            assertEquals(String.valueOf((char) ('A' + i)), item.correct());
+            assertEquals(List.of("shuffle:skipped(letter-reference)"), item.transform());
+        }
+        assertEquals(0, result.report().shuffled());
+        assertEquals(Map.of("letter-reference", 4), result.report().skippedShuffle());
+        assertEquals(Map.of("A", 1, "B", 1, "C", 1, "D", 1), result.report().before());
+        assertEquals(result.report().before(), result.report().after());
     }
 
-    @Test
-    void atDs11BothBracketedChoicesInListAreRewritten() {
-        Result result = convert(row("vector-04", 5, "_____ synthetic", CHOICES, 0,
-                ",explanation:'(a) and (b)'"));
-        assertEquals(1, result.report().accepted());
+    @ParameterizedTest
+    @ValueSource(strings = {"A parcel was delivered.", "This is the best choice a manager can make.",
+            "The answer is a verb.", "Synthetic labels AB B2 C_ ref_D.", "A new policy was adopted."})
+    void atDs11ArticlesAndEmbeddedIdentifiersKeepTextAndAllowShuffle(String text) {
+        Result result = convert(row("vector-00", 5, "_____ " + text, CHOICES, 1, ",explanation:'" + text + "'"),
+                group("vector-04", 7, "g", text, 1), group("vector-06", 7, "g", text, 1));
+        assertEquals(3, result.report().accepted());
+        assertEquals(3, result.report().shuffled());
+        assertTrue(result.report().skippedShuffle().isEmpty());
         var item = result.canonical().items().getFirst();
-        assertEquals("(d) and (c)", item.explanationOriginal().text());
-        assertEquals("alpha", item.options().get(3));
-        assertEquals("beta", item.options().get(2));
+        assertEquals(List.of(2, 0, 1, 3), item.permutation());
+        assertEquals("C", item.correct());
+        assertEquals("_____ " + text, item.prompt());
+        assertEquals(text, item.explanationOriginal().text());
     }
 
     @ParameterizedTest
@@ -396,14 +249,15 @@ class A1ReadingConverterTest {
         Result fixture = fixture();
         var report = fixture.report();
         assertEquals(23, report.read());
-        assertEquals(10, report.accepted());
+        assertEquals(11, report.accepted());
         assertEquals(2, report.duplicates());
         assertEquals(1, report.deferred().get(Reason.OUTSIDE_READING_MVP));
-        assertEquals(10, report.missingExplanationVi());
-        assertEquals(10, report.missingExplanationEn());
-        assertEquals(Map.of("A", 3, "B", 3, "C", 1, "D", 3), report.before());
-        assertEquals(10, report.after().values().stream().mapToInt(Integer::intValue).sum());
+        assertEquals(11, report.missingExplanationVi());
+        assertEquals(11, report.missingExplanationEn());
+        assertEquals(Map.of("A", 3, "B", 3, "C", 2, "D", 3), report.before());
+        assertEquals(11, report.after().values().stream().mapToInt(Integer::intValue).sum());
         assertNotEquals(report.before(), report.after());
+        assertEquals(2, report.skippedShuffle().get("letter-reference"));
         assertEquals(digest(new ByteArrayInputStream(fixture.canonical().utf8())).sha256(), report.outputSha256());
         assertEquals(digest(new ByteArrayInputStream(resource("reading.js"))).sha256(), report.inputSha256().getFirst());
         assertEquals(JsLiteralParser.Status.UNSUPPORTED, report.unsupportedFiles().getFirst().status());
@@ -460,12 +314,12 @@ class A1ReadingConverterTest {
     }
 
     private static void assertSkipped(String choices, String reason) {
-        Result result = convert(row("vector-00", 5, "_____ skip", choices, 2, ",explanation:'choice C'"));
+        Result result = convert(row("vector-00", 5, "_____ skip", choices, 2, ",explanation:'Synthetic explanation'"));
         var item = result.canonical().items().getFirst();
         assertEquals(ORIGINAL, item.permutation());
         assertEquals(Arrays.asList(choices.substring(2, choices.length() - 2).split("','")), item.options());
         assertEquals("C", item.correct());
-        assertEquals("choice C", item.explanationOriginal().text());
+        assertEquals("Synthetic explanation", item.explanationOriginal().text());
         assertEquals(List.of("shuffle:skipped(" + reason + ")"), item.transform());
         assertEquals(Map.of(reason, 1), result.report().skippedShuffle());
     }
