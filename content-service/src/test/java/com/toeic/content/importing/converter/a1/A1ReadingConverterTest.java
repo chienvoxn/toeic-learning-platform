@@ -7,7 +7,9 @@ import com.toeic.content.importing.converter.a1.A1ReadingConverter.Result;
 import com.toeic.content.importing.converter.jsliteral.JsLiteralParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.toeic.content.importing.core.Sha256.digest;
 import static org.junit.jupiter.api.Assertions.*;
@@ -290,6 +293,79 @@ class A1ReadingConverterTest {
         assertEquals(rewritten, item.explanationOriginal().text());
         assertEquals(List.of("alpha", "beta", "gamma", "delta").get(raw),
                 item.options().get(item.correct().charAt(0) - 'A'));
+    }
+
+    @ParameterizedTest
+    @MethodSource("referenceMatrix")
+    void atDs11ReferenceMatrixVerifiesChoiceTextOrQuarantines(char original, String explanation, String rewritten) {
+        int raw = Character.toUpperCase(original) - 'A';
+        Result result = convert(row("vector-04", 5, "_____ synthetic", CHOICES, raw,
+                ",explanation:'" + explanation + "'"));
+        if (rewritten == null) {
+            assertEquals(0, result.report().accepted());
+            assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, result.canonical().quarantined().getFirst().reason());
+        } else {
+            assertEquals(1, result.report().accepted());
+            var item = result.canonical().items().getFirst();
+            assertEquals(List.of(3, 2, 1, 0), item.permutation());
+            assertEquals(rewritten, item.explanationOriginal().text());
+            assertEquals(List.of("alpha", "beta", "gamma", "delta").get(raw),
+                    item.options().get(item.correct().charAt(0) - 'A'));
+        }
+    }
+
+    private static Stream<Arguments> referenceMatrix() {
+        return Stream.of("(%s)", "[%s]", "option %s", "choice %s", "answer is %s",
+                        "選項 %s", "答案是%s", "%s.", "%s")
+                .flatMap(form -> "ABCDabcd".chars().mapToObj(value -> (char) value)
+                        .flatMap(letter -> IntStream.range(0, 4).mapToObj(position -> {
+                            char base = Character.isUpperCase(letter) ? 'A' : 'a';
+                            char mapped = (char) (base + 3 - (letter - base));
+                            String source = matrixPosition(form.formatted(letter), 'D', position);
+                            boolean recognized = !form.equals("%s") && (!form.equals("%s.")
+                                    || (Character.isUpperCase(letter) && position != 3));
+                            String expected = recognized ? matrixPosition(form.formatted(mapped), 'A', position) : null;
+                            return Arguments.of(letter, source, expected);
+                        })));
+    }
+
+    private static String matrixPosition(String reference, char anchor, int position) {
+        return switch (position) {
+            case 0 -> reference + "; continue.";
+            case 1 -> "Read this; " + reference + "; continue.";
+            case 2 -> "Read this; " + reference;
+            case 3 -> "[" + anchor + "] and " + reference + ".";
+            default -> throw new IllegalArgumentException("Unexpected test position");
+        };
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Choose options b and c.", "options B, C and D", "answer: b or c", "A and B",
+            "選項 b 和 c", "選項b和c", "選項b與c", "選項bとc", "選項b、c",
+            "option b,c", "option b/c", "option b&c", "option b c", "option b and a."
+    })
+    void atDs11UnverifiedConnectedReferencesQuarantineInAllFields(String text) {
+        Result explanation = convert(row("vector-04", 5, "_____ synthetic", CHOICES, 1,
+                ",explanation:'" + text + "'"));
+        assertEquals(0, explanation.report().accepted());
+        assertEquals(Reason.EXPLANATION_REFERENCE_MISMATCH, explanation.canonical().quarantined().getFirst().reason());
+
+        Result promptAndPassage = convert(row("vector-04", 5, "_____ " + text, CHOICES, 1, ""),
+                group("one", 7, "g", text, 1), group("two", 7, "g", text, 2));
+        assertEquals(0, promptAndPassage.report().accepted());
+        assertEquals(3, promptAndPassage.report().quarantinedMembers().get(Reason.UNSAFE_LETTER_REFERENCE));
+    }
+
+    @Test
+    void atDs11BothBracketedChoicesInListAreRewritten() {
+        Result result = convert(row("vector-04", 5, "_____ synthetic", CHOICES, 0,
+                ",explanation:'(a) and (b)'"));
+        assertEquals(1, result.report().accepted());
+        var item = result.canonical().items().getFirst();
+        assertEquals("(d) and (c)", item.explanationOriginal().text());
+        assertEquals("alpha", item.options().get(3));
+        assertEquals("beta", item.options().get(2));
     }
 
     @ParameterizedTest

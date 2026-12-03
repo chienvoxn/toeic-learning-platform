@@ -18,17 +18,19 @@ final class ChoiceSafety {
 
     private static final String CLAUSE_END = "\\h*+(?:\\z|[.,;:!?。．，；：！？])";
     // In a keyword reference, a lowercase 'a' before another word may be an article.
-    private static final String KEYWORD_LETTER = "([A-Db-d]|a(?=" + CLAUSE_END + "))";
+    private static final String LETTER_TOKEN = "(?:[A-Db-d]|a(?=" + CLAUSE_END + "))";
     private static final Pattern END_OF_CLAUSE = Pattern.compile(CLAUSE_END, Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern REFERENCES = Pattern.compile(
             "\\(([A-Da-d])\\)|\\[([A-Da-d])\\]"
             + "|(?i:\\b(?:option|choice|answer)s?\\s*+(?:(?:is|are|was)\\b\\s*+)?[:：=＝–—-]?\\s*+)"
-            + KEYWORD_LETTER + "(?![\\p{L}\\p{N}_])"
+            + "(" + LETTER_TOKEN + ")(?![\\p{L}\\p{N}_])"
             + "|(?:選項|选项|答案)\\s*+(?:[是為为]\\s*+)?[:：=＝]?\\s*+"
-            + KEYWORD_LETTER + "(?![A-Za-z\\p{N}_])"
+            + "(" + LETTER_TOKEN + ")(?![A-Za-z\\p{N}_])"
             + "|(?:^|(?<=[\\r\\n.!?;:。！？；：]))\\h*([A-D])\\.(?!\\p{N})", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern STANDALONE_LETTER = Pattern.compile(
-            "(?<![\\p{L}\\p{N}_])[A-D](?![\\p{L}\\p{N}_])");
+            "(?<![\\p{L}\\p{N}_])" + LETTER_TOKEN + "(?![\\p{L}\\p{N}_])"
+            // CJK conjunctions can delimit list entries without spaces.
+            + "|(?<=[和與と])" + LETTER_TOKEN + "(?![A-Za-z\\p{N}_])");
     private static final Pattern ARTICLE = Pattern.compile(
             "A\\h+(?!(?:and|or|but|because|is|was|would)\\b)\\p{Ll}+");
     private static final Pattern CROSS = Pattern.compile(
@@ -49,7 +51,7 @@ final class ChoiceSafety {
     private ChoiceSafety() {}
 
     static boolean hasReference(String text) {
-        return text != null && REFERENCES.matcher(text).find();
+        return text != null && (REFERENCES.matcher(text).find() || hasUnverifiedLetter(text, new BitSet()));
     }
 
     static Skip skip(List<String> options) {
