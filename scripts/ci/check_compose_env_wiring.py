@@ -57,6 +57,18 @@ def youtube_errors(model):
     return []
 
 
+def import_defaults_errors(model):
+    environment = model["services"].get("content-service", {}).get("environment", {})
+    errors = []
+    if environment.get("IMPORT_EXAM_ENABLED") not in ("false", "${IMPORT_EXAM_ENABLED:-false}"):
+        errors.append("content-service: IMPORT_EXAM_ENABLED must default to false")
+    if environment.get("IMPORT_ALLOW_SYNTHETIC_SOURCES") not in ("false", "${IMPORT_ALLOW_SYNTHETIC_SOURCES:-false}"):
+        errors.append("content-service: IMPORT_ALLOW_SYNTHETIC_SOURCES must default to false")
+    if environment.get("IMPORT_SYNTHETIC_REGISTRY_JSON") not in ("", "${IMPORT_SYNTHETIC_REGISTRY_JSON:-}"):
+        errors.append("content-service: IMPORT_SYNTHETIC_REGISTRY_JSON must default to empty")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--youtube-disabled", action="store_true")
@@ -72,6 +84,7 @@ def main():
             for path in root.glob("*-service/src/main/resources/application.properties")
         }
         errors = wiring_errors(model, example, spring_variables, (root / "docker-compose.yml").read_text(encoding="utf-8"))
+        errors.extend(import_defaults_errors(model))
     for error in errors:
         print(error, file=sys.stderr)
     return bool(errors)

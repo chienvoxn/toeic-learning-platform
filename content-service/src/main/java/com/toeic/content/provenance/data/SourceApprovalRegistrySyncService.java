@@ -6,6 +6,8 @@ import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
 import com.toeic.content.provenance.core.SourceApprovalEntry;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -16,19 +18,33 @@ public class SourceApprovalRegistrySyncService {
     private final ContentSourceRepository contentSourceRepository;
     private final TransactionTemplate transactionTemplate;
     private final SourceApprovalRegistryLoader loader;
+    private final ObjectProvider<SourceApprovalRegistry> registryProvider;
 
     public SourceApprovalRegistrySyncService(
             ContentSourceRepository contentSourceRepository,
             TransactionTemplate transactionTemplate
     ) {
+        this(contentSourceRepository, transactionTemplate, null);
+    }
+
+    @Autowired
+    public SourceApprovalRegistrySyncService(
+            ContentSourceRepository contentSourceRepository,
+            TransactionTemplate transactionTemplate,
+            ObjectProvider<SourceApprovalRegistry> registryProvider
+    ) {
         this.contentSourceRepository = contentSourceRepository;
         this.transactionTemplate = transactionTemplate;
         this.loader = new SourceApprovalRegistryLoader();
+        this.registryProvider = registryProvider;
     }
 
     @PostConstruct
     public void syncDefaultOnStartup() {
-        SourceApprovalRegistry registry = loader.loadFromClasspath(DEFAULT_REGISTRY_RESOURCE);
+        SourceApprovalRegistry registry = registryProvider != null ? registryProvider.getIfAvailable() : null;
+        if (registry == null) {
+            registry = loader.loadFromClasspath(DEFAULT_REGISTRY_RESOURCE);
+        }
         sync(registry);
     }
 
@@ -51,10 +67,10 @@ public class SourceApprovalRegistrySyncService {
                 "",
                 entry.revision(),
                 entry.approvedAt(),
-                entry.licenseSpdx(),
-                entry.licenseTextSha256(),
+                entry.licenseSpdx() != null ? entry.licenseSpdx() : "",
+                entry.licenseTextSha256() != null ? entry.licenseTextSha256() : "",
                 entry.attributionRequired() ? "REQUIRED" : "NONE",
-                entry.approvalRef(),
+                entry.approvalRef() != null ? entry.approvalRef() : "",
                 entry.approvedAt()
         );
     }
