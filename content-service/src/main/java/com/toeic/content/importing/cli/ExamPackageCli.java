@@ -53,34 +53,39 @@ public final class ExamPackageCli {
         String titlePrefix = "TOEIC Reading";
         int maxPerQuiz = 500;
 
-        for (int i = 1; i < args.length; i++) {
-            String arg = args[i];
-            switch (arg) {
-                case "--input" -> inputs.add(Path.of(requireValue(args, ++i, arg, err)));
-                case "--output" -> output = Path.of(requireValue(args, ++i, arg, err));
-                case "--source-id" -> sourceId = requireValue(args, ++i, arg, err);
-                case "--revision" -> revision = requireValue(args, ++i, arg, err);
-                case "--retrieved-at" -> retrievedAt = requireValue(args, ++i, arg, err);
-                case "--source-url" -> sourceUrl = requireValue(args, ++i, arg, err);
-                case "--license-file" -> licenseFile = Path.of(requireValue(args, ++i, arg, err));
-                case "--quiz-key-prefix" -> quizKeyPrefix = requireValue(args, ++i, arg, err);
-                case "--title-prefix" -> titlePrefix = requireValue(args, ++i, arg, err);
-                case "--max-per-quiz" -> {
-                    try {
-                        maxPerQuiz = Integer.parseInt(requireValue(args, ++i, arg, err));
-                    } catch (NumberFormatException e) {
-                        err.println("Invalid integer for --max-per-quiz");
+        try {
+            for (int i = 1; i < args.length; i++) {
+                String arg = args[i];
+                switch (arg) {
+                    case "--input" -> inputs.add(Path.of(requireValue(args, ++i, arg)));
+                    case "--output" -> output = Path.of(requireValue(args, ++i, arg));
+                    case "--source-id" -> sourceId = requireValue(args, ++i, arg);
+                    case "--revision" -> revision = requireValue(args, ++i, arg);
+                    case "--retrieved-at" -> retrievedAt = requireValue(args, ++i, arg);
+                    case "--source-url" -> sourceUrl = requireValue(args, ++i, arg);
+                    case "--license-file" -> licenseFile = Path.of(requireValue(args, ++i, arg));
+                    case "--quiz-key-prefix" -> quizKeyPrefix = requireValue(args, ++i, arg);
+                    case "--title-prefix" -> titlePrefix = requireValue(args, ++i, arg);
+                    case "--max-per-quiz" -> {
+                        try {
+                            maxPerQuiz = Integer.parseInt(requireValue(args, ++i, arg));
+                        } catch (NumberFormatException e) {
+                            err.println("Invalid integer for --max-per-quiz");
+                            return 1;
+                        }
+                    }
+                    case "--premium" -> premium = true;
+                    case "--dry-run" -> dryRun = true;
+                    case "--force" -> force = true;
+                    default -> {
+                        err.println("Unknown option: " + arg);
                         return 1;
                     }
                 }
-                case "--premium" -> premium = true;
-                case "--dry-run" -> dryRun = true;
-                case "--force" -> force = true;
-                default -> {
-                    err.println("Unknown option: " + arg);
-                    return 1;
-                }
             }
+        } catch (IllegalArgumentException e) {
+            err.println(e.getMessage());
+            return 1;
         }
 
         if (inputs.isEmpty() || isBlank(sourceId) || isBlank(revision) || licenseFile == null) {
@@ -228,7 +233,7 @@ public final class ExamPackageCli {
         }
     }
 
-    private static String requireValue(String[] args, int index, String flag, PrintStream err) {
+    private static String requireValue(String[] args, int index, String flag) {
         if (index >= args.length) {
             throw new IllegalArgumentException("Missing value for " + flag);
         }

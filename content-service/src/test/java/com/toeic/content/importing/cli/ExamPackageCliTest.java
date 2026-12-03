@@ -114,4 +114,14 @@ class ExamPackageCliTest {
         assertNotEquals(0, code);
         assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Missing required options"));
     }
+
+    @Test
+    void trailingFlagWithoutValueReturnsNonZeroWithSafeMessage() {
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        int code = ExamPackageCli.run(new String[]{"build", "--input", "x", "--output"},
+                new PrintStream(new ByteArrayOutputStream()),
+                new PrintStream(errBuf, true, StandardCharsets.UTF_8));
+        assertEquals(1, code);
+        assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Missing value for --output"));
+    }
 }
