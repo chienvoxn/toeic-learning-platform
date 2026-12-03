@@ -83,9 +83,9 @@ class JsLiteralParserTest {
 
     @Test
     void readsEscapedSlashAndIdentityEscapesAcrossQuoteTypes() {
-        assertEquals("https://example.com/a-b/$1`x",
-                value("export default \"https:\\/\\/example.com\\/a\\-b\\/\\$1\\`x\";"));
-        assertEquals("a/b$c`d", value("export default 'a\\/b\\$c\\`d';"));
+        assertEquals("https://example.test/a-b/$1`q",
+                value("export default \"https:\\/\\/example.test\\/a\\-b\\/\\$1\\`\\q\";"));
+        assertEquals("a/b$c`d\\q".replace("\\q", "q"), value("export default 'a\\/b\\$c\\`d\\q';"));
     }
 
     @Test
