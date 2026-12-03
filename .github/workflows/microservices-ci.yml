@@ -155,7 +155,7 @@ jobs:
           verify_report ListeningExerciseConnectorIntegrationTest 1
           verify_report FlywayMigrationChainDatabaseIT 5
           verify_report ContentProvenanceDatabaseIT 5
-          verify_report SourceApprovalRegistrySyncIT 2
+          verify_report SourceApprovalRegistrySyncIT 3
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

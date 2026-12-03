@@ -123,4 +123,21 @@ class SourceApprovalRegistryLoaderTest {
                 """.formatted(validEntryJson("synthetic/src", "v1", "a".repeat(64), "2026-12-03T00:00:00Z", "UNKNOWN_KIND"));
         assertThrows(SourceApprovalRegistryException.class, () -> loader.load(stream(json)));
     }
+
+    @Test
+    void reservedAtSignInSourceIdOrRevisionFailsClosed() {
+        String badSourceId = """
+                {
+                  "entries": [%s]
+                }
+                """.formatted(validEntryJson("org/set@model", "v1", "a".repeat(64), "2026-12-03T00:00:00Z", "DATASET"));
+        assertThrows(SourceApprovalRegistryException.class, () -> loader.load(stream(badSourceId)));
+
+        String badRevision = """
+                {
+                  "entries": [%s]
+                }
+                """.formatted(validEntryJson("org/set", "model@v1", "a".repeat(64), "2026-12-03T00:00:00Z", "DATASET"));
+        assertThrows(SourceApprovalRegistryException.class, () -> loader.load(stream(badRevision)));
+    }
 }

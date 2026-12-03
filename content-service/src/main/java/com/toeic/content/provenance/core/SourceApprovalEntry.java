@@ -15,6 +15,15 @@ public record SourceApprovalEntry(
         String approvalRef,
         OffsetDateTime approvedAt
 ) {
+    public SourceApprovalEntry {
+        if (sourceId != null && sourceId.contains("@")) {
+            throw new IllegalArgumentException("sourceId must not contain reserved character '@'");
+        }
+        if (revision != null && revision.contains("@")) {
+            throw new IllegalArgumentException("revision must not contain reserved character '@'");
+        }
+    }
+
     public String compositeSourceId() {
         return sourceId + "@" + revision;
     }

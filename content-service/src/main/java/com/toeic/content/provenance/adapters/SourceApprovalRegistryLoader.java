@@ -109,7 +109,13 @@ public class SourceApprovalRegistryLoader {
         });
 
         String sourceId = requireNonBlankText(node, "sourceId", index);
+        if (sourceId.contains("@")) {
+            throw new SourceApprovalRegistryException("Field 'sourceId' must not contain reserved character '@' at entry " + index);
+        }
         String revision = requireNonBlankText(node, "revision", index);
+        if (revision.contains("@")) {
+            throw new SourceApprovalRegistryException("Field 'revision' must not contain reserved character '@' at entry " + index);
+        }
         SourceKind kind = parseEnum(requireNonBlankText(node, "kind", index), SourceKind.class, "kind", index);
         String licenseSpdx = requireNonBlankText(node, "licenseSpdx", index);
         String licenseTextSha256 = requireNonBlankText(node, "licenseTextSha256", index);

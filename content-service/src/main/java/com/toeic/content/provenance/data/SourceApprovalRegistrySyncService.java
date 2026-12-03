@@ -7,16 +7,22 @@ import com.toeic.content.provenance.core.SourceApprovalEntry;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SourceApprovalRegistrySyncService {
     public static final String DEFAULT_REGISTRY_RESOURCE = "evo/source-approval-registry.json";
 
     private final ContentSourceRepository contentSourceRepository;
+    private final TransactionTemplate transactionTemplate;
     private final SourceApprovalRegistryLoader loader;
 
-    public SourceApprovalRegistrySyncService(ContentSourceRepository contentSourceRepository) {
+    public SourceApprovalRegistrySyncService(
+            ContentSourceRepository contentSourceRepository,
+            TransactionTemplate transactionTemplate
+    ) {
         this.contentSourceRepository = contentSourceRepository;
+        this.transactionTemplate = transactionTemplate;
         this.loader = new SourceApprovalRegistryLoader();
     }
 
@@ -30,9 +36,11 @@ public class SourceApprovalRegistrySyncService {
         if (registry == null || registry.entries().isEmpty()) {
             return;
         }
-        for (SourceApprovalEntry entry : registry.entries()) {
-            contentSourceRepository.upsert(toContentSource(entry));
-        }
+        transactionTemplate.executeWithoutResult(status -> {
+            for (SourceApprovalEntry entry : registry.entries()) {
+                contentSourceRepository.upsert(toContentSource(entry));
+            }
+        });
     }
 
     private ContentSource toContentSource(SourceApprovalEntry entry) {
