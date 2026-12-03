@@ -171,12 +171,26 @@ class A1ReadingConverterTest {
         assertEquals(text, item.options().get(letter.charAt(0) - 'A'));
     }
 
+    @Test
+    void sourceFilesHaveNoCorruptedQuestionMarkRuns() throws java.io.IOException {
+        String doubleQ = "?" + "?";
+        for (String rel : List.of(
+                "src/main/java/com/toeic/content/importing/converter/a1/ChoiceSafety.java",
+                "src/test/java/com/toeic/content/importing/converter/a1/A1ReadingConverterTest.java")) {
+            java.nio.file.Path path = java.nio.file.Path.of(rel);
+            assertTrue(java.nio.file.Files.exists(path), "Missing source file: " + rel);
+            String content = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
+            assertFalse(content.contains(doubleQ), "Corrupted question-mark run found in " + rel);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "The answer is B because it fits.", "Answer?B", "Choose option b.", "Choose option c.",
             "Answer: d", "The answer is a.", "(a) and [a]", "[C]", "D. End",
             "Choose options b and c.", "options B, C and D", "answer: b or c", "A and B",
-            "option b/c", "option b&c", "option b c", "??b?c", "??b?c", "??b?c", "??b?c",
+            "option b/c", "option b&c", "option b c",
+            "\u9078\u9805b\u548Cc", "\u9078\u9805b\u8207c", "\u9078\u9805b\u3068c", "\u9078\u9805b\u3001c",
             "\u6545\u9078B", "B\u70ba\u6b63\u78ba\u7b54\u6848", "Terminal B", "Vitamin C",
             "Option A fits the blank.", "Choice A makes the sentence complete.", "OPTIONS A fits.",
             "The answers are A today.", "The answer was: A valid.", "Choices = A fits.",
