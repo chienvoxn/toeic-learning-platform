@@ -408,6 +408,26 @@ class ExamCommitIntegrationTest {
         return new MockMultipartFile("file", "multi.zip", "application/zip", output.toByteArray());
     }
 
+    @Test
+    void commitRecoversStuckCommittingJobWhenLeaseExpired() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String bearer = "Bearer " + tokenService.issue(owner, "TEACHER");
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(wac).build();
+        String importId = uploadForCommit(mvc, bearer, examFile());
+
+        jdbcTemplate.update("""
+                UPDATE import_jobs
+                SET state = 'COMMITTING',
+                    lease_expires_at = now() - interval '5 minutes',
+                    fence_token = fence_token + 1
+                WHERE import_id = ?::uuid
+                """, importId);
+
+        CommitResult result = importService.commit(owner, UUID.fromString(importId));
+        assertThat(result).isInstanceOf(CommitResult.Committed.class);
+        assertThat(((CommitResult.Committed) result).resultRefs()).hasSize(1);
+    }
+
     private String uploadForCommit(MockMvc mvc, String bearer, MockMultipartFile file) throws Exception {
         jdbcTemplate.update("""
                 INSERT INTO content_sources (source_id, name, kind, url, revision, retrieved_at, license_spdx,

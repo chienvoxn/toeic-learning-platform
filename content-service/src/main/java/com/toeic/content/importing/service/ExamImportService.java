@@ -279,6 +279,11 @@ public class ExamImportService {
     public CommitResult commit(UUID ownerUserId, UUID importId) {
         try {
             ImportJobRecord job = repository.findById(importId).orElse(null);
+            if (job != null && job.ownerUserId().equals(ownerUserId) && job.kind() == ImportKind.EXAM
+                    && job.state() == ImportJobState.COMMITTING
+                    && repository.takeOverExpiredCommit(importId)) {
+                job = repository.findById(importId).orElse(null);
+            }
             CommitResult result = currentCommitResult(job, ownerUserId);
             if (result != null) {
                 return result;
