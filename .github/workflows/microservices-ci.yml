@@ -135,8 +135,9 @@ jobs:
         run: |
           verify_report() {
             local class="$1" minimum="$2"
-            local report="target/surefire-reports/com.toeic.content.listening.$class.txt"
-            test -f "$report"
+            local report
+            report=$(find target/surefire-reports -maxdepth 1 -name "*.$class.txt" | head -n 1)
+            test -n "$report" && test -f "$report"
             awk -v min="$minimum" '
               /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
                 if ($3 + 0 >= min) passed = 1
