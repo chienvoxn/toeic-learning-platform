@@ -286,7 +286,10 @@ class ExamPackageValidatorTest {
         ExamValidationLimits warnCapLimits = new ExamValidationLimits(500, 5000, 5 * 1024 * 1024, 25, 240);
         ExamValidationReport warnReport = validator.validate(pkg, warnCapLimits);
         assertTrue(warnReport.truncated());
-        assertEquals(25, warnReport.issues().size());
+        long storedWarnings = warnReport.issues().stream()
+                .filter(i -> i.severity() == ExamValidationSeverity.WARN)
+                .count();
+        assertEquals(25, storedWarnings);
         assertEquals(120, warnReport.totalWarningCount());
         assertEquals(120, warnReport.stats().missingExplanationCount());
 
@@ -294,6 +297,54 @@ class ExamPackageValidatorTest {
         ExamValidationReport limitReport = validator.validate(pkg, pkgLimit);
         assertFalse(limitReport.valid());
         assertEquals(0, limitReport.totalWarningCount());
+    }
+
+    @Test
+    void warningsExceedingCapDoNotHideLaterErrors() throws IOException {
+        Map<String, byte[]> pkg = buildValidPackage();
+        StringBuilder qSb = new StringBuilder("[");
+        StringBuilder akSb = new StringBuilder("[");
+        for (int i = 1; i <= 30; i++) {
+            if (i > 1) {
+                qSb.append(",");
+                akSb.append(",");
+            }
+            qSb.append("""
+                    {
+                      "sourceItemId": "q5-%d",
+                      "quizKey": "quiz-p5",
+                      "part": 5,
+                      "position": %d,
+                      "groupKey": null,
+                      "prompt": "Prompt %d",
+                      "options": [
+                        {"key": "A", "text": "Opt A"},
+                        {"key": "B", "text": "Opt B"},
+                        {"key": "C", "text": "Opt C"},
+                        {"key": "D", "text": "Opt D"}
+                      ],
+                      "passageRef": null,
+                      "explanation": {"vi": null, "en": null},
+                      "provenance": {"transform": []}
+                    }
+                    """.formatted(i, i, i));
+            String correct = (i == 30) ? "Z" : "A";
+            akSb.append("{\"sourceItemId\": \"q5-%d\", \"correct\": \"%s\"}".formatted(i, correct));
+        }
+        qSb.append("]");
+        akSb.append("]");
+        pkg.put("questions.json", qSb.toString().getBytes(StandardCharsets.UTF_8));
+        pkg.put("answer-key.json", akSb.toString().getBytes(StandardCharsets.UTF_8));
+        refreshManifestFiles(pkg);
+
+        ExamValidationLimits limits = new ExamValidationLimits(500, 5000, 5 * 1024 * 1024, 10, 240);
+        ExamValidationReport report = validator.validate(pkg, limits);
+
+        assertFalse(report.valid());
+        assertTrue(report.truncated());
+        assertEquals(30, report.totalWarningCount());
+        assertTrue(report.issues().stream().anyMatch(i ->
+                i.severity() == ExamValidationSeverity.ERROR && i.code() == ExamValidationErrorCode.ITEM_ANSWER_INVALID));
     }
 
     @Test

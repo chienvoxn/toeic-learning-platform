@@ -871,7 +871,7 @@ public final class ExamPackageValidator {
 
         void error(String sourceItemId, ExamValidationErrorCode code, String field, String message) {
             errorCount++;
-            if (issues.size() < limits.maxErrorsInReport()) {
+            if (errorCount <= limits.maxErrorsInReport()) {
                 issues.add(new ExamValidationIssue(
                         sourceItemId,
                         ExamValidationSeverity.ERROR,
@@ -886,7 +886,7 @@ public final class ExamPackageValidator {
 
         void warn(String sourceItemId, ExamValidationErrorCode code, String field, String message) {
             warningCount++;
-            if (issues.size() < limits.maxErrorsInReport()) {
+            if (warningCount <= limits.maxErrorsInReport()) {
                 issues.add(new ExamValidationIssue(
                         sourceItemId,
                         ExamValidationSeverity.WARN,
