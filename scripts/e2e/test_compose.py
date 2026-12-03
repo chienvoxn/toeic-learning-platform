@@ -4,6 +4,9 @@ import io
 import importlib.util
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -169,6 +172,59 @@ class SafetyTests(unittest.TestCase):
             run.return_value.stderr = b""
             stack.compose("exec", stdin="canary\n")
         self.assertEqual(run.call_args.kwargs["input"], b"canary\n")
+
+    def test_checkout_dotenv_canary_is_ignored_by_config_check(self):
+        if not shutil.which("docker"):
+            self.skipTest("docker unavailable")
+        probe = subprocess.run(["docker", "compose", "version"], capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest("docker unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            external = root / "external"
+            (checkout / "scripts" / "e2e").mkdir(parents=True)
+            external.mkdir()
+
+            for name in ("docker-compose.yml", "docker-compose.e2e.yml"):
+                shutil.copy2(compose.ROOT / name, checkout / name)
+            shutil.copy2(compose.ROOT / "scripts" / "e2e" / "compose.py",
+                         checkout / "scripts" / "e2e" / "compose.py")
+
+            canary_lines = [f"{key}=CANARY-{key}" for key in (*compose.SECRET_KEYS, "YOUTUBE_API_KEY")]
+            (checkout / ".env").write_text("\n".join(canary_lines) + "\n", encoding="utf-8")
+
+            env_values = {**compose.FIXED, "ALLOW_DEMO_PLAN_CHANGE": "true",
+                          **{key: f"{index:064x}" for index, key in enumerate(compose.SECRET_KEYS, start=1)}}
+            (external / "e2e.env").write_text(
+                "".join(f"{key}={value}\n" for key, value in env_values.items()),
+                encoding="utf-8",
+            )
+            (external / "accounts.json").write_text("[]\n", encoding="utf-8")
+
+            script = (
+                "import json, sys; from pathlib import Path; "
+                "sys.path.insert(0, str(Path(sys.argv[1]) / 'scripts' / 'e2e')); "
+                "import compose; "
+                "stack = compose.Stack(Path(sys.argv[2]), False); "
+                "stack.load(); "
+                "_, projection = stack.config(); "
+                "compose.run(compose.arguments(['config-check']), stack); "
+                "print('PROJECTION=' + json.dumps(projection, sort_keys=True))"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", script, str(checkout), str(external)],
+                cwd=checkout,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, combined)
+            self.assertIn("E2E config-check: PASS", result.stdout)
+            self.assertNotIn("CANARY-", combined)
+            self.assertIn('"project": "toeic-e2e"', result.stdout)
 
 
 if __name__ == "__main__":

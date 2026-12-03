@@ -413,6 +413,9 @@ jobs:
       - name: Gateway static config tests
         run: python3 -m unittest tests/gateway/test_nginx_conf_static.py -v
 
+      - name: E2E wrapper safety and regression tests
+        run: python3 -m unittest discover -s scripts/e2e -v
+
   t1-node-legacy:
     name: T1 Node Legacy Tests
     runs-on: ubuntu-latest
