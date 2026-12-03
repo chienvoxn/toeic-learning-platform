@@ -58,7 +58,7 @@ jobs:
           verify_report converter.jsliteral.JsLiteralParserTest 112
           verify_report converter.a1.A1ReadingConverterTest 83
           verify_report builder.ExamPackageBuilderTest 6
-          verify_report cli.ExamPackageCliTest 4
+          verify_report cli.ExamPackageCliTest 5
 
   content-database-integration:
     name: Content Database Integration Tests

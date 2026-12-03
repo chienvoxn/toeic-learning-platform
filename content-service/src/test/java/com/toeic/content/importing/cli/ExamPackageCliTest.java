@@ -117,11 +117,36 @@ class ExamPackageCliTest {
 
     @Test
     void trailingFlagWithoutValueReturnsNonZeroWithSafeMessage() {
+        String[] valueFlags = {
+                "--input", "--output", "--source-id", "--revision",
+                "--retrieved-at", "--source-url", "--license-file", "--max-per-quiz"
+        };
+        for (String flag : valueFlags) {
+            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+            int code = ExamPackageCli.run(new String[]{"build", "--input", "x", flag},
+                    new PrintStream(new ByteArrayOutputStream()),
+                    new PrintStream(errBuf, true, StandardCharsets.UTF_8));
+            assertEquals(1, code, "Expected exit code 1 for trailing flag " + flag);
+            assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Missing value for " + flag),
+                    "Expected safe missing-value message for " + flag);
+        }
+    }
+
+    @Test
+    void invalidMaxPerQuizAndUnknownOptionReturnNonZero() {
+        for (String badVal : new String[]{"abc", "-1", "0"}) {
+            ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+            int code = ExamPackageCli.run(new String[]{"build", "--max-per-quiz", badVal},
+                    new PrintStream(new ByteArrayOutputStream()),
+                    new PrintStream(errBuf, true, StandardCharsets.UTF_8));
+            assertEquals(1, code, "Expected exit code 1 for --max-per-quiz " + badVal);
+        }
+
         ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
-        int code = ExamPackageCli.run(new String[]{"build", "--input", "x", "--output"},
+        int unknownCode = ExamPackageCli.run(new String[]{"build", "--unknown-flag"},
                 new PrintStream(new ByteArrayOutputStream()),
                 new PrintStream(errBuf, true, StandardCharsets.UTF_8));
-        assertEquals(1, code);
-        assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Missing value for --output"));
+        assertEquals(1, unknownCode);
+        assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Unknown option: --unknown-flag"));
     }
 }

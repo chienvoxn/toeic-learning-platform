@@ -25,7 +25,13 @@ public final class ExamPackageCli {
     }
 
     public static void main(String[] args) {
-        int code = run(args, System.out, System.err);
+        int code;
+        try {
+            code = run(args, System.out, System.err);
+        } catch (RuntimeException e) {
+            System.err.println("Unexpected CLI error: " + e.getClass().getSimpleName());
+            code = 1;
+        }
         if (code != 0) {
             System.exit(code);
         }
@@ -69,6 +75,10 @@ public final class ExamPackageCli {
                     case "--max-per-quiz" -> {
                         try {
                             maxPerQuiz = Integer.parseInt(requireValue(args, ++i, arg));
+                            if (maxPerQuiz <= 0) {
+                                err.println("Invalid positive integer for --max-per-quiz");
+                                return 1;
+                            }
                         } catch (NumberFormatException e) {
                             err.println("Invalid integer for --max-per-quiz");
                             return 1;
