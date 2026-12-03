@@ -8,8 +8,10 @@ import com.toeic.content.importing.examschema.ExamPackageValidator;
 import com.toeic.content.importing.examschema.ExamValidationLimits;
 import com.toeic.content.importing.service.ExamImportService;
 import com.toeic.content.importing.service.ImportLimitsConfig;
+import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
 import com.toeic.content.provenance.core.SourceApprovalMatcher;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
+import com.toeic.content.provenance.data.SourceApprovalRegistrySyncService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -25,6 +27,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration
 @EnableConfigurationProperties(ImportProperties.class)
 public class ImportConfiguration {
+
+    @Bean
+    @ConditionalOnProperty(name = "import.exam.enabled", havingValue = "true")
+    public SourceApprovalRegistry sourceApprovalRegistry() {
+        return new SourceApprovalRegistryLoader()
+                .loadFromClasspath(SourceApprovalRegistrySyncService.DEFAULT_REGISTRY_RESOURCE);
+    }
 
     @Bean
     @ConditionalOnProperty(name = "import.exam.enabled", havingValue = "true")
