@@ -51,14 +51,16 @@ class FlywayMigrationChainDatabaseIT {
     private record BaselineEntry(String version, String description, int checksum) {}
 
     // Baseline V1..V7 tại SHA 410ebb80 (đã xác nhận khớp flyway_schema_history trên PostgreSQL CI)
-    private static final List<BaselineEntry> BASELINE_V1_V7 = List.of(
+    private static final List<BaselineEntry> BASELINE = List.of(
             new BaselineEntry("1", "content", -897852672),
             new BaselineEntry("2", "quizzes", -1298410666),
             new BaselineEntry("3", "quiz authoring", -734453912),
             new BaselineEntry("4", "toeic domain normalization", -1105345327),
             new BaselineEntry("5", "listening media", -1570457466),
             new BaselineEntry("6", "listening lessons", 900931596),
-            new BaselineEntry("7", "listening moderation", -1298418015)
+            new BaselineEntry("7", "listening moderation", -1298418015),
+            new BaselineEntry("8", "listening exercises", 1897173931),
+            new BaselineEntry("9", "content provenance", 941696806)
     );
 
     private static String url;
@@ -102,25 +104,73 @@ class FlywayMigrationChainDatabaseIT {
     @Test
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
+        flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
-        List<Map<String, Object>> history = jdbc.queryForList(
-                "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_sources", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
+    }
 
-        assertThat(history).hasSize(8);
-        assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
-        for (int i = 0; i < BASELINE_V1_V7.size(); i++) {
-            BaselineEntry expected = BASELINE_V1_V7.get(i);
-            Map<String, Object> actual = history.get(i);
-            assertThat(actual.get("version")).isEqualTo(expected.version());
-            assertThat(actual.get("description")).isEqualTo(expected.description());
-            assertThat(((Number) actual.get("checksum")).intValue())
-                    .as("Checksum mismatch for V%s (%s)", expected.version(), expected.description())
-                    .isEqualTo(expected.checksum());
-        }
-        assertThat(history.get(7).get("version")).isEqualTo("8");
-        assertThat(history.get(7).get("description")).isEqualTo("listening exercises");
+    @Test
+    void upgradeFromV8PreservesLegacyRowsAndAddsOnlyV9() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("8").load().migrate();
+        JdbcTemplate jdbc = jdbcForSchema(schema);
+        UUID owner = UUID.randomUUID();
+        UUID quiz = UUID.randomUUID();
+        UUID media = UUID.randomUUID();
+        jdbc.update("INSERT INTO toeic_quizzes (quiz_id, title, part, owner_user_id) VALUES (?, 'Legacy quiz', 5, ?)",
+                quiz, owner);
+        jdbc.update("""
+                INSERT INTO toeic_questions
+                    (question_id, quiz_id, prompt, option_a, option_b, option_c, option_d, correct_choice, explanation)
+                VALUES (?, ?, 'Legacy question', 'A', 'B', 'C', 'D', 'A', 'Legacy explanation')
+                """, UUID.randomUUID(), quiz);
+        jdbc.update("""
+                INSERT INTO listening_media
+                    (media_id, owner_user_id, status, declared_size_bytes, size_bytes, sha256, original_name,
+                     storage_key, faststart, created_at, updated_at, expires_at)
+                VALUES (?, ?, 'READY', 32, 32, repeat('a', 64), 'legacy.mp4', 'legacy.mp4', true,
+                        now(), now(), now() + interval '1 day')
+                """, media, owner);
+        jdbc.update("""
+                INSERT INTO listening_lessons
+                    (lesson_id, owner_user_id, scope, status, source_type, media_id, title, topic, level,
+                     linked_quiz_id, rights_confirmed_at, created_at, updated_at, published_at)
+                VALUES (?, ?, 'CATALOG', 'PUBLISHED', 'UPLOAD', ?, 'Legacy lesson', 'OFFICE', 'B1',
+                        ?, now(), now(), now(), now())
+                """, UUID.randomUUID(), owner, media, quiz);
+
+        List<String> tables = List.of("toeic_quizzes", "toeic_questions", "listening_media", "listening_lessons");
+        var beforeRows = tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table)).toList();
+        var beforeHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 8));
+
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        var afterHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
+        assertThat(afterHistory).hasSize(beforeHistory.size() + 1);
+        assertThat(afterHistory.subList(0, beforeHistory.size())).isEqualTo(beforeHistory);
+        assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table)).toList())
+                .isEqualTo(beforeRows);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_sources", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
+    }
+
+    private static List<BaselineEntry> history(JdbcTemplate jdbc) {
+        return jdbc.query("""
+                SELECT version, description, checksum, success FROM flyway_schema_history
+                WHERE version IS NOT NULL ORDER BY installed_rank
+                """, (rs, row) -> {
+                    assertThat(rs.getBoolean("success")).isTrue();
+                    return new BaselineEntry(rs.getString("version"), rs.getString("description"), rs.getInt("checksum"));
+                });
     }
 
     @Test
@@ -156,17 +206,13 @@ class FlywayMigrationChainDatabaseIT {
                 """, catalogLessonId, ownerId, java.sql.Timestamp.from(now), java.sql.Timestamp.from(now),
                 java.sql.Timestamp.from(now), java.sql.Timestamp.from(now));
 
-        // Nâng cấp từ V7 lên mới nhất (chỉ áp V8)
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(8);
-        for (int i = 0; i < 7; i++) {
-            assertThat(afterHistory.get(i)).isEqualTo(beforeHistory.get(i));
-        }
-        assertThat(afterHistory.get(7).get("version")).isEqualTo("8");
-        assertThat(afterHistory.get(7).get("success")).isEqualTo(true);
+        assertThat(afterHistory).hasSize(9);
+        assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 
         // Dữ liệu cũ nguyên vẹn
         Integer count = jdbc.queryForObject("SELECT count(*) FROM listening_lessons", Integer.class);
@@ -221,7 +267,8 @@ class FlywayMigrationChainDatabaseIT {
                 .locations("filesystem:" + tempMigrations)
                 .load();
 
-        assertThatThrownBy(tampered::validate).isInstanceOf(FlywayException.class);
+        assertThatThrownBy(tampered::validate).isInstanceOf(FlywayException.class)
+                .hasMessageContaining("Migration checksum mismatch for migration version 1");
     }
 
     @Test
