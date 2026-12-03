@@ -198,6 +198,44 @@ class A1ReadingConverterTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "The answer is B because it fits.|The answer is C because it fits.",
+            "Answer: B|Answer: C",
+            "Answer = B|Answer = C",
+            "答案是B，符合文意。|答案是C，符合文意。",
+            "答案：B|答案：C",
+            "Choose option b.|Choose option c."
+    })
+    void atDs11RewritesReferencesWithConnectorsAndPreservesCase(String original, String rewritten) {
+        var item = convert(row("vector-00", 5, "_____ synthetic", CHOICES, 1,
+                ",explanation:'" + original + "'")).canonical().items().getFirst();
+        assertEquals(rewritten, item.explanationOriginal().text());
+        assertEquals("C", item.correct());
+        assertEquals("beta", item.options().get(2));
+    }
+
+    @Test
+    void atDs11QuarantinesConnectorReferencesInPromptsAndPassages() {
+        Result result = convert(row("prompt-ref", 5, "_____ Answer: B", CHOICES, 1, ""),
+                group("one", 7, "g", "答案是B，符合文意。", 1),
+                group("two", 7, "g", "答案是B，符合文意。", 0));
+        assertEquals(0, result.report().accepted());
+        assertEquals(3, result.report().quarantinedMembers().get(Reason.UNSAFE_LETTER_REFERENCE));
+        assertEquals(1, result.report().quarantinedGroups().get(Reason.INVALID_GROUP_MEMBER));
+        assertEquals(2, result.report().perPart().get(7).quarantined());
+    }
+
+    @Test
+    void atDs11QuarantinesUnverifiedStandaloneLetterButKeepsIndefiniteArticle() {
+        Result result = convert(row("vector-00", 5, "_____ first parcel", CHOICES, 1,
+                        ",explanation:'A parcel fits. Select B because it matches.'"),
+                row("vector-01", 5, "_____ another parcel", CHOICES, 1, ",explanation:'A parcel fits.'"));
+        assertEquals(List.of(new A1ReadingConverter.Issue("vector-00", Reason.EXPLANATION_REFERENCE_MISMATCH, null)),
+                result.canonical().quarantined());
+        assertEquals("A parcel fits.", result.canonical().items().getFirst().explanationOriginal().text());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"All of the above","None of the above","Both of the above","Both A and B",
             "A and B","A, B","see ABOVE","see below"})
     void atDs12CrossReferenceSkipsAndPreservesOrder(String option) {

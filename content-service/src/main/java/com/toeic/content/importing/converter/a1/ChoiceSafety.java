@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -16,8 +17,14 @@ final class ChoiceSafety {
     enum Skip { CROSS_REFERENCE, ORDER_DEPENDENT, SEMANTICS_UNCERTAIN }
 
     private static final Pattern REFERENCES = Pattern.compile(
-            "\\(([A-D])\\)|\\[([A-D])\\]|(?:(?i:\\b(?:option|choice|answer))|選項|答案)\\s*([A-D])(?![\\p{L}\\p{N}_])"
+            "\\(([A-Da-d])\\)|\\[([A-Da-d])\\]"
+            + "|(?i:\\b(?:option|choice|answer)\\s*+(?:is\\b\\s*+)?[:：=＝]?\\s*+)([A-Da-d])(?![\\p{L}\\p{N}_])"
+            + "|(?:選項|选项|答案)\\s*+(?:[是為为]\\s*+)?[:：=＝]?\\s*+([A-Da-d])(?![A-Za-z\\p{N}_])"
             + "|(?:^|(?<=[\\r\\n.!?;:。！？；：]))\\h*([A-D])\\.(?!\\p{N})", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern STANDALONE_LETTER = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])[A-D](?![\\p{L}\\p{N}_])");
+    private static final Pattern ARTICLE = Pattern.compile(
+            "A\\h+(?!(?:and|or|but|because|is|was|would)\\b)\\p{Ll}+");
     private static final Pattern CROSS = Pattern.compile(
             "\\b(?:above|below)\\b|\\b[A-D](?:\\s+and\\s+|\\s*,\\s*)[A-D]\\b",
             Pattern.CASE_INSENSITIVE);
@@ -105,31 +112,50 @@ final class ChoiceSafety {
         List<String> expected = new ArrayList<>();
         List<Integer> expectedIndices = new ArrayList<>();
         Matcher partialList = PARTIAL_LIST.matcher(text);
+        boolean orderChanged = !oldOptions.equals(newOptions);
         while (matcher.find()) {
             // A bare letter joined to a recognized reference may refer to a choice too.
-            if (!oldOptions.equals(newOptions)
-                    && partialList.region(matcher.end(), text.length()).lookingAt()) {
+            if (orderChanged && partialList.region(matcher.end(), text.length()).lookingAt()) {
                 return null;
             }
             int at = letterPosition(matcher);
-            int oldIndex = text.charAt(at) - 'A';
+            char letter = text.charAt(at);
+            int oldIndex = Character.toUpperCase(letter) - 'A';
             int newIndex = order.indexOf(oldIndex);
-            rewritten.setCharAt(at, (char) ('A' + newIndex));
+            rewritten.setCharAt(at, (char) ((Character.isLowerCase(letter) ? 'a' : 'A') + newIndex));
             expected.add(oldOptions.get(oldIndex));
             expectedIndices.add(newIndex);
         }
 
         Matcher verification = REFERENCES.matcher(rewritten);
+        BitSet verified = new BitSet();
         int index = 0;
         while (verification.find()) {
-            int actual = rewritten.charAt(letterPosition(verification)) - 'A';
+            int at = letterPosition(verification);
+            int actual = Character.toUpperCase(rewritten.charAt(at)) - 'A';
             if (index >= expected.size() || actual != expectedIndices.get(index)
                     || !expected.get(index).equals(newOptions.get(actual))) {
                 return null;
             }
+            verified.set(at);
             index++;
         }
-        return index == expected.size() ? rewritten.toString() : null;
+        if (index != expected.size() || (orderChanged && hasUnverifiedLetter(rewritten, verified))) {
+            return null;
+        }
+        return rewritten.toString();
+    }
+
+    private static boolean hasUnverifiedLetter(CharSequence text, BitSet verified) {
+        Matcher letters = STANDALONE_LETTER.matcher(text);
+        Matcher article = ARTICLE.matcher(text);
+        while (letters.find()) {
+            int at = letters.start();
+            if (!verified.get(at) && !article.region(at, text.length()).lookingAt()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int letterPosition(Matcher matcher) {
