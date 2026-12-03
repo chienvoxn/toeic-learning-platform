@@ -67,10 +67,10 @@ public class SourceApprovalRegistrySyncService {
                 "",
                 entry.revision(),
                 entry.approvedAt(),
-                entry.licenseSpdx(),
-                entry.licenseTextSha256(),
+                entry.licenseSpdx() != null ? entry.licenseSpdx() : "",
+                entry.licenseTextSha256() != null ? entry.licenseTextSha256() : "",
                 entry.attributionRequired() ? "REQUIRED" : "NONE",
-                entry.approvalRef(),
+                entry.approvalRef() != null ? entry.approvalRef() : "",
                 entry.approvedAt()
         );
     }
