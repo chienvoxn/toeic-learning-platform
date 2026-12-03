@@ -108,37 +108,39 @@ public class JdbcImportJobRepository {
 
     public MarkUploadedResult markUploaded(
             UUID importId, UUID ownerUserId, ImportKind kind, String packageSha256, long packageBytes) {
-        try {
-            List<ImportJobRecord> updated = jdbc.query("""
-                    UPDATE import_jobs
-                    SET state = 'UPLOADED',
-                        package_sha256 = ?,
-                        package_bytes = ?,
-                        version = version + 1,
-                        updated_at = now()
-                    WHERE import_id = ? AND state = 'UPLOADING'
-                    RETURNING\s""" + SELECT_JOB_COLUMNS,
-                    JdbcImportJobRepository::mapJob,
-                    packageSha256, packageBytes, importId);
-            if (updated.isEmpty()) {
-                return new MarkUploadedResult.NotUpdated();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                List<ImportJobRecord> updated = jdbc.query("""
+                        UPDATE import_jobs
+                        SET state = 'UPLOADED',
+                            package_sha256 = ?,
+                            package_bytes = ?,
+                            version = version + 1,
+                            updated_at = now()
+                        WHERE import_id = ? AND state = 'UPLOADING'
+                        RETURNING\s""" + SELECT_JOB_COLUMNS,
+                        JdbcImportJobRepository::mapJob,
+                        packageSha256, packageBytes, importId);
+                if (updated.isEmpty()) {
+                    return new MarkUploadedResult.NotUpdated();
+                }
+                return new MarkUploadedResult.Uploaded(updated.get(0));
+            } catch (DuplicateKeyException ex) {
+                List<UUID> existing = jdbc.queryForList("""
+                        SELECT import_id
+                        FROM import_jobs
+                        WHERE owner_user_id = ?
+                          AND kind = ?
+                          AND package_sha256 = ?
+                          AND state IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'FAILED_COMMIT')
+                        LIMIT 1
+                        """, UUID.class, ownerUserId, kind.name(), packageSha256);
+                if (!existing.isEmpty()) {
+                    return new MarkUploadedResult.DuplicateOf(existing.get(0));
+                }
             }
-            return new MarkUploadedResult.Uploaded(updated.get(0));
-        } catch (DuplicateKeyException ex) {
-            List<UUID> existing = jdbc.queryForList("""
-                    SELECT import_id
-                    FROM import_jobs
-                    WHERE owner_user_id = ?
-                      AND kind = ?
-                      AND package_sha256 = ?
-                      AND state IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'FAILED_COMMIT')
-                    LIMIT 1
-                    """, UUID.class, ownerUserId, kind.name(), packageSha256);
-            if (existing.isEmpty()) {
-                throw ex;
-            }
-            return new MarkUploadedResult.DuplicateOf(existing.get(0));
         }
+        return new MarkUploadedResult.NotUpdated();
     }
 
     public boolean markDuplicate(UUID importId, UUID duplicateOf) {
@@ -154,7 +156,7 @@ public class JdbcImportJobRepository {
     }
 
     public TransitionResult transition(UUID importId, ImportJobState from, ImportJobState to, long expectedVersion) {
-        if (!ImportStateMachine.isValidTransition(from, to)) {
+        if (to == ImportJobState.COMMITTING || !ImportStateMachine.isValidTransition(from, to)) {
             return new TransitionResult.InvalidTransition();
         }
         List<Long> versions = jdbc.queryForList("""
@@ -172,25 +174,29 @@ public class JdbcImportJobRepository {
     }
 
     public AcquireCommitResult acquireCommit(UUID importId, long expectedVersion, int leaseSeconds) {
-        List<AcquireCommitResult.Acquired> acquired = jdbc.query("""
-                UPDATE import_jobs
-                SET state = 'COMMITTING',
-                    fence_token = fence_token + 1,
-                    lease_expires_at = now() + (? * interval '1 second'),
-                    version = version + 1,
-                    updated_at = now()
-                WHERE import_id = ?
-                  AND state IN ('VALIDATED', 'FAILED_COMMIT')
-                  AND version = ?
-                RETURNING fence_token, version
-                """,
-                (rs, rowNum) -> new AcquireCommitResult.Acquired(
-                        rs.getLong("fence_token"), rs.getLong("version")),
-                leaseSeconds, importId, expectedVersion);
-        if (acquired.isEmpty()) {
+        try {
+            List<AcquireCommitResult.Acquired> acquired = jdbc.query("""
+                    UPDATE import_jobs
+                    SET state = 'COMMITTING',
+                        fence_token = fence_token + 1,
+                        lease_expires_at = now() + (? * interval '1 second'),
+                        version = version + 1,
+                        updated_at = now()
+                    WHERE import_id = ?
+                      AND state IN ('VALIDATED', 'FAILED_COMMIT')
+                      AND version = ?
+                    RETURNING fence_token, version
+                    """,
+                    (rs, rowNum) -> new AcquireCommitResult.Acquired(
+                            rs.getLong("fence_token"), rs.getLong("version")),
+                    leaseSeconds, importId, expectedVersion);
+            if (acquired.isEmpty()) {
+                return new AcquireCommitResult.Conflict();
+            }
+            return acquired.get(0);
+        } catch (DuplicateKeyException ex) {
             return new AcquireCommitResult.Conflict();
         }
-        return acquired.get(0);
     }
 
     public boolean renewLease(UUID importId, long fenceToken, int leaseSeconds) {
