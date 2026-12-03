@@ -9,6 +9,7 @@ import com.toeic.content.adapters.security.TokenService;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
+@EnabledIfEnvironmentVariable(named = "DB_URL", matches = ".+")
 class ImportDisabledIntegrationTest {
 
     @DynamicPropertySource
