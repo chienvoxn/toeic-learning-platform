@@ -241,36 +241,35 @@ public class ExamImportService {
         Objects.requireNonNull(importId, "importId");
 
         Optional<ImportJobRecord> maybeJob = repository.findById(importId);
-        if (maybeJob.isEmpty()) {
+        if (maybeJob.isEmpty() || !maybeJob.get().ownerUserId().equals(ownerUserId)) {
             return new GetJobResult.Failure(ImportFailureCode.IMPORT_NOT_FOUND);
         }
         ImportJobRecord job = maybeJob.get();
-        if (!job.ownerUserId().equals(ownerUserId)) {
-            return new GetJobResult.Failure(ImportFailureCode.IMPORT_FORBIDDEN);
-        }
 
         ValidationReportView report = deserializeReport(job.reportJson());
         return new GetJobResult.Found(toJobView(job, job.duplicateOf() != null, report), report);
     }
 
-    public GetOwnerPreviewResult getOwnerPreview(UUID ownerUserId, UUID importId, String quizKey, int page) {
+    public GetOwnerPreviewResult getOwnerPreview(UUID ownerUserId, UUID importId, String quizKey, Integer page) {
         Objects.requireNonNull(ownerUserId, "ownerUserId");
         Objects.requireNonNull(importId, "importId");
 
         Optional<ImportJobRecord> maybeJob = repository.findById(importId);
-        if (maybeJob.isEmpty()) {
+        if (maybeJob.isEmpty() || !maybeJob.get().ownerUserId().equals(ownerUserId)) {
             return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_NOT_FOUND);
         }
         ImportJobRecord job = maybeJob.get();
-        if (!job.ownerUserId().equals(ownerUserId)) {
-            return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_FORBIDDEN);
-        }
         if (job.state() == ImportJobState.EXPIRED
                 || (job.expiresAt() != null && job.expiresAt().isBefore(OffsetDateTime.now(clock)))) {
             return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_EXPIRED);
         }
         if (job.state() != ImportJobState.VALIDATED) {
             return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_STATE_INVALID);
+        }
+
+        int targetPage = page == null ? 1 : page;
+        if (targetPage < 1) {
+            return new GetOwnerPreviewResult.Failure(ImportFailureCode.INVALID_PARAMETER);
         }
 
         Path stagedZip = stagingRoot.resolve(importId.toString()).resolve("package.zip");
@@ -285,25 +284,37 @@ public class ExamImportService {
             return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_STAGING_MISSING);
         }
 
-        List<OwnerPreviewView.PreviewQuestion> allQuestions = parsePreviewQuestions(files, quizKey);
-        if (quizKey != null && !quizKey.isBlank() && allQuestions.isEmpty()) {
-            return new GetOwnerPreviewResult.Failure(ImportFailureCode.IMPORT_QUIZ_NOT_FOUND);
+        List<OwnerPreviewView.QuizInfo> quizzes = parseQuizzes(files);
+        if (quizzes.isEmpty()) {
+            return new GetOwnerPreviewResult.Failure(ImportFailureCode.INVALID_PARAMETER);
+        }
+        String resolvedQuizKey = (quizKey == null || quizKey.isBlank())
+                ? quizzes.getFirst().quizKey()
+                : quizKey;
+        boolean quizExists = quizzes.stream().anyMatch(q -> q.quizKey().equals(resolvedQuizKey));
+        if (!quizExists) {
+            return new GetOwnerPreviewResult.Failure(ImportFailureCode.INVALID_PARAMETER);
         }
 
-        int safePage = Math.max(1, page);
+        List<OwnerPreviewView.PreviewQuestion> allQuestions = parsePreviewQuestions(files, resolvedQuizKey);
         int pageSize = limits.previewPageSize();
-        int totalItems = allQuestions.size();
-        int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / pageSize);
-        int fromIndex = Math.min((safePage - 1) * pageSize, totalItems);
-        int toIndex = Math.min(fromIndex + pageSize, totalItems);
+        int totalQuestions = allQuestions.size();
+        int totalPages = totalQuestions == 0 ? 0 : (int) Math.ceil((double) totalQuestions / pageSize);
+        if ((totalPages == 0 && targetPage > 1) || (totalPages > 0 && targetPage > totalPages)) {
+            return new GetOwnerPreviewResult.Failure(ImportFailureCode.INVALID_PARAMETER);
+        }
+
+        int fromIndex = Math.min((targetPage - 1) * pageSize, totalQuestions);
+        int toIndex = Math.min(fromIndex + pageSize, totalQuestions);
 
         return new GetOwnerPreviewResult.Found(new OwnerPreviewView(
                 importId,
-                quizKey,
-                safePage,
+                resolvedQuizKey,
+                targetPage,
                 pageSize,
-                totalItems,
                 totalPages,
+                totalQuestions,
+                quizzes,
                 allQuestions.subList(fromIndex, toIndex),
                 true
         ));
@@ -371,14 +382,17 @@ public class ExamImportService {
                 sourceMatch.approved()
         );
 
+        Map<String, Integer> byPart = new LinkedHashMap<>();
+        schemaReport.stats().questionsByPart().forEach((k, v) -> byPart.put(String.valueOf(k), v));
+
         ValidationReportView.Counts counts = new ValidationReportView.Counts(
                 schemaReport.stats().quizCount(),
                 schemaReport.stats().totalQuestions(),
                 schemaReport.stats().part6GroupCount() + schemaReport.stats().part7GroupCount(),
-                schemaReport.stats().questionsByPart(),
-                schemaReport.totalErrorCount() + extraErrors,
                 schemaReport.totalWarningCount(),
-                schemaReport.truncated()
+                schemaReport.totalErrorCount() + extraErrors,
+                schemaReport.stats().missingExplanationCount(),
+                byPart
         );
 
         return new ValidationReportView(
@@ -386,8 +400,31 @@ public class ExamImportService {
                 sourceInfo,
                 counts,
                 items,
-                List.of()
+                List.of(),
+                schemaReport.truncated()
         );
+    }
+
+    private List<OwnerPreviewView.QuizInfo> parseQuizzes(Map<String, byte[]> files) {
+        byte[] manifestBytes = files.get("manifest.json");
+        if (manifestBytes == null) {
+            return List.of();
+        }
+        JsonNode manifest = objectMapper.readTree(manifestBytes);
+        JsonNode quizzesNode = manifest.path("quizzes");
+        List<OwnerPreviewView.QuizInfo> result = new ArrayList<>();
+        if (quizzesNode.isArray()) {
+            for (JsonNode q : quizzesNode) {
+                result.add(new OwnerPreviewView.QuizInfo(
+                        q.path("quizKey").asText(""),
+                        q.path("title").asText(""),
+                        q.path("part").asInt(0),
+                        q.path("premium").asBoolean(false),
+                        q.path("questionCount").asInt(0)
+                ));
+            }
+        }
+        return result;
     }
 
     private List<OwnerPreviewView.PreviewQuestion> parsePreviewQuestions(Map<String, byte[]> files, String quizKeyFilter) {
@@ -414,46 +451,49 @@ public class ExamImportService {
         if (questionsNode.isArray()) {
             for (JsonNode q : questionsNode) {
                 String qQuizKey = q.path("quizKey").asText("");
-                if (quizKeyFilter != null && !quizKeyFilter.isBlank() && !quizKeyFilter.equals(qQuizKey)) {
+                if (!quizKeyFilter.equals(qQuizKey)) {
                     continue;
                 }
                 String sourceItemId = q.path("sourceItemId").asText("");
-                int part = q.path("part").asInt(0);
                 int position = q.path("position").asInt(0);
                 String groupKey = q.path("groupKey").isNull() ? null : q.path("groupKey").asText(null);
                 String prompt = q.path("prompt").asText("");
 
-                Map<String, String> options = new LinkedHashMap<>();
+                List<OwnerPreviewView.OptionItem> options = new ArrayList<>();
                 JsonNode optionsNode = q.path("options");
                 if (optionsNode.isArray()) {
                     for (JsonNode opt : optionsNode) {
-                        options.put(opt.path("key").asText(""), opt.path("text").asText(""));
+                        options.add(new OwnerPreviewView.OptionItem(
+                                opt.path("key").asText(""),
+                                opt.path("text").asText("")
+                        ));
                     }
                 }
 
-                String passage = null;
+                OwnerPreviewView.Passage passage = null;
                 String passageRef = q.path("passageRef").isNull() ? null : q.path("passageRef").asText(null);
                 if (passageRef != null && files.containsKey(passageRef)) {
-                    passage = new String(files.get(passageRef), StandardCharsets.UTF_8);
+                    passage = new OwnerPreviewView.Passage(
+                            passageRef,
+                            new String(files.get(passageRef), StandardCharsets.UTF_8)
+                    );
                 }
 
-                Map<String, String> explanation = new LinkedHashMap<>();
                 JsonNode expNode = q.path("explanation");
-                if (expNode.isObject()) {
-                    expNode.properties().forEach(e -> explanation.put(e.getKey(), e.getValue().asText("")));
-                }
+                OwnerPreviewView.Explanation explanation = new OwnerPreviewView.Explanation(
+                        expNode.path("vi").isMissingNode() || expNode.path("vi").isNull() ? null : expNode.path("vi").asText(),
+                        expNode.path("en").isMissingNode() || expNode.path("en").isNull() ? null : expNode.path("en").asText()
+                );
 
                 result.add(new OwnerPreviewView.PreviewQuestion(
                         sourceItemId,
-                        qQuizKey,
-                        part,
                         position,
                         groupKey,
                         prompt,
                         options,
                         answersByItemId.get(sourceItemId),
-                        passage,
-                        explanation
+                        explanation,
+                        passage
                 ));
             }
         }
@@ -467,7 +507,7 @@ public class ExamImportService {
         ImportJobView.Summary summary = report == null
                 ? new ImportJobView.Summary(Map.of(), 0, 0)
                 : new ImportJobView.Summary(
-                        report.counts().countsByPart(),
+                        report.counts().byPart(),
                         report.counts().warnings(),
                         report.counts().errors());
         return new ImportJobView(

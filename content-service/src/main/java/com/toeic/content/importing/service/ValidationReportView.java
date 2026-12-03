@@ -8,7 +8,8 @@ public record ValidationReportView(
         SourceInfo source,
         Counts counts,
         List<Item> items,
-        List<QuarantinedItem> quarantined
+        List<QuarantinedItem> quarantined,
+        boolean truncated
 ) {
     public ValidationReportView {
         items = items == null ? List.of() : List.copyOf(items);
@@ -23,16 +24,16 @@ public record ValidationReportView(
     ) {}
 
     public record Counts(
-            int totalQuizzes,
-            int totalQuestions,
-            int totalPassages,
-            Map<Integer, Integer> countsByPart,
-            int errors,
+            int quizzes,
+            int questions,
+            int groups,
             int warnings,
-            boolean truncated
+            int errors,
+            int missingExplanation,
+            Map<String, Integer> byPart
     ) {
         public Counts {
-            countsByPart = countsByPart == null ? Map.of() : Map.copyOf(countsByPart);
+            byPart = byPart == null ? Map.of() : Map.copyOf(byPart);
         }
     }
 

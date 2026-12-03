@@ -328,18 +328,27 @@ class ExamImportServiceIT {
         GetJobResult notFound = service.getJob(otherUser, UUID.randomUUID());
         assertThat(((GetJobResult.Failure) notFound).code()).isEqualTo(ImportFailureCode.IMPORT_NOT_FOUND);
 
-        GetJobResult forbidden = service.getJob(otherUser, job.importId());
-        assertThat(((GetJobResult.Failure) forbidden).code()).isEqualTo(ImportFailureCode.IMPORT_FORBIDDEN);
+        GetJobResult otherOwnerJob = service.getJob(otherUser, job.importId());
+        assertThat(((GetJobResult.Failure) otherOwnerJob).code()).isEqualTo(ImportFailureCode.IMPORT_NOT_FOUND);
 
-        GetOwnerPreviewResult previewForbidden = service.getOwnerPreview(otherUser, job.importId(), null, 1);
-        assertThat(((GetOwnerPreviewResult.Failure) previewForbidden).code()).isEqualTo(ImportFailureCode.IMPORT_FORBIDDEN);
+        GetOwnerPreviewResult previewOtherOwner = service.getOwnerPreview(otherUser, job.importId(), null, 1);
+        assertThat(((GetOwnerPreviewResult.Failure) previewOtherOwner).code()).isEqualTo(ImportFailureCode.IMPORT_NOT_FOUND);
 
-        GetOwnerPreviewResult previewOk = service.getOwnerPreview(owner, job.importId(), null, 1);
+        GetOwnerPreviewResult previewOk = service.getOwnerPreview(owner, job.importId(), null, null);
         assertThat(previewOk).isInstanceOf(GetOwnerPreviewResult.Found.class);
         OwnerPreviewView preview = ((GetOwnerPreviewResult.Found) previewOk).preview();
         assertThat(preview.noCache()).isTrue();
-        assertThat(preview.items()).isNotEmpty();
-        assertThat(preview.items().getFirst().correct()).isEqualTo("A");
+        assertThat(preview.page()).isEqualTo(1);
+        assertThat(preview.pageSize()).isEqualTo(20);
+        assertThat(preview.quizzes()).hasSize(1);
+        assertThat(preview.questions()).isNotEmpty();
+        assertThat(preview.questions().getFirst().correct()).isEqualTo("A");
+
+        GetOwnerPreviewResult badQuiz = service.getOwnerPreview(owner, job.importId(), "unknown-quiz", 1);
+        assertThat(((GetOwnerPreviewResult.Failure) badQuiz).code()).isEqualTo(ImportFailureCode.INVALID_PARAMETER);
+
+        GetOwnerPreviewResult badPage = service.getOwnerPreview(owner, job.importId(), null, 99);
+        assertThat(((GetOwnerPreviewResult.Failure) badPage).code()).isEqualTo(ImportFailureCode.INVALID_PARAMETER);
     }
 
     @Test

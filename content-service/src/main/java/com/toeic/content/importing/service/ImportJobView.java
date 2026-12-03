@@ -17,7 +17,7 @@ public record ImportJobView(
         Summary summary
 ) {
     public record Summary(
-            Map<Integer, Integer> countsByPart,
+            Map<String, Integer> countsByPart,
             int warnings,
             int errors
     ) {

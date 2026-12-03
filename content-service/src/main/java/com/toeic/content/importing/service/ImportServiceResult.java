@@ -13,11 +13,10 @@ public final class ImportServiceResult {
         IMPORT_ARCHIVE_UNSAFE,
         INSUFFICIENT_STORAGE,
         IMPORT_NOT_FOUND,
-        IMPORT_FORBIDDEN,
         IMPORT_STATE_INVALID,
         IMPORT_EXPIRED,
         IMPORT_STAGING_MISSING,
-        IMPORT_QUIZ_NOT_FOUND
+        INVALID_PARAMETER
     }
 
     public sealed interface CreateAndValidateResult

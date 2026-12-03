@@ -16,7 +16,7 @@ public record ImportLimitsConfig(
     public static final long DEFAULT_MAX_PACKAGE_BYTES = Sha256.DEFAULT_MAX_PACKAGE_BYTES; // 20 MiB
     public static final long DEFAULT_MIN_FREE_BYTES = 100L * 1024 * 1024; // 100 MiB
     public static final Duration DEFAULT_STAGING_TTL = Duration.ofHours(24);
-    public static final int DEFAULT_PREVIEW_PAGE_SIZE = 50;
+    public static final int DEFAULT_PREVIEW_PAGE_SIZE = 20;
 
     public ImportLimitsConfig {
         if (maxPackageBytes <= 0 || minFreeBytes < 0 || stagingTtl == null || stagingTtl.isNegative()

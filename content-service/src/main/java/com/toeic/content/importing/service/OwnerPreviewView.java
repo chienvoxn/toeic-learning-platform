@@ -1,7 +1,6 @@
 package com.toeic.content.importing.service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 public record OwnerPreviewView(
@@ -9,31 +8,44 @@ public record OwnerPreviewView(
         String quizKey,
         int page,
         int pageSize,
-        int totalItems,
         int totalPages,
-        List<PreviewQuestion> items,
+        int totalQuestions,
+        List<QuizInfo> quizzes,
+        List<PreviewQuestion> questions,
         boolean noCache
 ) {
     public OwnerPreviewView {
-        items = items == null ? List.of() : List.copyOf(items);
+        quizzes = quizzes == null ? List.of() : List.copyOf(quizzes);
+        questions = questions == null ? List.of() : List.copyOf(questions);
         noCache = true;
     }
 
+    public record QuizInfo(
+            String quizKey,
+            String title,
+            int part,
+            boolean premium,
+            int questionCount
+    ) {}
+
     public record PreviewQuestion(
             String sourceItemId,
-            String quizKey,
-            int part,
             int position,
             String groupKey,
             String prompt,
-            Map<String, String> options,
+            List<OptionItem> options,
             String correct,
-            String passage,
-            Map<String, String> explanation
+            Explanation explanation,
+            Passage passage
     ) {
         public PreviewQuestion {
-            options = options == null ? Map.of() : Map.copyOf(options);
-            explanation = explanation == null ? Map.of() : Map.copyOf(explanation);
+            options = options == null ? List.of() : List.copyOf(options);
         }
     }
+
+    public record OptionItem(String key, String text) {}
+
+    public record Explanation(String vi, String en) {}
+
+    public record Passage(String ref, String text) {}
 }
