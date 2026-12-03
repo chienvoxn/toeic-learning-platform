@@ -136,6 +136,17 @@ public class JdbcImportJobRepository {
             String packageSha256,
             long packageBytes,
             Runnable beforeDedupeLookup) {
+        return tx.execute(status ->
+                markUploadedInTransaction(importId, ownerUserId, kind, packageSha256, packageBytes, beforeDedupeLookup));
+    }
+
+    private MarkUploadedResult markUploadedInTransaction(
+            UUID importId,
+            UUID ownerUserId,
+            ImportKind kind,
+            String packageSha256,
+            long packageBytes,
+            Runnable beforeDedupeLookup) {
         for (int attempt = 0; attempt < 3; attempt++) {
             List<ImportJobRecord> updated = withUniqueConflictSavepoint("import_jobs_dedupe_uidx",
                     () -> jdbc.query("""
@@ -164,10 +175,24 @@ public class JdbcImportJobRepository {
                       AND package_sha256 = ?
                       AND import_id <> ?
                       AND state IN ('UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTING', 'COMMITTED', 'FAILED_COMMIT')
-                    LIMIT 1
+                      AND dedupe_released_at IS NULL
+                    FOR UPDATE
                     """, UUID.class, ownerUserId, kind.name(), packageSha256, importId);
             if (!existing.isEmpty()) {
-                return new MarkUploadedResult.DuplicateOf(existing.getFirst());
+                UUID existingId = existing.getFirst();
+                int released = jdbc.update("""
+                        UPDATE import_jobs AS job
+                        SET dedupe_released_at = now(), updated_at = now(), version = version + 1
+                        WHERE job.import_id = ? AND job.owner_user_id = ? AND job.state = 'COMMITTED'
+                          AND job.dedupe_released_at IS NULL
+                          AND EXISTS (SELECT 1 FROM import_job_results WHERE import_id = job.import_id)
+                          AND NOT EXISTS (
+                              SELECT 1 FROM import_job_results WHERE import_id = job.import_id AND state = 'ACTIVE'
+                          )
+                        """, existingId, ownerUserId);
+                if (released == 0) {
+                    return new MarkUploadedResult.DuplicateOf(existingId);
+                }
             }
         }
         return new MarkUploadedResult.NotUpdated();
@@ -246,6 +271,7 @@ public class JdbcImportJobRepository {
                             updated_at = now()
                         WHERE import_id = ?
                           AND state IN ('VALIDATED', 'FAILED_COMMIT')
+                          AND expires_at > clock_timestamp()
                           AND version = ?
                         RETURNING fence_token, version
                         """,
@@ -283,7 +309,8 @@ public class JdbcImportJobRepository {
                     version = version + 1,
                     updated_at = now()
                 WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
-                """, state.name(), importId, fenceToken);
+                  AND (? = 'FAILED_COMMIT' OR lease_expires_at > clock_timestamp())
+                """, state.name(), importId, fenceToken, state.name());
         return updated == 1;
     }
 
@@ -356,15 +383,21 @@ public class JdbcImportJobRepository {
     }
 
     public void addResult(UUID importId, int position, ImportResultKind resultKind, UUID resultId, ImportResultState state) {
+        addResult(importId, position, resultKind, resultId, state, null, null);
+    }
+
+    public void addResult(UUID importId, int position, ImportResultKind resultKind, UUID resultId,
+                          ImportResultState state, String title, String lastKnownStatus) {
         jdbc.update("""
-                INSERT INTO import_job_results (import_id, position, result_kind, result_id, state)
-                VALUES (?, ?, ?, ?, ?)
-                """, importId, position, resultKind.name(), resultId, state.name());
+                INSERT INTO import_job_results
+                    (import_id, position, result_kind, result_id, state, title, last_known_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, importId, position, resultKind.name(), resultId, state.name(), title, lastKnownStatus);
     }
 
     public List<ImportJobResultRecord> listResults(UUID importId) {
         return jdbc.query("""
-                SELECT import_id, position, result_kind, result_id, state
+                SELECT import_id, position, result_kind, result_id, state, title, last_known_status
                 FROM import_job_results
                 WHERE import_id = ?
                 ORDER BY position
@@ -374,7 +407,9 @@ public class JdbcImportJobRepository {
                         rs.getInt("position"),
                         ImportResultKind.valueOf(rs.getString("result_kind")),
                         rs.getObject("result_id", UUID.class),
-                        ImportResultState.valueOf(rs.getString("state"))),
+                        ImportResultState.valueOf(rs.getString("state")),
+                        rs.getString("title"),
+                        rs.getString("last_known_status")),
                 importId);
     }
 
@@ -385,6 +420,27 @@ public class JdbcImportJobRepository {
                 WHERE import_id = ? AND position = ? AND state = 'ACTIVE'
                 """, importId, position);
         return updated == 1;
+    }
+
+    public boolean markOutputDeleted(UUID ownerUserId, UUID quizId) {
+        return Boolean.TRUE.equals(tx.execute(status -> {
+            List<UUID> jobs = jdbc.queryForList("""
+                    SELECT job.import_id FROM import_jobs AS job
+                    JOIN import_job_results AS result ON result.import_id = job.import_id
+                    WHERE job.owner_user_id = ? AND job.state = 'COMMITTED'
+                      AND result.result_kind = 'QUIZ' AND result.result_id = ? AND result.state = 'ACTIVE'
+                    ORDER BY job.import_id
+                    FOR UPDATE OF job
+                    """, UUID.class, ownerUserId, quizId);
+            boolean updated = false;
+            for (UUID job : jobs) {
+                updated |= jdbc.update("""
+                        UPDATE import_job_results SET state = 'DELETED'
+                        WHERE import_id = ? AND result_kind = 'QUIZ' AND result_id = ? AND state = 'ACTIVE'
+                        """, job, quizId) > 0;
+            }
+            return updated;
+        }));
     }
 
     public Optional<ImportJobRecord> findById(UUID importId) {

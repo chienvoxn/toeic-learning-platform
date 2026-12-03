@@ -111,6 +111,13 @@ public final class StagingStore {
         }
     }
 
+    public Path createCommitSnapshot(String importId) throws IOException {
+        Path directory = root.resolve(parseId(importId).toString());
+        verifyDirectory(root);
+        verifyDirectory(directory);
+        return Files.createTempFile(directory, "commit-", ".zip.tmp");
+    }
+
     private void remove(Path directory) throws ImportPackageException {
         verifyDirectory(root);
         try {
@@ -123,6 +130,11 @@ public final class StagingStore {
             verifyDirectory(directory);
             Files.deleteIfExists(directory.resolve(PART));
             Files.deleteIfExists(directory.resolve(PACKAGE));
+            try (var snapshots = Files.newDirectoryStream(directory, "commit-*.zip.tmp")) {
+                for (Path snapshot : snapshots) {
+                    Files.deleteIfExists(snapshot);
+                }
+            }
             Files.delete(directory);
         } catch (NoSuchFileException missing) {
             // A deleted import has no staging files.

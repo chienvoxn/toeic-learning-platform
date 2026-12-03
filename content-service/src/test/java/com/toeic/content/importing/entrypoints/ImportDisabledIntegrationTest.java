@@ -2,6 +2,7 @@ package com.toeic.content.importing.entrypoints;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -73,6 +74,12 @@ class ImportDisabledIntegrationTest {
 
         mockMvc.perform(get("/ms/v1/contents/imports/" + randomId + "/preview")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("IMPORT_DISABLED"));
+
+        String commit = "/ms/v1/contents/imports/" + randomId + "/commit";
+        mockMvc.perform(post(commit).content("{}")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(commit).header(HttpHeaders.AUTHORIZATION, "Bearer " + teacherToken).content("{}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("IMPORT_DISABLED"));
     }

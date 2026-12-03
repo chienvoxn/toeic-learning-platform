@@ -53,13 +53,17 @@ class ImportControllerIntegrationTest {
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) {
+        properties(registry, tempStagingDir);
+    }
+
+    static void properties(DynamicPropertyRegistry registry, Path stagingDir) {
         registry.add("spring.datasource.url", () -> System.getenv().getOrDefault("DB_URL", "jdbc:postgresql://localhost:55433/content_db"));
         registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("DB_USER", "postgres"));
         registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("DB_PASSWORD", "postgres"));
         registry.add("auth.jwt-secret", () -> "test-jwt-secret-at-least-32-characters-long");
         registry.add("services.internal-key", () -> "test-internal-key");
         registry.add("import.exam.enabled", () -> "true");
-        registry.add("import.exam.staging-dir", () -> tempStagingDir.toAbsolutePath().toString());
+        registry.add("import.exam.staging-dir", () -> stagingDir.toAbsolutePath().toString());
         registry.add("import.exam.max-concurrent", () -> "3");
         registry.add("import.exam.max-package-bytes", () -> "1048576");
         registry.add("import.exam.min-free-bytes", () -> "0");
@@ -215,7 +219,7 @@ class ImportControllerIntegrationTest {
                 .andExpect(jsonPath("$.code").value("IMPORT_PACKAGE_TOO_LARGE"));
     }
 
-    private static byte[] buildSyntheticExamZip(String uniqueMarker) throws Exception {
+    static byte[] buildSyntheticExamZip(String uniqueMarker) throws Exception {
         String itemId = "q1-" + uniqueMarker;
         byte[] questionsBytes = """
                 [

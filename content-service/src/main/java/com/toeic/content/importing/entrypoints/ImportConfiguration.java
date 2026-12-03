@@ -1,5 +1,8 @@
 package com.toeic.content.importing.entrypoints;
 
+import com.toeic.content.data.persistence.ContentProvenanceRepository;
+import com.toeic.content.data.persistence.ContentSourceRepository;
+import com.toeic.content.data.persistence.QuizWriter;
 import com.toeic.content.importing.adapters.StagingStore;
 import com.toeic.content.importing.core.ImportPackageException;
 import com.toeic.content.importing.core.SafeZipReader;
@@ -7,6 +10,7 @@ import com.toeic.content.importing.data.JdbcImportJobRepository;
 import com.toeic.content.importing.examschema.ExamPackageValidator;
 import com.toeic.content.importing.examschema.ExamValidationLimits;
 import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ExamCommitWriter;
 import com.toeic.content.importing.service.ImportLimitsConfig;
 import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
 import com.toeic.content.provenance.core.SourceApprovalMatcher;
@@ -48,7 +52,11 @@ public class ImportConfiguration {
     public ExamImportService examImportService(
             ImportProperties properties,
             JdbcImportJobRepository repository,
-            SourceApprovalRegistry sourceRegistry) throws ImportPackageException {
+            SourceApprovalRegistry sourceRegistry,
+            QuizWriter quizzes,
+            ContentProvenanceRepository provenance,
+            ContentSourceRepository sources,
+            PlatformTransactionManager transactionManager) throws ImportPackageException {
         properties.validateWhenEnabled();
         Path stagingRoot = Path.of(properties.getStagingDir()).toAbsolutePath().normalize();
         SafeZipReader.Limits archiveLimits = new SafeZipReader.Limits(
@@ -80,7 +88,9 @@ public class ImportConfiguration {
                 new ExamPackageValidator(),
                 new SafeZipReader(archiveLimits),
                 limits,
-                Clock.systemUTC()
+                Clock.systemUTC(),
+                new ExamCommitWriter(repository, quizzes, provenance, sources, transactionManager),
+                properties.getLeaseSeconds()
         );
     }
 

@@ -9,5 +9,7 @@ public record ImportJobResultRecord(
         int position,
         ImportResultKind resultKind,
         UUID resultId,
-        ImportResultState state
+        ImportResultState state,
+        String title,
+        String lastKnownStatus
 ) {}
