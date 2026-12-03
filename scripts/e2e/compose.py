@@ -25,10 +25,14 @@ FULL = ("identity", "content", "interaction", "assessment", "membership", "vocab
 MINIMAL = FULL[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
+_SYNTHETIC_REGISTRY_JSON = json.dumps(
+    json.loads((ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json").read_text(encoding="utf-8")),
+    separators=(",", ":"),
+)
 FIXED = {"GATEWAY_PORT": "18088", "RABBIT_UI_PORT": "15673", "LISTENING_ENABLED": "true",
          "LISTENING_YOUTUBE_ENABLED": "false", "RABBIT_USER": "toeic",
          "IMPORT_EXAM_ENABLED": "true", "IMPORT_ALLOW_SYNTHETIC_SOURCES": "true",
-         "IMPORT_SYNTHETIC_REGISTRY_PATH": "classpath:evo/synthetic-registry.json"}
+         "IMPORT_SYNTHETIC_REGISTRY_JSON": _SYNTHETIC_REGISTRY_JSON}
 OS_KEYS = ("PATH", "SystemRoot", "WINDIR", "USERPROFILE", "HOME", "TEMP", "TMP",
            "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY",
            "DOCKER_CERT_PATH", "PROGRAMDATA", "LOCALAPPDATA", "APPDATA", "PATHEXT", "ProgramFiles", "ProgramW6432",

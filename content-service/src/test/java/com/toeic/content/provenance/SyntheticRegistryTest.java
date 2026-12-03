@@ -58,71 +58,56 @@ class SyntheticRegistryTest {
     }
 
     @Test
-    void loaderLoadsValidSyntheticFile() throws Exception {
-        Path file = tempDir.resolve("synthetic.json");
-        Files.writeString(file, validSyntheticJson("SYNTHETIC_TEST"));
-
-        SourceApprovalRegistry registry = new SourceApprovalRegistryLoader().loadSyntheticFromFile(file);
+    void loaderLoadsValidSyntheticJson() {
+        SourceApprovalRegistry registry = new SourceApprovalRegistryLoader()
+                .loadSyntheticFromJson(validSyntheticJson("SYNTHETIC_TEST"));
 
         assertEquals(1, registry.entries().size());
         assertEquals(SourceKind.SYNTHETIC_TEST, registry.entries().get(0).kind());
     }
 
     @Test
-    void loaderRejectsNonSyntheticEntryInSyntheticFile() throws Exception {
-        Path file = tempDir.resolve("non-synthetic.json");
-        Files.writeString(file, validSyntheticJson("DATASET"));
-
+    void loaderRejectsNonSyntheticEntryInSyntheticJson() {
         assertThrows(SourceApprovalRegistryException.class,
-                () -> new SourceApprovalRegistryLoader().loadSyntheticFromFile(file));
+                () -> new SourceApprovalRegistryLoader().loadSyntheticFromJson(validSyntheticJson("DATASET")));
     }
 
     @Test
-    void loaderFailsOnMalformedOrMissingFile() throws Exception {
-        Path missing = tempDir.resolve("missing.json");
+    void loaderFailsOnMalformedOrBlankJson() {
         assertThrows(SourceApprovalRegistryException.class,
-                () -> new SourceApprovalRegistryLoader().loadSyntheticFromFile(missing));
-
-        Path malformed = tempDir.resolve("bad.json");
-        Files.writeString(malformed, "{not-valid-json");
+                () -> new SourceApprovalRegistryLoader().loadSyntheticFromJson(""));
         assertThrows(SourceApprovalRegistryException.class,
-                () -> new SourceApprovalRegistryLoader().loadSyntheticFromFile(malformed));
+                () -> new SourceApprovalRegistryLoader().loadSyntheticFromJson("{not-valid-json"));
     }
 
     @Test
-    void importConfigurationIgnoresSyntheticPathWhenFlagDisabled() throws Exception {
-        Path file = tempDir.resolve("synthetic.json");
-        Files.writeString(file, validSyntheticJson("SYNTHETIC_TEST"));
-
+    void importConfigurationIgnoresSyntheticJsonWhenFlagDisabled() {
         ImportProperties props = new ImportProperties();
         props.setEnabled(true);
         props.setAllowSyntheticSources(false);
-        props.setSyntheticRegistryPath(file.toString());
+        props.setSyntheticRegistryJson(validSyntheticJson("SYNTHETIC_TEST"));
 
         SourceApprovalRegistry registry = new ImportConfiguration().sourceApprovalRegistry(props);
         assertTrue(registry.entries().isEmpty());
     }
 
     @Test
-    void importConfigurationFailsWhenFlagEnabledWithoutPath() {
+    void importConfigurationFailsWhenFlagEnabledWithoutJson() {
         ImportProperties props = new ImportProperties();
         props.setEnabled(true);
         props.setAllowSyntheticSources(true);
-        props.setSyntheticRegistryPath("");
+        props.setSyntheticRegistryJson("");
 
         assertThrows(IllegalStateException.class,
                 () -> new ImportConfiguration().sourceApprovalRegistry(props));
     }
 
     @Test
-    void importConfigurationLoadsSyntheticWhenFlagEnabled() throws Exception {
-        Path file = tempDir.resolve("synthetic.json");
-        Files.writeString(file, validSyntheticJson("SYNTHETIC_TEST"));
-
+    void importConfigurationLoadsSyntheticWhenFlagEnabled() {
         ImportProperties props = new ImportProperties();
         props.setEnabled(true);
         props.setAllowSyntheticSources(true);
-        props.setSyntheticRegistryPath(file.toString());
+        props.setSyntheticRegistryJson(validSyntheticJson("SYNTHETIC_TEST"));
 
         SourceApprovalRegistry registry = new ImportConfiguration().sourceApprovalRegistry(props);
         assertEquals(1, registry.entries().size());

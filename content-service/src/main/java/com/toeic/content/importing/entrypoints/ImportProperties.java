@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class ImportProperties {
     private boolean enabled = false;
     private boolean allowSyntheticSources = false;
-    private String syntheticRegistryPath = "";
+    private String syntheticRegistryJson = "";
     private String stagingDir = "/var/toeic/import-staging";
     private long maxPackageBytes = 20_971_520L;
     private long maxExtractedBytes = 104_857_600L;
@@ -34,12 +34,12 @@ public class ImportProperties {
         this.allowSyntheticSources = allowSyntheticSources;
     }
 
-    public String getSyntheticRegistryPath() {
-        return syntheticRegistryPath;
+    public String getSyntheticRegistryJson() {
+        return syntheticRegistryJson;
     }
 
-    public void setSyntheticRegistryPath(String syntheticRegistryPath) {
-        this.syntheticRegistryPath = syntheticRegistryPath;
+    public void setSyntheticRegistryJson(String syntheticRegistryJson) {
+        this.syntheticRegistryJson = syntheticRegistryJson;
     }
 
     public String getStagingDir() {

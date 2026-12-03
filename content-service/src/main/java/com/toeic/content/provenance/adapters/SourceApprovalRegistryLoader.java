@@ -11,8 +11,10 @@ import com.toeic.content.provenance.core.SourceApprovalEntry;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
 import com.toeic.content.provenance.core.SourceKind;
 import com.toeic.content.provenance.core.ThirdPartyPolicy;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
@@ -75,11 +77,15 @@ public class SourceApprovalRegistryLoader {
         return validateSynthetic(loadFromFile(path));
     }
 
-    public SourceApprovalRegistry loadSynthetic(String location) {
-        if (location != null && location.startsWith("classpath:")) {
-            return validateSynthetic(loadFromClasspath(location.substring("classpath:".length())));
+    public SourceApprovalRegistry loadSyntheticFromJson(String json) {
+        if (json == null || json.isBlank()) {
+            throw new SourceApprovalRegistryException("Synthetic registry JSON must not be blank");
         }
-        return loadSyntheticFromFile(Path.of(location));
+        try (InputStream in = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))) {
+            return validateSynthetic(load(in));
+        } catch (IOException e) {
+            throw new SourceApprovalRegistryException("Failed to read synthetic registry JSON", e);
+        }
     }
 
     private SourceApprovalRegistry validateSynthetic(SourceApprovalRegistry registry) {

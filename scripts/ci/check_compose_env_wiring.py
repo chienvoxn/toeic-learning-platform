@@ -64,8 +64,8 @@ def import_defaults_errors(model):
         errors.append("content-service: IMPORT_EXAM_ENABLED must default to false")
     if environment.get("IMPORT_ALLOW_SYNTHETIC_SOURCES") not in ("false", "${IMPORT_ALLOW_SYNTHETIC_SOURCES:-false}"):
         errors.append("content-service: IMPORT_ALLOW_SYNTHETIC_SOURCES must default to false")
-    if environment.get("IMPORT_SYNTHETIC_REGISTRY_PATH") not in ("", "${IMPORT_SYNTHETIC_REGISTRY_PATH:-}"):
-        errors.append("content-service: IMPORT_SYNTHETIC_REGISTRY_PATH must default to empty")
+    if environment.get("IMPORT_SYNTHETIC_REGISTRY_JSON") not in ("", "${IMPORT_SYNTHETIC_REGISTRY_JSON:-}"):
+        errors.append("content-service: IMPORT_SYNTHETIC_REGISTRY_JSON must default to empty")
     return errors
 
 

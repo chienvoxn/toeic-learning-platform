@@ -51,19 +51,18 @@ public class ImportConfiguration {
             }
         }
         if (!properties.isAllowSyntheticSources()) {
-            if (properties.getSyntheticRegistryPath() != null && !properties.getSyntheticRegistryPath().isBlank()) {
-                log.warn("IMPORT_ALLOW_SYNTHETIC_SOURCES is false; ignoring IMPORT_SYNTHETIC_REGISTRY_PATH={}",
-                        properties.getSyntheticRegistryPath());
+            if (properties.getSyntheticRegistryJson() != null && !properties.getSyntheticRegistryJson().isBlank()) {
+                log.warn("IMPORT_ALLOW_SYNTHETIC_SOURCES is false; ignoring IMPORT_SYNTHETIC_REGISTRY_JSON");
             }
             return production;
         }
         log.warn("SYNTHETIC SOURCES ENABLED - NOT FOR PRODUCTION");
-        if (properties.getSyntheticRegistryPath() == null || properties.getSyntheticRegistryPath().isBlank()) {
+        if (properties.getSyntheticRegistryJson() == null || properties.getSyntheticRegistryJson().isBlank()) {
             throw new IllegalStateException(
-                    "IMPORT_SYNTHETIC_REGISTRY_PATH must not be blank when IMPORT_ALLOW_SYNTHETIC_SOURCES=true");
+                    "IMPORT_SYNTHETIC_REGISTRY_JSON must not be blank when IMPORT_ALLOW_SYNTHETIC_SOURCES=true");
         }
-        SourceApprovalRegistry synthetic = loader.loadSynthetic(
-                properties.getSyntheticRegistryPath());
+        SourceApprovalRegistry synthetic = loader.loadSyntheticFromJson(
+                properties.getSyntheticRegistryJson());
         List<SourceApprovalEntry> merged = new ArrayList<>(production.entries().size() + synthetic.entries().size());
         merged.addAll(production.entries());
         merged.addAll(synthetic.entries());

@@ -60,8 +60,8 @@ class ImportControllerIntegrationTest {
         registry.add("services.internal-key", () -> "test-internal-key");
         registry.add("import.exam.enabled", () -> "true");
         registry.add("import.exam.allow-synthetic-sources", () -> "true");
-        registry.add("import.exam.synthetic-registry-path",
-                () -> Path.of("..", "scripts", "e2e", "import", "synthetic-registry.json").toAbsolutePath().normalize().toString());
+        registry.add("import.exam.synthetic-registry-json",
+                () -> "{\"entries\":[]}");
         registry.add("import.exam.staging-dir", () -> tempStagingDir.toAbsolutePath().toString());
         registry.add("import.exam.max-concurrent", () -> "3");
         registry.add("import.exam.max-package-bytes", () -> "1048576");
