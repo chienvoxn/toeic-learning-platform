@@ -82,6 +82,13 @@ class JsLiteralParserTest {
     }
 
     @Test
+    void readsEscapedSlashAndIdentityEscapesAcrossQuoteTypes() {
+        assertEquals("https://example.com/a-b/$1`x",
+                value("export default \"https:\\/\\/example.com\\/a\\-b\\/\\$1\\`x\";"));
+        assertEquals("a/b$c`d", value("export default 'a\\/b\\$c\\`d';"));
+    }
+
+    @Test
     void readsPlainTemplatesAndPreservesUnicodeSeparatorsInQuotedStrings() {
         assertEquals("Việt\n中文 " + (char) 96 + " ${plain}", value("export default `"
                 + "Việt\r\n中文 \\` \\${plain}`;"));

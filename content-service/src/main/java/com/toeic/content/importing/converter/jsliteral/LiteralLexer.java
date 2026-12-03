@@ -328,7 +328,7 @@ final class LiteralLexer {
                 }
                 value.append('\0');
             }
-            case '\\', '\'', '"' -> value.append(ch);
+            case '\\', '\'', '"', 96, '$' -> value.append(ch);
             case 'x' -> value.append((char) fixedHex(2, escapeLine, escapeColumn));
             case 'u' -> {
                 if (match("{")) {
@@ -350,13 +350,12 @@ final class LiteralLexer {
                     value.append((char) fixedHex(4, escapeLine, escapeColumn));
                 }
             }
-            case 96, '$' -> {
-                if (quote != 96) {
+            default -> {
+                if (digit(ch)) {
                     throw failure(SYNTAX_ERROR, INVALID_ESCAPE, escapeLine, escapeColumn);
                 }
                 value.append(ch);
             }
-            default -> throw failure(SYNTAX_ERROR, INVALID_ESCAPE, escapeLine, escapeColumn);
         }
     }
 
