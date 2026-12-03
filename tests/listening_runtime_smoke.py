@@ -228,6 +228,26 @@ def fixture_auth(endpoint, payload):
     return response.expect(200, 201).data()
 
 
+def require_rate_limited(response):
+    body = response.expect(429).data()
+    require(body.get("code") == "RATE_LIMITED" and body.get("message") == "Too many requests",
+            f"{response.route} → JSON 429 khác contract RATE_LIMITED")
+
+
+def wait_for_login_recovery(probe, *, seconds=180, interval=10):
+    deadline = time.monotonic() + seconds
+    while (remaining := deadline - time.monotonic()) > 0:
+        response = probe(min(remaining, interval))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        if response.status != 429:
+            return response
+        require_rate_limited(response)
+        time.sleep(min(interval, remaining))
+    raise CheckFailed(f"Login chưa phục hồi trong {seconds}s")
+
+
 def failure_logs():
     try:
         raw = compose("logs", "--no-color", "--tail=300", *SERVICES,
@@ -1051,6 +1071,20 @@ class ListeningSmoke:
                 f"Login cần 401 trước 429, nhận {statuses.count(401)} mã 401 và {statuses.count(429)} mã 429")
         require(time.monotonic() - start <= 10, "20 request login vượt cửa sổ kiểm tra 10 giây")
 
+        password = os.environ["SMOKE_LEARNER_PASSWORD"]
+        register = request("POST", IDENTITY + "/register", payload={
+            "email": f"rate-limit-{secrets.token_hex(8)}@example.test",
+            "displayName": "Rate Limit Smoke",
+            "password": password,
+        })
+        require_rate_limited(register)
+        credentials = {"email": self.email, "password": password}
+        recovered = wait_for_login_recovery(
+            lambda timeout: request("POST", IDENTITY + "/login", payload=credentials, timeout=timeout)
+        )
+        token = recovered.expect(200).data().get("accessToken")
+        require(isinstance(token, str) and TOKEN.fullmatch(token), "Login phục hồi thiếu JWT")
+
 
 CHECKS = (
     ("R01", "Flyway V4/V5, ba role và hai bảng Listening"),
@@ -1082,7 +1116,7 @@ CHECKS = (
     ("R29", "Log Gateway, Content và Interaction sạch đáp án, canary, JWT và cookie"),
     ("R15", "Tắt Listening, quiz trả 200 và upload trả 404"),
     ("R30", "Ma trận bài tập, tiến độ và ghi chú khi Content tắt Listening"),
-    ("R16", "Rate limit login trả 429, Identity me vẫn trả 200"),
+    ("R16", "Login/register chung giới hạn 429, Identity me trả 200, login phục hồi có JWT"),
 )
 
 
