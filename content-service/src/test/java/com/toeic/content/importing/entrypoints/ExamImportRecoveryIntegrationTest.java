@@ -145,7 +145,42 @@ class ExamImportRecoveryIntegrationTest {
                 jobId);
 
         assertThat(jobs.renewLease(jobId, claim.fenceToken(), 300)).isFalse();
+        assertThat(jobs.completeCommit(jobId, claim.fenceToken())).isFalse();
         assertThat(jobs.findById(jobId).orElseThrow().state()).isEqualTo(ImportJobState.COMMITTING);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM toeic_quizzes WHERE owner_user_id = ?", Integer.class, owner)).isZero();
+    }
+
+    @RepeatedTest(5)
+    void sweeperVsLateRenewalConcurrentRaceNeverRevivesExpiredLease() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(wac).build();
+        UUID owner = UUID.randomUUID();
+        UUID jobId = uploadValidatedExam(mvc, owner);
+
+        var claim = (JdbcImportJobRepository.AcquireCommitResult.Acquired)
+                jobs.acquireCommit(jobId, jobs.findById(jobId).orElseThrow().version(), 1);
+        jdbcTemplate.update(
+                "UPDATE import_jobs SET lease_expires_at = now() - interval '2 seconds' WHERE import_id = ?",
+                jobId);
+
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var sweepFuture = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return sweeper.sweep();
+            });
+            var renewFuture = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return jobs.renewLease(jobId, claim.fenceToken(), 300);
+            });
+            sweepFuture.get(20, TimeUnit.SECONDS);
+            assertThat(renewFuture.get(20, TimeUnit.SECONDS)).isFalse();
+        }
+
+        assertThat(jobs.completeCommit(jobId, claim.fenceToken())).isFalse();
+        assertThat(jobs.findById(jobId).orElseThrow().state()).isEqualTo(ImportJobState.FAILED_COMMIT);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM toeic_quizzes WHERE owner_user_id = ?", Integer.class, owner)).isZero();
     }
 
     @Test
