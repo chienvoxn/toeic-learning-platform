@@ -11,6 +11,13 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class ImportDtos {
+    public record CommitResultDto(UUID importId, String state, List<ResultRefDto> resultRefs) {}
+
+    static List<ResultRefDto> resultRefs(
+            List<com.toeic.content.importing.service.ImportServiceResult.ResultRef> refs) {
+        return refs == null ? null : refs.stream().map(ref -> new ResultRefDto(ref.position(), ref.kind(),
+                ref.id(), ref.title(), ref.status(), ref.outputState())).toList();
+    }
     private ImportDtos() {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -72,6 +79,11 @@ public final class ImportDtos {
             List<ResultRefDto> resultRefs
     ) {
         public static ImportJobDetailDto from(ImportJobView view, ValidationReportView reportView) {
+            return from(view, reportView, null);
+        }
+
+        public static ImportJobDetailDto from(ImportJobView view, ValidationReportView reportView,
+                                             List<ResultRefDto> results) {
             ImportJobDto base = ImportJobDto.from(view);
             return new ImportJobDetailDto(
                     base.importId(),
@@ -83,7 +95,7 @@ public final class ImportDtos {
                     base.packageSha256Prefix(),
                     base.summary(),
                     reportView == null ? null : ValidationReportDto.from(reportView),
-                    null
+                    results
             );
         }
     }

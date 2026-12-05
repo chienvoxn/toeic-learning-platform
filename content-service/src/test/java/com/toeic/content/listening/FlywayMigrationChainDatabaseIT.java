@@ -34,6 +34,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -61,7 +62,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("7", "listening moderation", -1298418015),
             new BaselineEntry("8", "listening exercises", 1897173931),
             new BaselineEntry("9", "content provenance", 941696806),
-            new BaselineEntry("10", "import jobs", 496049101)
+            new BaselineEntry("10", "import jobs", 496049101),
+            new BaselineEntry("11", "import results dedupe release", -2006909835)
     );
 
     private static String url;
@@ -106,7 +108,7 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(10);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(11);
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -174,11 +176,11 @@ class FlywayMigrationChainDatabaseIT {
         var v9History = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
         assertThat(v9History.subList(0, beforeHistory.size())).isEqualTo(beforeHistory);
 
-        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).target("10").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
 
-        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 10));
         var afterHistory = jdbc.queryForList("SELECT * FROM flyway_schema_history ORDER BY installed_rank");
         assertThat(afterHistory).hasSize(v9History.size() + 1);
         assertThat(afterHistory.subList(0, v9History.size())).isEqualTo(v9History);
@@ -189,6 +191,47 @@ class FlywayMigrationChainDatabaseIT {
         for (String table : List.of("import_jobs", "import_job_results", "import_media_ledger", "import_slots")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
         }
+    }
+
+    @Test
+    void upgradeFromV10PreservesImportRowsAndAllowsDedupeRelease() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("10").load().migrate();
+        JdbcTemplate jdbc = jdbcForSchema(schema);
+        UUID job = UUID.randomUUID();
+        UUID owner = UUID.randomUUID();
+        UUID quiz = UUID.randomUUID();
+        String insertJob = """
+                INSERT INTO import_jobs (import_id, kind, owner_user_id, state, package_sha256,
+                    package_bytes, expires_at)
+                VALUES (?, 'EXAM', ?, ?, repeat('a', 64), 32, now() + interval '1 day')
+                """;
+        jdbc.update(insertJob, job, owner, "COMMITTED");
+        jdbc.update("INSERT INTO import_job_results VALUES (?, 0, 'QUIZ', ?, 'DELETED')", job, quiz);
+        var jobBefore = jdbc.queryForMap("SELECT * FROM import_jobs");
+        var resultBefore = jdbc.queryForMap("SELECT * FROM import_job_results");
+
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        var jobAfter = jdbc.queryForMap("SELECT * FROM import_jobs");
+        var resultAfter = jdbc.queryForMap("SELECT * FROM import_job_results");
+        assertThat(jobAfter).containsKey("dedupe_released_at");
+        assertThat(jobAfter.remove("dedupe_released_at")).isNull();
+        assertThat(jobAfter).isEqualTo(jobBefore);
+        assertThat(resultAfter).containsKeys("title", "last_known_status");
+        assertThat(resultAfter.remove("title")).isNull();
+        assertThat(resultAfter.remove("last_known_status")).isNull();
+        assertThat(resultAfter).isEqualTo(resultBefore);
+        assertThat(jdbc.queryForObject("""
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = current_schema() AND indexname = 'import_jobs_dedupe_uidx'
+                """, String.class)).contains("UNIQUE INDEX", "dedupe_released_at IS NULL");
+        assertThatThrownBy(() -> jdbc.update(insertJob, UUID.randomUUID(), owner, "UPLOADED"))
+                .isInstanceOf(DuplicateKeyException.class);
+        jdbc.update("UPDATE import_jobs SET dedupe_released_at = now() WHERE import_id = ?", job);
+        assertThat(jdbc.update(insertJob, UUID.randomUUID(), owner, "UPLOADED")).isEqualTo(1);
     }
 
     private static List<BaselineEntry> history(JdbcTemplate jdbc) {
@@ -238,7 +281,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(10);
+        assertThat(afterHistory).hasSize(11);
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 
@@ -286,8 +329,8 @@ class FlywayMigrationChainDatabaseIT {
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
         copyMigrations(tempMigrations);
-        Path v1 = tempMigrations.resolve("V1__content.sql");
-        Files.writeString(v1, Files.readString(v1) + "\n-- tampered checksum\n");
+        Path v11 = tempMigrations.resolve("V11__import_results_dedupe_release.sql");
+        Files.writeString(v11, Files.readString(v11) + "\n-- tampered checksum\n");
 
         Flyway tampered = Flyway.configure()
                 .dataSource(url, user, password)
@@ -296,7 +339,7 @@ class FlywayMigrationChainDatabaseIT {
                 .load();
 
         assertThatThrownBy(tampered::validate).isInstanceOf(FlywayException.class)
-                .hasMessageContaining("Migration checksum mismatch for migration version 1");
+                .hasMessageContaining("Migration checksum mismatch for migration version 11");
     }
 
     @Test

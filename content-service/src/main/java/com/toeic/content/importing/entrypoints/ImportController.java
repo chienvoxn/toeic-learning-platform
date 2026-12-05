@@ -7,6 +7,8 @@ import com.toeic.content.importing.entrypoints.ImportDtos.ImportJobDetailDto;
 import com.toeic.content.importing.entrypoints.ImportDtos.ImportJobDto;
 import com.toeic.content.importing.entrypoints.ImportDtos.OwnerPreviewDto;
 import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ImportServiceResult.CommitResult;
+import com.toeic.content.importing.service.ImportServiceResult.ResultRef;
 import com.toeic.content.importing.service.ImportServiceResult.CreateAndValidateResult;
 import com.toeic.content.importing.service.ImportServiceResult.GetJobResult;
 import com.toeic.content.importing.service.ImportServiceResult.GetOwnerPreviewResult;
@@ -14,6 +16,7 @@ import com.toeic.content.importing.service.ImportServiceResult.ImportFailureCode
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,11 +33,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 @RequestMapping("/ms/v1/contents/imports")
 public class ImportController {
     private static final String NO_STORE = CacheControl.noStore().getHeaderValue();
+    private static final JsonMapper COMMIT_BODY = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
     private final TokenService tokenService;
     private final ImportProperties properties;
@@ -88,6 +95,9 @@ public class ImportController {
                         .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
                         .body(ImportJobDto.from(success.job()));
             }
+            if (result instanceof CreateAndValidateResult.AlreadyCommitted existing) {
+                return alreadyCommitted(existing.importId(), existing.resultRefs());
+            }
             CreateAndValidateResult.Failure failure = (CreateAndValidateResult.Failure) result;
             return mapFailure(failure.code(), null);
         } catch (IOException ex) {
@@ -125,7 +135,54 @@ public class ImportController {
         GetJobResult.Found found = (GetJobResult.Found) result;
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
-                .body(ImportJobDetailDto.from(found.job(), found.report()));
+                .body(ImportJobDetailDto.from(found.job(), found.report(), ImportDtos.resultRefs(found.resultRefs())));
+    }
+
+    @PostMapping("/{importId}/commit")
+    public ResponseEntity<?> commit(HttpServletRequest request, @PathVariable String importId) {
+        TokenService.Actor actor = tokenService.require(request.getHeader(HttpHeaders.AUTHORIZATION));
+        UUID id = parseUuidOrNull(importId);
+        if (id == null) {
+            return errorResponse(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Invalid importId", false,
+                    Map.of("field", "importId"));
+        }
+        if (!properties.isEnabled()) {
+            return disabledResponse();
+        }
+        ExamImportService service = importServiceProvider.getIfAvailable();
+        if (service == null) {
+            return mapFailure(ImportFailureCode.DEPENDENCY_UNAVAILABLE, null);
+        }
+        if (service.getJob(actor.userId(), id) instanceof GetJobResult.Failure failure) {
+            return mapFailure(failure.code(), null);
+        }
+        if (!actor.can("content:write")) {
+            return errorResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Missing content:write permission", false, null);
+        }
+        if (!validCommitBody(request)) {
+            return mapFailure(ImportFailureCode.INVALID_PARAMETER, null);
+        }
+        return switch (service.commit(actor.userId(), id)) {
+            case CommitResult.Committed result -> ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, NO_STORE)
+                    .body(new ImportDtos.CommitResultDto(id, "COMMITTED", ImportDtos.resultRefs(result.resultRefs())));
+            case CommitResult.AlreadyCommitted result -> alreadyCommitted(result.importId(), result.resultRefs());
+            case CommitResult.Failure failure -> mapFailure(failure.code(),
+                    failure.state() == null ? null : failure.state().name());
+        };
+    }
+
+    private static boolean validCommitBody(HttpServletRequest request) {
+        try {
+            var body = COMMIT_BODY.readTree(request.getInputStream());
+            return body != null && body.isObject() && body.isEmpty();
+        } catch (IOException | tools.jackson.core.JacksonException ex) {
+            return false;
+        }
+    }
+
+    private static ResponseEntity<ErrorResponse> alreadyCommitted(UUID id, List<ResultRef> refs) {
+        return errorResponse(HttpStatus.CONFLICT, "IMPORT_ALREADY_COMMITTED", "Import already committed", false,
+                Map.of("importId", id, "resultRefs", ImportDtos.resultRefs(refs)));
     }
 
     @GetMapping("/{importId}/preview")
@@ -203,6 +260,12 @@ public class ImportController {
                     currentState == null ? null : Map.of("state", currentState));
             case IMPORT_EXPIRED -> errorResponse(
                     HttpStatus.GONE, "IMPORT_EXPIRED", "Import job has expired", false, null);
+            case IMPORT_IN_PROGRESS -> errorResponse(HttpStatus.CONFLICT, code.name(),
+                    "Import commit is in progress", false, Map.of("state", currentState));
+            case DEPENDENCY_UNAVAILABLE -> errorResponse(HttpStatus.SERVICE_UNAVAILABLE, code.name(),
+                    "Import dependency unavailable", true, null);
+            case IMPORT_CHECKSUM_MISMATCH, SOURCE_MISMATCH, IMPORT_COMMIT_FAILED ->
+                    errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, code.name(), "Import commit failed", true, null);
             case INVALID_PARAMETER -> errorResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Invalid request parameter", false, null);
             case IMPORT_STAGING_MISSING, IMPORT_STAGING_FAILED -> errorResponse(
@@ -216,7 +279,8 @@ public class ImportController {
             String message,
             boolean retryable,
             Map<String, Object> details) {
-        return ResponseEntity.status(status).body(new ErrorResponse(code, message, retryable, details));
+        return ResponseEntity.status(status).header(HttpHeaders.CACHE_CONTROL, NO_STORE)
+                .body(new ErrorResponse(code, message, retryable, details));
     }
 
     private static UUID parseUuidOrNull(String value) {

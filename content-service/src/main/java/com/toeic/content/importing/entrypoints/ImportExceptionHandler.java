@@ -3,6 +3,7 @@ package com.toeic.content.importing.entrypoints;
 import com.toeic.content.importing.entrypoints.ImportDtos.ErrorResponse;
 import java.util.Map;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -21,6 +22,7 @@ public class ImportExceptionHandler {
         HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
         if (status == HttpStatus.UNAUTHORIZED) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .cacheControl(CacheControl.noStore())
                     .body(new ErrorResponse("UNAUTHORIZED", "Unauthorized", false, null));
         }
         return ResponseEntity.status(ex.getStatusCode())
@@ -78,6 +80,7 @@ public class ImportExceptionHandler {
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ErrorResponse> handleDataAccess(DataAccessException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .cacheControl(CacheControl.noStore())
                 .body(new ErrorResponse(
                         "DEPENDENCY_UNAVAILABLE",
                         "Database dependency unavailable",

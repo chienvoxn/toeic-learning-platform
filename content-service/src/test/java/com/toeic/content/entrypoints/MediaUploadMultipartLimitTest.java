@@ -52,6 +52,8 @@ class MediaUploadMultipartLimitTest {
                 mock(QuizRepo.class),
                 mock(QuizQuestionRepo.class),
                 new IdentityClient(tokens),
+                mock(com.toeic.content.data.persistence.QuizWriter.class),
+                mock(com.toeic.content.data.persistence.ContentProvenanceRepository.class),
                 "wave8d-plus-internal-key",
                 tempDir.toString()
         );

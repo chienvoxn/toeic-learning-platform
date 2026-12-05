@@ -101,7 +101,7 @@ jobs:
           DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_test
           DB_USER: test
           DB_PASSWORD: test
-        run: mvn -B test -Dtest=QuizAuthoringTest,ImportDisabledIntegrationTest,ImportControllerIntegrationTest,ImportFailClosedIntegrationTest
+        run: mvn -B test -Dtest=QuizAuthoringTest,ImportDisabledIntegrationTest,ImportControllerIntegrationTest,ImportFailClosedIntegrationTest,ImportProductionWiringIntegrationTest,ExamCommitIntegrationTest
 
       - name: Verify Surefire report executed all tests without skips
         run: |
@@ -118,10 +118,12 @@ jobs:
               exit 1
             fi
           }
-          verify_report "target/surefire-reports/com.toeic.content.entrypoints.QuizAuthoringTest.txt" "Tests run: 5, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.entrypoints.QuizAuthoringTest.txt" "Tests run: 6, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportDisabledIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportControllerIntegrationTest.txt" "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCommitIntegrationTest.txt" "Tests run: 13, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportFailClosedIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportProductionWiringIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
 
   content-listening-integration:
     name: Content Listening Integration Tests
@@ -192,7 +194,7 @@ jobs:
           verify_report ListeningModerationDatabaseIntegrationTest 12
           verify_report ListeningExerciseDatabaseIntegrationTest 20
           verify_report ListeningExerciseConnectorIntegrationTest 1
-          verify_report FlywayMigrationChainDatabaseIT 5
+          verify_report FlywayMigrationChainDatabaseIT 6
           verify_report ContentProvenanceDatabaseIT 5
           verify_report SourceApprovalRegistrySyncIT 3
           verify_report ImportJobsDatabaseIT 24

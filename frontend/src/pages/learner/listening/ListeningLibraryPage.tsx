@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Headphones, Plus, RefreshCw } from 'lucide-react';
 import {
@@ -20,7 +20,16 @@ import { getListeningErrorMessage } from '@/features/listening/errors';
 import { LessonCard } from '@/features/listening/LessonCard';
 import { QuotaCard } from '@/features/listening/QuotaCard';
 import { WithListeningQueryClient } from '@/features/listening/WithListeningQueryClient';
+import { LearnerCatalogTab } from '@/pages/learner/listening/LearnerCatalogTab';
+import { cn } from '@/lib/utils';
 import { LessonDetail, ListeningProgress } from '@/types/listening';
+
+type ListeningTab = 'catalog' | 'mine';
+
+const TAB_ITEMS: ReadonlyArray<{ id: ListeningTab; label: string }> = [
+  { id: 'catalog', label: 'Thư viện bài nghe' },
+  { id: 'mine', label: 'Video của tôi' },
+];
 
 export function ListeningLibraryPage() {
   return (
@@ -31,6 +40,121 @@ export function ListeningLibraryPage() {
 }
 
 function ListeningLibraryPageContent() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabRefs = useRef<Record<ListeningTab, HTMLButtonElement | null>>({
+    catalog: null,
+    mine: null,
+  });
+
+  const rawTab = searchParams.get('tab');
+  const activeTab: ListeningTab = rawTab === 'mine' ? 'mine' : 'catalog';
+
+  const selectTab = (nextTab: ListeningTab, focusTab = false) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
+    if (focusTab) {
+      tabRefs.current[nextTab]?.focus();
+    }
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % TAB_ITEMS.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + TAB_ITEMS.length) % TAB_ITEMS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = TAB_ITEMS.length - 1;
+    }
+    if (nextIndex !== null) {
+      event.preventDefault();
+      selectTab(TAB_ITEMS[nextIndex].id, true);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeroBanner
+        badgeText="Listening Studio"
+        title={activeTab === 'catalog' ? 'Thư viện bài nghe' : 'Video của tôi'}
+        description={
+          activeTab === 'catalog'
+            ? 'Khám phá các bài luyện nghe đã xuất bản theo chủ đề, trình độ và nguồn video.'
+            : 'Video cá nhân, chỉ mình bạn xem được. Không được xuất bản cho người khác.'
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/learner/listening/stats"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-white text-sm font-bold text-ink shadow-brutal-sm hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Thống kê luyện nghe
+            </Link>
+            <Link
+              to="/learner/listening/new"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Thêm video cá nhân
+            </Link>
+          </div>
+        }
+      />
+
+      <div
+        role="tablist"
+        aria-label="Danh mục luyện nghe"
+        className="inline-flex flex-wrap gap-2 rounded-lg border-2 border-border bg-surface p-1.5 shadow-brutal-sm"
+      >
+        {TAB_ITEMS.map((tab, index) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`listening-tab-${tab.id}`}
+              aria-selected={isSelected}
+              aria-controls={`listening-panel-${tab.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => selectTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={cn(
+                'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                isSelected
+                  ? 'bg-primary text-primary-foreground border-2 border-border shadow-brutal-sm'
+                  : 'text-ink-muted hover:text-foreground hover:bg-muted'
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`listening-panel-${activeTab}`}
+        aria-labelledby={`listening-tab-${activeTab}`}
+      >
+        {activeTab === 'catalog' ? <LearnerCatalogTab /> : <LearnerPrivateTab />}
+      </div>
+    </div>
+  );
+}
+
+function LearnerPrivateTab() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -87,28 +211,9 @@ function ListeningLibraryPageContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeroBanner
-        badgeText="Listening Studio"
-        title="Thư viện video của tôi"
-        description="Quản lý bài luyện nghe cá nhân từ video MP4 hoặc liên kết YouTube, theo dõi tiến độ và ghi chú theo mốc thời gian."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/learner/listening/stats"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-white text-sm font-bold text-ink shadow-brutal-sm hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Thống kê luyện nghe
-            </Link>
-            <Link
-              to="/learner/listening/new"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Thêm video
-            </Link>
-          </div>
-        }
-      />
+      <p className="text-sm font-medium text-ink-muted">
+        Video cá nhân, chỉ mình bạn xem được. Không được xuất bản cho người khác.
+      </p>
 
       {!authLoading && !canWriteListening && (
         <Alert type="warning" title="Cần làm mới phiên đăng nhập để tạo bài nghe">
@@ -167,7 +272,7 @@ function ListeningLibraryPageContent() {
             icon={Headphones}
             title="Chưa có bài nghe cá nhân nào"
             description="Hãy tải lên tệp MP4 hoặc thêm liên kết YouTube để bắt đầu luyện nghe với tốc độ, lặp A-B, transcript và ghi chú cá nhân."
-            actionText="Thêm video đầu tiên"
+            actionText="Thêm video cá nhân"
             onAction={() => navigate('/learner/listening/new')}
           />
         )}

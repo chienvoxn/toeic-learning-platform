@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import uuid
@@ -13,6 +14,7 @@ from make_demo_package import build_package
 
 
 GATEWAY = "http://127.0.0.1:18088"
+IMPORTS_PATH = "/ms/v1/contents/imports"
 
 
 def http_json(method: str, url: str, token: str | None = None, payload: dict | None = None):
@@ -74,37 +76,78 @@ def main():
         print("Set --password or SMOKE_TEACHER_PASSWORD.", file=sys.stderr)
         return 2
 
-    status, login = http_json("POST", f"{args.gateway}/ms/v1/identity/login",
-                              payload={"email": args.email, "password": args.password})
+    status, login = http_json(
+        "POST",
+        f"{args.gateway}/ms/v1/identity/login",
+        payload={"email": args.email, "password": args.password},
+    )
     if status != 200 or "accessToken" not in login:
-        print(f"Teacher login failed ({status}): {login}", file=sys.stderr)
+        print(f"Teacher login failed ({status}).", file=sys.stderr)
         return 1
     token = login["accessToken"]
+    imports_url = f"{args.gateway}{IMPORTS_PATH}"
+    tag = f"smoke-{int(time.time())}"
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        valid_zip = build_package(tmp_dir / "valid_demo_package.zip", source_id="synthetic-demo")
-        bad_zip = build_package(tmp_dir / "rejected_demo_package.zip", source_id="unapproved-source")
+        valid_zip = build_package(
+            tmp_dir / "valid_demo_package.zip",
+            source_id="synthetic-demo",
+            package_tag=tag,
+        )
+        bad_zip = build_package(
+            tmp_dir / "rejected_demo_package.zip",
+            source_id="unapproved-source",
+            package_tag=f"bad-{tag}",
+        )
 
-        st_ok, body_ok = upload_zip(f"{args.gateway}/ms/v1/contents/import/exams", token, valid_zip)
-        print(f"Valid upload: {st_ok} {body_ok}")
-        if st_ok != 201 or body_ok.get("status") != "VALIDATED":
+        # 1. Valid upload -> 201 VALIDATED
+        st_ok, body_ok = upload_zip(imports_url, token, valid_zip)
+        print(f"Valid upload: {st_ok} importId={body_ok.get('importId')} state={body_ok.get('state')}")
+        if st_ok != 201 or body_ok.get("state") != "VALIDATED":
+            return 1
+        import_id = body_ok["importId"]
+
+        # 2. Detail + ValidationReport (must not leak answers/prompts)
+        st_rep, body_rep = http_json("GET", f"{imports_url}/{import_id}", token=token)
+        report_json = json.dumps(body_rep.get("report", {}))
+        leaked = any(k in report_json for k in ('"correct"', '"answers"', '"prompt"', '"options"', '"passage"'))
+        print(f"Report: {st_rep} state={body_rep.get('state')} leaked={leaked}")
+        if st_rep != 200 or "report" not in body_rep or leaked:
             return 1
 
-        job_id = body_ok["jobId"]
-        st_rep, body_rep = http_json("GET", f"{args.gateway}/ms/v1/contents/import/exams/{job_id}", token=token)
-        print(f"Report: {st_rep} {body_rep.get('status')}")
-        if st_rep != 200:
+        # 3. Owner preview -> 200 with questions & answers
+        st_prev, body_prev = http_json("GET", f"{imports_url}/{import_id}/preview", token=token)
+        questions = body_prev.get("questions", [])
+        print(f"Preview: {st_prev} questions={len(questions)}")
+        if st_prev != 200 or not questions or "correct" not in questions[0]:
             return 1
 
-        st_prev, body_prev = http_json("GET", f"{args.gateway}/ms/v1/contents/import/exams/{job_id}/preview", token=token)
-        print(f"Preview: {st_prev} items={len(body_prev.get('items', []))}")
-        if st_prev != 200:
+        # 4. Rejected upload -> 201 REJECTED
+        st_bad, body_bad = upload_zip(imports_url, token, bad_zip)
+        print(f"Rejected upload: {st_bad} importId={body_bad.get('importId')} state={body_bad.get('state')}")
+        if st_bad != 201 or body_bad.get("state") != "REJECTED":
             return 1
 
-        st_bad, body_bad = upload_zip(f"{args.gateway}/ms/v1/contents/import/exams", token, bad_zip)
-        print(f"Rejected upload: {st_bad} {body_bad}")
-        if body_bad.get("status") != "REJECTED" and st_bad not in (400, 422):
+        # 5. Commit -> 200 COMMITTED with resultRefs
+        st_com1, body_com1 = http_json("POST", f"{imports_url}/{import_id}/commit", token=token, payload={})
+        refs1 = body_com1.get("resultRefs", [])
+        print(f"Commit 1: {st_com1} state={body_com1.get('state')} refs={len(refs1)}")
+        if st_com1 != 200 or body_com1.get("state") != "COMMITTED" or not refs1:
+            return 1
+
+        # 6. Idempotent repeat commit -> 200 same resultRefs
+        st_com2, body_com2 = http_json("POST", f"{imports_url}/{import_id}/commit", token=token, payload={})
+        same_refs = body_com2.get("resultRefs") == refs1
+        print(f"Commit 2 (idempotent): {st_com2} sameRefs={same_refs}")
+        if st_com2 != 200 or not same_refs:
+            return 1
+
+        # 7. Re-upload committed package -> 409 IMPORT_ALREADY_COMMITTED + resultRefs
+        st_dup, body_dup = upload_zip(imports_url, token, valid_zip)
+        dup_refs = body_dup.get("details", {}).get("resultRefs")
+        print(f"Re-upload committed: {st_dup} code={body_dup.get('code')} hasRefs={bool(dup_refs)}")
+        if st_dup != 409 or body_dup.get("code") != "IMPORT_ALREADY_COMMITTED" or not dup_refs:
             return 1
 
     print("E2E import smoke PASSED.")

@@ -67,7 +67,15 @@ public class ContentSourceRepository {
     }
 
     public Optional<ContentSource> findBySourceId(String sourceId) {
-        return jdbc.query("SELECT * FROM content_sources WHERE source_id = ?",
+        return find("SELECT * FROM content_sources WHERE source_id = ?", sourceId);
+    }
+
+    public Optional<ContentSource> lockBySourceId(String sourceId) {
+        return find("SELECT * FROM content_sources WHERE source_id = ? FOR SHARE", sourceId);
+    }
+
+    private Optional<ContentSource> find(String sql, String sourceId) {
+        return jdbc.query(sql,
                 (rs, row) -> new ContentSource(
                         rs.getString("source_id"),
                         rs.getString("name"),
