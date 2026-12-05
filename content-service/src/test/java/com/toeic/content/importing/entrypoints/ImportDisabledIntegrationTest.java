@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.toeic.content.adapters.security.TokenService;
+import com.toeic.content.importing.service.ExamImportReconciler;
+import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ExamImportSweeper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,6 +56,37 @@ class ImportDisabledIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ExamImportSweeper sweeper;
+
+    @Autowired
+    private ExamImportReconciler reconciler;
+
+    @Autowired(required = false)
+    private ExamImportService importService;
+
+    @Test
+    void sweeperAndReconcilerStillRunWhenExamImportDisabled() throws Exception {
+        assertThat(importService).isNull();
+        assertThat(sweeper).isNotNull();
+        assertThat(reconciler).isNotNull();
+
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO import_jobs
+                    (import_id, kind, owner_user_id, state, package_sha256, package_bytes, expires_at)
+                VALUES (?, 'EXAM', ?, 'VALIDATED', repeat('d', 64), 1, now() - interval '10 seconds')
+                """, id, UUID.randomUUID());
+        Path directory = Files.createDirectory(staging.resolve(id.toString()));
+        Files.writeString(directory.resolve("package.zip"), "staged");
+
+        sweeper.sweep();
+
+        assertThat(jdbc.queryForObject("SELECT state FROM import_jobs WHERE import_id = ?", String.class, id))
+                .isEqualTo("EXPIRED");
+        assertThat(directory).doesNotExist();
+    }
 
     @Test
     void existingJobCanBeCancelledWhenDisabled() throws Exception {

@@ -17,6 +17,9 @@ public class ImportProperties {
     private int maxConcurrent = 4;
     private long minFreeBytes = 104_857_600L;
     private int retryAfterSeconds = 15;
+    private boolean sweeperEnabled = true;
+    private int sweeperIntervalSeconds = 300;
+    private int reconcileIntervalSeconds = 3600;
 
     public boolean isEnabled() {
         return enabled;
@@ -120,6 +123,41 @@ public class ImportProperties {
 
     public void setRetryAfterSeconds(int retryAfterSeconds) {
         this.retryAfterSeconds = retryAfterSeconds;
+    }
+
+    public boolean isSweeperEnabled() {
+        return sweeperEnabled;
+    }
+
+    public void setSweeperEnabled(boolean sweeperEnabled) {
+        this.sweeperEnabled = sweeperEnabled;
+    }
+
+    public int getSweeperIntervalSeconds() {
+        return sweeperIntervalSeconds;
+    }
+
+    public void setSweeperIntervalSeconds(int sweeperIntervalSeconds) {
+        this.sweeperIntervalSeconds = sweeperIntervalSeconds;
+    }
+
+    public int getReconcileIntervalSeconds() {
+        return reconcileIntervalSeconds;
+    }
+
+    public void setReconcileIntervalSeconds(int reconcileIntervalSeconds) {
+        this.reconcileIntervalSeconds = reconcileIntervalSeconds;
+    }
+
+    public void validateRecoveryConfig() {
+        if (sweeperEnabled) {
+            if (sweeperIntervalSeconds <= 0) {
+                throw new IllegalStateException("IMPORT_SWEEPER_INTERVAL_SECONDS must be > 0");
+            }
+            if (reconcileIntervalSeconds <= 0) {
+                throw new IllegalStateException("IMPORT_RECONCILE_INTERVAL_SECONDS must be > 0");
+            }
+        }
     }
 
     public void validateWhenEnabled() {
