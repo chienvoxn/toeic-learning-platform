@@ -7,6 +7,8 @@ import com.toeic.content.data.persistence.QuizQuestionRepo;
 import com.toeic.content.data.persistence.QuizRepo;
 import com.toeic.content.data.persistence.QuizWriter;
 import com.toeic.content.data.persistence.ContentProvenanceRepository;
+import com.toeic.content.data.persistence.ContentProvenanceRepository.QuizProvenanceRecord;
+import com.toeic.content.entrypoints.QuizConflictException.ConflictCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.IOException;
@@ -17,13 +19,18 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.OffsetDateTime;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,10 +40,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/ms/v1/contents")
 public class QuizController {
+    private static final Logger log = LoggerFactory.getLogger(QuizController.class);
+    private static final java.util.regex.Pattern SHA256_HEX = java.util.regex.Pattern.compile("^[0-9a-fA-F]{64}$");
     private final QuizRepo quizzes;
     private final QuizQuestionRepo questions;
     private final IdentityClient identity;
@@ -109,13 +119,37 @@ public class QuizController {
             @NotNull @Size(max = 200) List<@NotNull @Valid QuestionInput> questions
     ) {}
 
+    public enum ProvenanceStatus { NONE, REVIEW_REQUIRED, REVIEWED }
+    public record ProvenanceSourceView(
+            String sourceId,
+            String revision,
+            String kind,
+            String licenseSpdx,
+            String licenseTextSha256,
+            Boolean attributionRequired,
+            OffsetDateTime approvedAt
+    ) {}
+    public record ProvenanceView(
+            boolean reviewRequired,
+            OffsetDateTime reviewedAt,
+            String recordVersion,
+            ProvenanceSourceView source
+    ) {}
+    public record ProvenanceReviewResponse(
+            UUID quizId,
+            boolean reviewed,
+            OffsetDateTime reviewedAt,
+            boolean alreadyReviewed
+    ) {}
+
     public record DraftUpdate(@NotNull @PositiveOrZero Long version, @Valid @NotNull QuizInput quiz) {}
     public record PublishRequest(@NotNull @PositiveOrZero Long version) {}
-    public record OwnedQuiz(UUID id, String title, int part, boolean premium, long count, String status, long version) {}
+    public record OwnedQuiz(UUID id, String title, int part, boolean premium, long count, String status,
+                            long version, ProvenanceView provenance) {}
     public record DraftDetail(OwnedQuiz quiz, List<QuestionInput> questions) {}
 
     public record AdminQuiz(UUID id, String title, int part, boolean premium, long count, String status,
-                            long version, UUID ownerUserId) {}
+                            long version, UUID ownerUserId, ProvenanceStatus provenanceStatus) {}
     public record AdminQuizzes(List<AdminQuiz> quizzes, long total, int page, int size) {}
     public record AdminQuizDetail(AdminQuiz quiz, List<PublicQuestion> questions) {}
     public record VisibilityChange(@NotNull @PositiveOrZero Long version, @NotNull Boolean published) {}
@@ -253,32 +287,39 @@ public class QuizController {
 
     @GetMapping("/quizzes/mine")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<OwnedQuiz> mine(@RequestHeader(value = "Authorization", required = false) String bearer) {
+    public ResponseEntity<List<OwnedQuiz>> mine(@RequestHeader(value = "Authorization", required = false) String bearer) {
         var rows = quizzes.findByOwnerUserIdOrderByTitleAscQuizIdAsc(author(bearer));
         var counts = questionCounts(rows);
-        return rows.stream().map(quiz -> ownedView(quiz, counts.getOrDefault(quiz.quizId, 0L))).toList();
+        var provs = provenance.findQuizProvenanceByIds(rows.stream().map(q -> q.quizId).toList());
+        var body = rows.stream()
+                .map(quiz -> ownedView(quiz, counts.getOrDefault(quiz.quizId, 0L), provs.get(quiz.quizId)))
+                .toList();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
     @PostMapping("/quizzes/drafts")
     @Transactional
-    public DraftDetail createDraft(@RequestHeader(value = "Authorization", required = false) String bearer,
-                                   @Valid @RequestBody QuizInput input) {
+    public ResponseEntity<DraftDetail> createDraft(@RequestHeader(value = "Authorization", required = false) String bearer,
+                                                   @Valid @RequestBody QuizInput input) {
         var quiz = insert(author(bearer), input, false);
-        return draftView(quiz, questions.findInQuizOrder(quiz.quizId));
+        var body = draftView(quiz, questions.findInQuizOrder(quiz.quizId), null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
     @GetMapping("/quizzes/{id}/draft")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public DraftDetail readDraft(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id) {
+    public ResponseEntity<DraftDetail> readDraft(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id) {
         Quiz quiz = quizzes.findByQuizIdAndOwnerUserId(id, author(bearer)).orElseThrow(QuizController::notFound);
         requireDraft(quiz);
-        return draftView(quiz, questions.findInQuizOrder(id));
+        var prov = provenance.findQuizProvenance(id).orElse(null);
+        var body = draftView(quiz, questions.findInQuizOrder(id), prov);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
     @PutMapping("/quizzes/{id}/draft")
     @Transactional
-    public DraftDetail updateDraft(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id,
-                                   @Valid @RequestBody DraftUpdate update) {
+    public ResponseEntity<DraftDetail> updateDraft(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id,
+                                                   @Valid @RequestBody DraftUpdate update) {
         Quiz quiz = lockDraft(id, author(bearer), update.version());
         QuizInput input = update.quiz();
         quiz.title = input.title();
@@ -287,22 +328,64 @@ public class QuizController {
         quiz.version++;
         questions.deleteAllForQuiz(id);
         saveQuestions(id, input.part(), input.questions());
-        return draftView(quiz, questions.findInQuizOrder(id));
+        var prov = provenance.findQuizProvenance(id).orElse(null);
+        var body = draftView(quiz, questions.findInQuizOrder(id), prov);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
     @PostMapping("/quizzes/{id}/publish")
     @Transactional
-    public OwnedQuiz publish(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id,
-                             @Valid @RequestBody PublishRequest input) {
+    public ResponseEntity<OwnedQuiz> publish(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id,
+                                             @Valid @RequestBody PublishRequest input) {
         Quiz quiz = lockDraft(id, author(bearer), input.version());
         var rows = questions.findInQuizOrder(id);
-        requirePublishable(quiz.title, quiz.part, rows.stream().map(QuizController::editableQuestion).toList());
-        if (provenance.findByResource("QUIZ", id).filter(value -> value.reviewedAt() == null).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "PROVENANCE_REVIEW_REQUIRED");
-        }
+        var prov = requireReleasable(quiz, rows);
         quiz.published = true;
         quiz.version++;
-        return ownedView(quiz, rows.size());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ownedView(quiz, rows.size(), prov));
+    }
+
+    @PostMapping("/quizzes/{quizId}/provenance/review")
+    @Transactional
+    public ResponseEntity<ProvenanceReviewResponse> reviewProvenance(
+            @RequestHeader(value = "Authorization", required = false) String bearer,
+            @PathVariable UUID quizId,
+            @RequestBody(required = false) JsonNode body) {
+        UUID actorId = author(bearer);
+        Quiz quiz = quizzes.findForWriteByQuizIdAndOwnerUserId(quizId, actorId).orElseThrow(QuizController::notFound);
+        if (body == null || !body.isObject()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid review request body");
+        }
+        JsonNode ack = body.get("acknowledged");
+        if (ack == null || !ack.isBoolean() || !ack.asBoolean()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "acknowledged must be boolean true");
+        }
+        QuizProvenanceRecord prov = provenance.findQuizProvenance(quizId)
+                .orElseThrow(() -> new QuizConflictException(ConflictCode.PROVENANCE_NOT_APPLICABLE));
+        if (prov.reviewedAt() != null) {
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .body(new ProvenanceReviewResponse(quizId, true, prov.reviewedAt(), true));
+        }
+        if (!hasValidSourceProfile(prov)) {
+            log.warn("Provenance review rejected for quiz {} due to unavailable source profile {}", quizId, prov.provenanceSourceId());
+            throw new QuizConflictException(ConflictCode.PROVENANCE_SOURCE_UNAVAILABLE);
+        }
+        if (quiz.published) {
+            throw new QuizConflictException(ConflictCode.QUIZ_ALREADY_PUBLISHED);
+        }
+        int updated = provenance.markReviewedIfUnreviewed(quizId, actorId);
+        QuizProvenanceRecord latest = provenance.findQuizProvenance(quizId)
+                .orElseThrow(() -> new QuizConflictException(ConflictCode.PROVENANCE_NOT_APPLICABLE));
+        if (updated > 0) {
+            log.info("Provenance reviewed for quizId={} reviewedBy={}", quizId, actorId);
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .body(new ProvenanceReviewResponse(quizId, true, latest.reviewedAt(), false));
+        }
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new ProvenanceReviewResponse(quizId, true, latest.reviewedAt(), true));
     }
 
     // --- Admin Endpoints ---
@@ -322,9 +405,11 @@ public class QuizController {
         int size = 20;
         var result = quizzes.searchAdmin(q.trim(), status, part,
                 PageRequest.of(page, size, Sort.by("title", "quizId")));
-        var counts = questionCounts(result.getContent());
-        return new AdminQuizzes(result.getContent().stream()
-                .map(quiz -> adminView(quiz, counts.getOrDefault(quiz.quizId, 0L))).toList(),
+        var content = result.getContent();
+        var counts = questionCounts(content);
+        var provs = provenance.findQuizProvenanceByIds(content.stream().map(quiz -> quiz.quizId).toList());
+        return new AdminQuizzes(content.stream()
+                .map(quiz -> adminView(quiz, counts.getOrDefault(quiz.quizId, 0L), provs.get(quiz.quizId))).toList(),
                 result.getTotalElements(), page, size);
     }
 
@@ -335,7 +420,8 @@ public class QuizController {
         requireAdmin(bearer);
         Quiz quiz = quizzes.findById(id).orElseThrow(QuizController::notFound);
         var rows = questions.findInQuizOrder(id);
-        return new AdminQuizDetail(adminView(quiz, rows.size()), rows.stream()
+        var prov = provenance.findQuizProvenance(id).orElse(null);
+        return new AdminQuizDetail(adminView(quiz, rows.size(), prov), rows.stream()
                 .map(this::toPublicQuestion).toList());
     }
 
@@ -345,13 +431,20 @@ public class QuizController {
                                    @PathVariable UUID id,
                                    @Valid @RequestBody VisibilityChange change) {
         requireAdmin(bearer);
-        Quiz quiz = quizzes.findById(id).orElseThrow(QuizController::notFound);
+        Quiz quiz = quizzes.lockAdmin(id).orElseThrow(QuizController::notFound);
         if (quiz.version != change.version()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+            throw new QuizConflictException(ConflictCode.VERSION_CONFLICT);
+        }
+        QuizProvenanceRecord prov;
+        if (change.published() && !quiz.published) {
+            var rows = questions.findInQuizOrder(id);
+            prov = requireReleasable(quiz, rows);
+        } else {
+            prov = provenance.findQuizProvenance(id).orElse(null);
         }
         quiz.published = change.published();
         quiz.version++;
-        return adminView(quiz, questions.countByQuizId(id));
+        return adminView(quiz, questions.countByQuizId(id), prov);
     }
 
     // --- Helper Validation & Mapping Methods ---
@@ -363,12 +456,27 @@ public class QuizController {
     private Quiz lockDraft(UUID id, UUID owner, long expectedVersion) {
         Quiz quiz = quizzes.findForWriteByQuizIdAndOwnerUserId(id, owner).orElseThrow(QuizController::notFound);
         requireDraft(quiz);
-        if (quiz.version != expectedVersion) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        if (quiz.version != expectedVersion) throw new QuizConflictException(ConflictCode.VERSION_CONFLICT);
         return quiz;
     }
 
     private static void requireDraft(Quiz quiz) {
-        if (quiz.published) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        if (quiz.published) throw new QuizConflictException(ConflictCode.QUIZ_ALREADY_PUBLISHED);
+    }
+
+    private QuizProvenanceRecord requireReleasable(Quiz quiz, List<QuizQuestion> rows) {
+        requirePublishable(quiz.title, quiz.part, rows.stream().map(QuizController::editableQuestion).toList());
+        QuizProvenanceRecord prov = provenance.findQuizProvenance(quiz.quizId).orElse(null);
+        if (prov != null) {
+            if (!hasValidSourceProfile(prov)) {
+                log.warn("Release blocked for quiz {} due to unavailable source profile {}", quiz.quizId, prov.provenanceSourceId());
+                throw new QuizConflictException(ConflictCode.PROVENANCE_SOURCE_UNAVAILABLE);
+            }
+            if (prov.reviewedAt() == null) {
+                throw new QuizConflictException(ConflictCode.PROVENANCE_REVIEW_REQUIRED);
+            }
+        }
+        return prov;
     }
 
     private static void requirePublishable(String title, int part, List<QuestionInput> rows) {
@@ -475,13 +583,74 @@ public class QuizController {
         return new QuizView(quiz.quizId, quiz.title, quiz.part, quiz.premium, count);
     }
 
-    private static OwnedQuiz ownedView(Quiz quiz, long count) {
+    private static OwnedQuiz ownedView(Quiz quiz, long count, QuizProvenanceRecord prov) {
         return new OwnedQuiz(quiz.quizId, quiz.title, quiz.part, quiz.premium, count,
-                quiz.published ? "PUBLISHED" : "DRAFT", quiz.version);
+                quiz.published ? "PUBLISHED" : "DRAFT", quiz.version, toProvenanceView(prov));
     }
 
-    private static DraftDetail draftView(Quiz quiz, List<QuizQuestion> rows) {
-        return new DraftDetail(ownedView(quiz, rows.size()), rows.stream().map(QuizController::editableQuestion).toList());
+    private static DraftDetail draftView(Quiz quiz, List<QuizQuestion> rows, QuizProvenanceRecord prov) {
+        return new DraftDetail(ownedView(quiz, rows.size(), prov), rows.stream().map(QuizController::editableQuestion).toList());
+    }
+
+    private static boolean hasValidSourceProfile(QuizProvenanceRecord prov) {
+        return prov != null
+                && prov.joinedSourceId() != null && !prov.joinedSourceId().isBlank()
+                && prov.revision() != null && !prov.revision().isBlank()
+                && prov.kind() != null && !prov.kind().isBlank()
+                && prov.licenseSpdx() != null && !prov.licenseSpdx().isBlank()
+                && prov.licenseTextSha256() != null && SHA256_HEX.matcher(prov.licenseTextSha256()).matches()
+                && prov.approvedAt() != null;
+    }
+
+    private static ProvenanceView toProvenanceView(QuizProvenanceRecord prov) {
+        if (prov == null) {
+            return null;
+        }
+        ProvenanceSourceView source = hasValidSourceProfile(prov) ? toSourceView(prov) : null;
+        boolean reviewRequired = prov.reviewedAt() == null || source == null;
+        return new ProvenanceView(reviewRequired, prov.reviewedAt(), recordVersion(prov), source);
+    }
+
+    private static ProvenanceSourceView toSourceView(QuizProvenanceRecord prov) {
+        String fullSourceId = prov.joinedSourceId();
+        int at = fullSourceId.indexOf('@');
+        String displaySourceId = at > 0 ? fullSourceId.substring(0, at) : fullSourceId;
+        Boolean attributionRequired = switch (prov.attribution()) {
+            case "REQUIRED" -> Boolean.TRUE;
+            case "NONE" -> Boolean.FALSE;
+            case null, default -> null;
+        };
+        return new ProvenanceSourceView(
+                displaySourceId,
+                prov.revision(),
+                prov.kind(),
+                prov.licenseSpdx(),
+                prov.licenseTextSha256(),
+                attributionRequired,
+                prov.approvedAt()
+        );
+    }
+
+    // Short 12-hex change-detection token for client cache comparison only; not a verification mechanism.
+    private static String recordVersion(QuizProvenanceRecord prov) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            String input = prov.provenanceSourceId() + "|" + prov.contentHash();
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, 12);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    private static ProvenanceStatus toProvenanceStatus(QuizProvenanceRecord prov) {
+        if (prov == null) {
+            return ProvenanceStatus.NONE;
+        }
+        if (prov.reviewedAt() == null || !hasValidSourceProfile(prov)) {
+            return ProvenanceStatus.REVIEW_REQUIRED;
+        }
+        return ProvenanceStatus.REVIEWED;
     }
 
     private static QuestionInput editableQuestion(QuizQuestion q) {
@@ -514,8 +683,8 @@ public class QuizController {
         return counts;
     }
 
-    private AdminQuiz adminView(Quiz q, long count) {
+    private AdminQuiz adminView(Quiz q, long count, QuizProvenanceRecord prov) {
         return new AdminQuiz(q.quizId, q.title, q.part, q.premium, count,
-                q.published ? "PUBLISHED" : "DRAFT", q.version, q.ownerUserId);
+                q.published ? "PUBLISHED" : "DRAFT", q.version, q.ownerUserId, toProvenanceStatus(prov));
     }
 }
