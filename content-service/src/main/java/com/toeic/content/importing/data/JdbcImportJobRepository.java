@@ -36,6 +36,7 @@ public class JdbcImportJobRepository {
             created_at, updated_at, expires_at, version
             """;
 
+    private static final int IN_CLAUSE_BATCH_SIZE = 1000;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final TransactionTemplate readOnlyTx;
@@ -562,24 +563,33 @@ public class JdbcImportJobRepository {
         if (candidateIds == null || candidateIds.isEmpty()) {
             return Set.of();
         }
-        String placeholders = String.join(", ", Collections.nCopies(candidateIds.size(), "?"));
-        String sql = "SELECT import_id FROM import_jobs WHERE import_id IN (" + placeholders + ") "
-                + "AND state IN ('DUPLICATE', 'FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'COMMITTED')";
-        List<UUID> found = jdbc.queryForList(sql, UUID.class, candidateIds.toArray());
-        return new HashSet<>(found);
+        List<UUID> idList = candidateIds instanceof List<UUID> list ? list : new ArrayList<>(candidateIds);
+        Set<UUID> result = new HashSet<>();
+        for (int i = 0; i < idList.size(); i += IN_CLAUSE_BATCH_SIZE) {
+            List<UUID> batch = idList.subList(i, Math.min(i + IN_CLAUSE_BATCH_SIZE, idList.size()));
+            String placeholders = String.join(", ", Collections.nCopies(batch.size(), "?"));
+            String sql = "SELECT import_id FROM import_jobs WHERE import_id IN (" + placeholders + ") "
+                    + "AND state IN ('DUPLICATE', 'FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'COMMITTED')";
+            result.addAll(jdbc.queryForList(sql, UUID.class, batch.toArray()));
+        }
+        return result;
     }
 
     public Map<UUID, ImportJobState> findJobStatesByIds(Collection<UUID> candidateIds) {
         if (candidateIds == null || candidateIds.isEmpty()) {
             return Map.of();
         }
+        List<UUID> idList = candidateIds instanceof List<UUID> list ? list : new ArrayList<>(candidateIds);
         return readOnlyTx.execute(status -> {
-            String placeholders = String.join(", ", Collections.nCopies(candidateIds.size(), "?"));
-            String sql = "SELECT import_id, state FROM import_jobs WHERE import_id IN (" + placeholders + ")";
             Map<UUID, ImportJobState> states = new HashMap<>();
-            jdbc.query(sql, rs -> {
-                states.put(rs.getObject("import_id", UUID.class), ImportJobState.valueOf(rs.getString("state")));
-            }, candidateIds.toArray());
+            for (int i = 0; i < idList.size(); i += IN_CLAUSE_BATCH_SIZE) {
+                List<UUID> batch = idList.subList(i, Math.min(i + IN_CLAUSE_BATCH_SIZE, idList.size()));
+                String placeholders = String.join(", ", Collections.nCopies(batch.size(), "?"));
+                String sql = "SELECT import_id, state FROM import_jobs WHERE import_id IN (" + placeholders + ")";
+                jdbc.query(sql, rs -> {
+                    states.put(rs.getObject("import_id", UUID.class), ImportJobState.valueOf(rs.getString("state")));
+                }, batch.toArray());
+            }
             return Map.copyOf(states);
         });
     }

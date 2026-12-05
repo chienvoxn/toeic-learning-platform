@@ -544,6 +544,43 @@ class ExamImportRecoveryIntegrationTest {
         assertThat(Files.exists(strayFile)).isTrue();
     }
 
+    @Test
+    void findJobStatesByIdsAndTerminalIdsHandleMoreThan65535UuidsWithoutExceedingPgLimit() {
+        UUID validatedJob = UUID.randomUUID();
+        UUID committedJob = UUID.randomUUID();
+        String sha = "e".repeat(64);
+        jdbcTemplate.update("""
+                INSERT INTO import_jobs (import_id, kind, owner_user_id, state, package_sha256, package_bytes, expires_at)
+                VALUES (?, 'EXAM', ?, 'VALIDATED', ?, 10, now() + interval '1 hour'),
+                       (?, 'EXAM', ?, 'COMMITTED', ?, 10, now() + interval '1 hour')
+                """, validatedJob, UUID.randomUUID(), sha, committedJob, UUID.randomUUID(), sha);
+
+        // Build 70,000 UUIDs (> pgJDBC 65,535 bind parameter limit), placing real IDs at start and tail.
+        List<UUID> ids = new java.util.ArrayList<>(70_000);
+        ids.add(validatedJob);
+        for (int i = 0; i < 69_998; i++) {
+            ids.add(UUID.randomUUID());
+        }
+        ids.add(committedJob);
+
+        var states = jobs.findJobStatesByIds(ids);
+        assertThat(states).containsEntry(validatedJob, ImportJobState.VALIDATED);
+        assertThat(states).containsEntry(committedJob, ImportJobState.COMMITTED);
+        assertThat(states).hasSize(2);
+
+        var terminalIds = jobs.findTerminalJobIds(ids);
+        assertThat(terminalIds).containsExactly(committedJob);
+
+        // Exact batch boundary checks (1000 and 1001).
+        List<UUID> boundary1000 = new java.util.ArrayList<>(ids.subList(0, 999));
+        boundary1000.add(committedJob);
+        assertThat(jobs.findJobStatesByIds(boundary1000)).hasSize(2);
+
+        List<UUID> boundary1001 = new java.util.ArrayList<>(boundary1000);
+        boundary1001.add(UUID.randomUUID());
+        assertThat(jobs.findJobStatesByIds(boundary1001)).hasSize(2);
+    }
+
     private List<Integer> domainCounts() {
         return List.of("toeic_quizzes", "toeic_questions", "content_provenance", "import_job_results").stream()
                 .map(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Integer.class))

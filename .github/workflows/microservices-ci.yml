@@ -122,7 +122,7 @@ jobs:
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportDisabledIntegrationTest.txt" "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportControllerIntegrationTest.txt" "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCancelIntegrationTest.txt" "Tests run: 18, Failures: 0, Errors: 0, Skipped: 0"
-          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamImportRecoveryIntegrationTest.txt" "Tests run: 23, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamImportRecoveryIntegrationTest.txt" "Tests run: 24, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCommitIntegrationTest.txt" "Tests run: 13, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportFailClosedIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportProductionWiringIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"

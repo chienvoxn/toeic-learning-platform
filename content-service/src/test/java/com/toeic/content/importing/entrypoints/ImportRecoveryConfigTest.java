@@ -114,4 +114,27 @@ class ImportRecoveryConfigTest {
         verify(repo, times(3)).findJobStatesByIds(batchCaptor.capture());
         assertThat(batchCaptor.getAllValues()).allSatisfy(batch -> assertThat(batch.size()).isLessThanOrEqualTo(100));
     }
+
+    @Test
+    void reconcilerContinuesAndRecordsAnomalyWhenOneBatchLookupFails(@TempDir Path stagingRoot) throws Exception {
+        for (int i = 0; i < 150; i++) {
+            Files.createDirectory(stagingRoot.resolve(UUID.randomUUID().toString()));
+        }
+        JdbcImportJobRepository repo = mock(JdbcImportJobRepository.class);
+        when(repo.findJobStatesByIds(anyCollection()))
+                .thenThrow(new RuntimeException("Simulated batch failure"))
+                .thenReturn(Map.of());
+        UUID expiredJob = UUID.randomUUID();
+        when(repo.findExpiredCommittingJobIds()).thenReturn(List.of(expiredJob));
+        when(repo.findCommittedJobsMissingOutputsOrProvenance()).thenReturn(List.of());
+        when(repo.findUnreferencedMovedLedger()).thenReturn(List.of());
+
+        var reconciler = new ExamImportReconciler(repo, stagingRoot, Clock.systemUTC());
+        var report = reconciler.reconcile();
+
+        assertThat(report.orphanStaging())
+                .anyMatch(e -> "BATCH_LOOKUP_FAILED".equals(e.reason()))
+                .anyMatch(e -> "MISSING_JOB".equals(e.reason()));
+        assertThat(report.expiredLeaseCommitting()).containsExactly(expiredJob);
+    }
 }

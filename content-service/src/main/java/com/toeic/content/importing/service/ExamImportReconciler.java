@@ -114,8 +114,16 @@ public class ExamImportReconciler {
             return anomalies;
         }
         for (int i = 0; i < validIds.size(); i += batchSize) {
-            List<UUID> batch = validIds.subList(i, Math.min(i + batchSize, validIds.size()));
-            Map<UUID, ImportJobState> states = repository.findJobStatesByIds(batch);
+            int end = Math.min(i + batchSize, validIds.size());
+            List<UUID> batch = validIds.subList(i, end);
+            Map<UUID, ImportJobState> states;
+            try {
+                states = repository.findJobStatesByIds(batch);
+            } catch (RuntimeException ex) {
+                log.warn("Reconcile staging batch lookup failed for range [{}, {}): {}", i, end, ex.getMessage());
+                anomalies.add(new OrphanStagingEntry("batch-" + i + "-" + end, null, "BATCH_LOOKUP_FAILED"));
+                continue;
+            }
             for (UUID id : batch) {
                 ImportJobState state = states.get(id);
                 if (state == null) {
