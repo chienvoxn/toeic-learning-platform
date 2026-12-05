@@ -10,8 +10,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.dao.DuplicateKeyException;
@@ -29,12 +36,16 @@ public class JdbcImportJobRepository {
             created_at, updated_at, expires_at, version
             """;
 
+    private static final int IN_CLAUSE_BATCH_SIZE = 1000;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    private final TransactionTemplate readOnlyTx;
 
     public JdbcImportJobRepository(JdbcTemplate jdbc, PlatformTransactionManager txManager) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txManager);
+        this.readOnlyTx = new TransactionTemplate(txManager);
+        this.readOnlyTx.setReadOnly(true);
     }
 
     public sealed interface CreateJobResult permits CreateJobResult.Created, CreateJobResult.ActiveLimit {
@@ -289,7 +300,11 @@ public class JdbcImportJobRepository {
                 UPDATE import_jobs
                 SET lease_expires_at = now() + (? * interval '1 second'),
                     updated_at = now()
-                WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
+                WHERE import_id = ?
+                  AND state = 'COMMITTING'
+                  AND fence_token = ?
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at > clock_timestamp()
                 """, leaseSeconds, importId, fenceToken);
         return updated == 1;
     }
@@ -452,6 +467,182 @@ public class JdbcImportJobRepository {
         return jdbc.query("SELECT " + SELECT_JOB_COLUMNS
                         + " FROM import_jobs WHERE import_id = ? AND owner_user_id = ? AND kind = 'EXAM'",
                 JdbcImportJobRepository::mapJob, importId, ownerUserId).stream().findFirst();
+    }
+
+    public record UnreferencedLedgerItem(UUID importId, String ref, String finalName) {}
+
+    public int takeOverExpiredCommitsBatch(int limit) {
+        if (limit <= 0) {
+            return 0;
+        }
+        Integer count = tx.execute(status -> {
+            List<UUID> expiredIds = jdbc.queryForList("""
+                    SELECT import_id
+                    FROM import_jobs
+                    WHERE state = 'COMMITTING'
+                      AND lease_expires_at IS NOT NULL
+                      AND lease_expires_at < now()
+                    ORDER BY lease_expires_at
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT ?
+                    """, UUID.class, limit);
+            int takenOver = 0;
+            for (UUID importId : expiredIds) {
+                int updated = jdbc.update("""
+                        UPDATE import_jobs
+                        SET state = 'FAILED_COMMIT',
+                            fence_token = fence_token + 1,
+                            version = version + 1,
+                            updated_at = now()
+                        WHERE import_id = ?
+                          AND state = 'COMMITTING'
+                          AND lease_expires_at IS NOT NULL
+                          AND lease_expires_at < now()
+                        """, importId);
+                if (updated == 1) {
+                    jdbc.update("UPDATE import_slots SET import_id = NULL WHERE import_id = ?", importId);
+                    takenOver++;
+                }
+            }
+            return takenOver;
+        });
+        return count == null ? 0 : count;
+    }
+
+    public List<UUID> expireJobsBatch(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        List<UUID> expired = tx.execute(status -> {
+            List<ImportJobRecord> candidates = jdbc.query("""
+                    SELECT\s""" + SELECT_JOB_COLUMNS + """
+                    FROM import_jobs
+                    WHERE state IN ('UPLOADING', 'UPLOADED', 'VALIDATING', 'VALIDATED', 'FAILED_COMMIT')
+                      AND expires_at < now()
+                    ORDER BY expires_at
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT ?
+                    """, JdbcImportJobRepository::mapJob, limit);
+            List<UUID> transitioned = new ArrayList<>();
+            for (ImportJobRecord job : candidates) {
+                if (job.state() == ImportJobState.FAILED_COMMIT) {
+                    jdbc.update("""
+                            UPDATE import_media_ledger
+                            SET state = 'ABANDONED'
+                            WHERE import_id = ? AND state IN ('PLANNED', 'MOVED')
+                            """, job.importId());
+                }
+                int updated = jdbc.update("""
+                        UPDATE import_jobs
+                        SET state = 'EXPIRED',
+                            version = version + 1,
+                            updated_at = now()
+                        WHERE import_id = ? AND state = ? AND version = ?
+                        """, job.importId(), job.state().name(), job.version());
+                if (updated == 1) {
+                    jdbc.update("UPDATE import_slots SET import_id = NULL WHERE import_id = ?", job.importId());
+                    transitioned.add(job.importId());
+                }
+            }
+            return List.copyOf(transitioned);
+        });
+        return expired == null ? List.of() : expired;
+    }
+
+    public int releaseOrphanedSlots() {
+        return jdbc.update("""
+                UPDATE import_slots AS s
+                SET import_id = NULL
+                FROM import_jobs AS j
+                WHERE s.import_id = j.import_id
+                  AND j.state NOT IN ('UPLOADING', 'UPLOADED', 'VALIDATING', 'COMMITTING')
+                """);
+    }
+
+    public Set<UUID> findTerminalJobIds(Collection<UUID> candidateIds) {
+        if (candidateIds == null || candidateIds.isEmpty()) {
+            return Set.of();
+        }
+        List<UUID> idList = candidateIds instanceof List<UUID> list ? list : new ArrayList<>(candidateIds);
+        Set<UUID> result = new HashSet<>();
+        for (int i = 0; i < idList.size(); i += IN_CLAUSE_BATCH_SIZE) {
+            List<UUID> batch = idList.subList(i, Math.min(i + IN_CLAUSE_BATCH_SIZE, idList.size()));
+            String placeholders = String.join(", ", Collections.nCopies(batch.size(), "?"));
+            String sql = "SELECT import_id FROM import_jobs WHERE import_id IN (" + placeholders + ") "
+                    + "AND state IN ('DUPLICATE', 'FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED', 'COMMITTED')";
+            result.addAll(jdbc.queryForList(sql, UUID.class, batch.toArray()));
+        }
+        return result;
+    }
+
+    public Map<UUID, ImportJobState> findJobStatesByIds(Collection<UUID> candidateIds) {
+        if (candidateIds == null || candidateIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> idList = candidateIds instanceof List<UUID> list ? list : new ArrayList<>(candidateIds);
+        return readOnlyTx.execute(status -> {
+            Map<UUID, ImportJobState> states = new HashMap<>();
+            for (int i = 0; i < idList.size(); i += IN_CLAUSE_BATCH_SIZE) {
+                List<UUID> batch = idList.subList(i, Math.min(i + IN_CLAUSE_BATCH_SIZE, idList.size()));
+                String placeholders = String.join(", ", Collections.nCopies(batch.size(), "?"));
+                String sql = "SELECT import_id, state FROM import_jobs WHERE import_id IN (" + placeholders + ")";
+                jdbc.query(sql, rs -> {
+                    states.put(rs.getObject("import_id", UUID.class), ImportJobState.valueOf(rs.getString("state")));
+                }, batch.toArray());
+            }
+            return Map.copyOf(states);
+        });
+    }
+
+    public List<UUID> findExpiredCommittingJobIds() {
+        return readOnlyTx.execute(status -> jdbc.queryForList("""
+                SELECT import_id
+                FROM import_jobs
+                WHERE state = 'COMMITTING'
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at < now()
+                ORDER BY lease_expires_at
+                """, UUID.class));
+    }
+
+    public List<UUID> findCommittedJobsMissingOutputsOrProvenance() {
+        return readOnlyTx.execute(status -> jdbc.queryForList("""
+                SELECT j.import_id
+                FROM import_jobs j
+                WHERE j.state = 'COMMITTED'
+                  AND (
+                    NOT EXISTS (SELECT 1 FROM import_job_results r WHERE r.import_id = j.import_id)
+                    OR EXISTS (
+                      SELECT 1 FROM import_job_results r
+                      WHERE r.import_id = j.import_id
+                        AND r.state = 'ACTIVE'
+                        AND r.result_kind = 'QUIZ'
+                        AND (
+                          NOT EXISTS (SELECT 1 FROM toeic_quizzes q WHERE q.quiz_id = r.result_id)
+                          OR NOT EXISTS (
+                            SELECT 1 FROM content_provenance p
+                            WHERE p.resource_type = 'QUIZ' AND p.resource_id = r.result_id
+                          )
+                        )
+                    )
+                  )
+                ORDER BY j.created_at
+                """, UUID.class));
+    }
+
+    public List<UnreferencedLedgerItem> findUnreferencedMovedLedger() {
+        return readOnlyTx.execute(status -> jdbc.query("""
+                SELECT l.import_id, l.ref, l.final_name
+                FROM import_media_ledger l
+                JOIN import_jobs j ON j.import_id = l.import_id
+                WHERE l.state = 'MOVED'
+                  AND j.state NOT IN ('COMMITTING', 'FAILED_COMMIT')
+                ORDER BY l.import_id, l.ref
+                """,
+                (rs, rowNum) -> new UnreferencedLedgerItem(
+                        rs.getObject("import_id", UUID.class),
+                        rs.getString("ref"),
+                        rs.getString("final_name"))));
     }
 
     // UPDATE has no ON CONFLICT clause. Recover only the expected index violation,

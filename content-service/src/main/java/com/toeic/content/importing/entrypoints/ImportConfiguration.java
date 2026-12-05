@@ -9,8 +9,10 @@ import com.toeic.content.importing.core.SafeZipReader;
 import com.toeic.content.importing.data.JdbcImportJobRepository;
 import com.toeic.content.importing.examschema.ExamPackageValidator;
 import com.toeic.content.importing.examschema.ExamValidationLimits;
-import com.toeic.content.importing.service.ExamImportService;
 import com.toeic.content.importing.service.ExamImportCancellation;
+import com.toeic.content.importing.service.ExamImportReconciler;
+import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ExamImportSweeper;
 import com.toeic.content.importing.service.ExamCommitWriter;
 import com.toeic.content.importing.service.ImportLimitsConfig;
 import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
@@ -34,9 +36,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
+@EnableScheduling
 @EnableConfigurationProperties(ImportProperties.class)
 public class ImportConfiguration {
     private static final Logger log = LoggerFactory.getLogger(ImportConfiguration.class);
@@ -88,6 +92,38 @@ public class ImportConfiguration {
     }
 
     @Bean
+    public ExamImportSweeper examImportSweeper(
+            ImportProperties properties,
+            JdbcImportJobRepository repository) {
+        return new ExamImportSweeper(repository, resolveOptionalStagingRoot(properties));
+    }
+
+    @Bean
+    public ExamImportReconciler examImportReconciler(
+            ImportProperties properties,
+            JdbcImportJobRepository repository) {
+        return new ExamImportReconciler(repository, resolveOptionalStagingRoot(properties), Clock.systemUTC());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "import.exam.sweeper-enabled", havingValue = "true", matchIfMissing = true)
+    public ExamImportRecoveryScheduler examImportRecoveryScheduler(
+            ImportProperties properties,
+            ExamImportSweeper sweeper,
+            ExamImportReconciler reconciler) {
+        properties.validateRecoveryConfig();
+        return new ExamImportRecoveryScheduler(sweeper, reconciler);
+    }
+
+    private static Path resolveOptionalStagingRoot(ImportProperties properties) {
+        String dir = properties.getStagingDir();
+        if (dir == null || dir.isBlank()) {
+            return null;
+        }
+        return Path.of(dir).toAbsolutePath().normalize();
+    }
+
+    @Bean(destroyMethod = "close")
     @ConditionalOnProperty(name = "import.exam.enabled", havingValue = "true")
     public ExamImportService examImportService(
             ImportProperties properties,

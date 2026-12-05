@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ExamCommitWriter {
     record Draft(OwnerPreviewView.QuizInfo quiz, List<OwnerPreviewView.PreviewQuestion> questions) {}
     static final class SourceChanged extends RuntimeException {}
+    static final class LeaseLostException extends RuntimeException {}
 
     private final JdbcImportJobRepository jobs;
     private final QuizWriter quizzes;
@@ -44,7 +46,16 @@ public class ExamCommitWriter {
 
     List<ResultRef> write(ImportJobRecord job, long fence, List<Draft> drafts,
                           SourceApprovalEntry source, String transforms, Consumer<String> fault) {
+        return write(job, fence, drafts, source, transforms, fault, () -> false);
+    }
+
+    List<ResultRef> write(ImportJobRecord job, long fence, List<Draft> drafts,
+                          SourceApprovalEntry source, String transforms, Consumer<String> fault,
+                          BooleanSupplier leaseLost) {
         return transaction.execute(status -> {
+            if (leaseLost.getAsBoolean()) {
+                throw new LeaseLostException();
+            }
             var approved = sources.lockBySourceId(source.compositeSourceId())
                     .filter(row -> source.revision().equals(row.revision())
                             && source.kind().name().equals(row.kind())
@@ -72,6 +83,9 @@ public class ExamCommitWriter {
                 refs.add(new ResultRef(position, "QUIZ", quiz.quizId, quiz.title, "DRAFT", "ACTIVE"));
             }
             fault.accept("before_complete_commit");
+            if (leaseLost.getAsBoolean()) {
+                throw new LeaseLostException();
+            }
             if (!jobs.completeCommit(job.importId(), fence)) {
                 throw new IllegalStateException("Commit fence or lease lost");
             }

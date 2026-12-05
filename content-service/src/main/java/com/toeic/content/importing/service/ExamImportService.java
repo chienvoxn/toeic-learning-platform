@@ -45,13 +45,22 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-public class ExamImportService {
+public class ExamImportService implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(ExamImportService.class);
 
     interface FaultHook {
         FaultHook NOOP = step -> {};
@@ -70,6 +79,7 @@ public class ExamImportService {
     private final ObjectMapper objectMapper;
     private final ExamCommitWriter commitWriter;
     private final int leaseSeconds;
+    private final ScheduledExecutorService leaseRenewalExecutor;
     private volatile FaultHook faultHook = FaultHook.NOOP;
 
     public ExamImportService(
@@ -103,6 +113,16 @@ public class ExamImportService {
         this.objectMapper = JsonMapper.builder().build();
         this.commitWriter = commitWriter;
         this.leaseSeconds = leaseSeconds;
+        this.leaseRenewalExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "exam-import-lease-renewer");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    @Override
+    public void close() {
+        leaseRenewalExecutor.shutdownNow();
     }
 
     void setFaultHook(FaultHook faultHook) {
@@ -328,11 +348,19 @@ public class ExamImportService {
 
     private CommitResult commitAcquired(ImportJobRecord job, long fence) {
         List<ResultRef> refs;
+        AtomicBoolean leaseLost = new AtomicBoolean(false);
+        ScheduledFuture<?> renewalFuture = startLeaseRenewal(job.importId(), fence, leaseLost);
         try {
             faultHook.beforeStep("after_acquire_commit");
+            if (leaseLost.get()) {
+                throw new ExamCommitWriter.LeaseLostException();
+            }
             Map<String, byte[]> files = verifiedCommitFiles(job);
             if (files == null) {
                 return failCommit(job, fence, ImportFailureCode.IMPORT_CHECKSUM_MISMATCH);
+            }
+            if (leaseLost.get()) {
+                throw new ExamCommitWriter.LeaseLostException();
             }
             ExamValidationReport report = packageValidator.validate(files, limits.examValidationLimits());
             SourceMatchResult source = matchSource(report.source());
@@ -349,8 +377,14 @@ public class ExamImportService {
             if (drafts.isEmpty()) {
                 return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
             }
+            faultHook.beforeStep("before_c2");
+            if (leaseLost.get()) {
+                throw new ExamCommitWriter.LeaseLostException();
+            }
             refs = commitWriter.write(job, fence, drafts, source.resolvedEntry(),
-                    transforms.isEmpty() ? "[]" : transforms, faultHook::beforeStep);
+                    transforms.isEmpty() ? "[]" : transforms, faultHook::beforeStep, leaseLost::get);
+        } catch (ExamCommitWriter.LeaseLostException ex) {
+            return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
         } catch (ExamCommitWriter.SourceChanged ex) {
             return failCommit(job, fence, ImportFailureCode.SOURCE_MISMATCH);
         } catch (DataIntegrityViolationException ex) {
@@ -359,6 +393,10 @@ public class ExamImportService {
             return failCommit(job, fence, ImportFailureCode.DEPENDENCY_UNAVAILABLE);
         } catch (IOException | RuntimeException ex) {
             return failCommit(job, fence, ImportFailureCode.IMPORT_COMMIT_FAILED);
+        } finally {
+            if (renewalFuture != null) {
+                renewalFuture.cancel(false);
+            }
         }
         try {
             faultHook.beforeStep("after_commit_before_cleanup");
@@ -367,6 +405,29 @@ public class ExamImportService {
             // C2 has committed. Staging can be recovered independently.
         }
         return new CommitResult.Committed(job.importId(), refs);
+    }
+
+    private ScheduledFuture<?> startLeaseRenewal(UUID importId, long fence, AtomicBoolean leaseLost) {
+        if (leaseSeconds <= 0 || leaseRenewalExecutor.isShutdown()) {
+            return null;
+        }
+        long periodMs = Math.max(50L, (leaseSeconds * 1000L) / 3L);
+        AtomicReference<ScheduledFuture<?>> self = new AtomicReference<>();
+        ScheduledFuture<?> future = leaseRenewalExecutor.scheduleAtFixedRate(() -> {
+            try {
+                if (!repository.renewLease(importId, fence, leaseSeconds)) {
+                    leaseLost.set(true);
+                    ScheduledFuture<?> scheduled = self.get();
+                    if (scheduled != null) {
+                        scheduled.cancel(false);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                log.warn("Lease renewal error for import {} fence {}: {}", importId, fence, ex.getMessage());
+            }
+        }, periodMs, periodMs, TimeUnit.MILLISECONDS);
+        self.set(future);
+        return future;
     }
 
     private CommitResult failCommit(ImportJobRecord job, long fence, ImportFailureCode code) {
