@@ -448,6 +448,12 @@ public class JdbcImportJobRepository {
                 JdbcImportJobRepository::mapJob, importId).stream().findFirst();
     }
 
+    public Optional<ImportJobRecord> findOwnedExam(UUID ownerUserId, UUID importId) {
+        return jdbc.query("SELECT " + SELECT_JOB_COLUMNS
+                        + " FROM import_jobs WHERE import_id = ? AND owner_user_id = ? AND kind = 'EXAM'",
+                JdbcImportJobRepository::mapJob, importId, ownerUserId).stream().findFirst();
+    }
+
     // UPDATE has no ON CONFLICT clause. Recover only the expected index violation,
     // using the transaction-bound JDBC connection even when the caller owns the transaction.
     // A null result represents that conflict; an empty RETURNING result represents a CAS miss.

@@ -1,5 +1,7 @@
 package com.toeic.content.importing.entrypoints;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,12 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.toeic.content.adapters.security.TokenService;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -25,6 +31,9 @@ import org.springframework.web.context.WebApplicationContext;
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = ".+")
 class ImportDisabledIntegrationTest {
 
+    @TempDir
+    static Path staging;
+
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv().getOrDefault("DB_URL", "jdbc:postgresql://localhost:55433/content_db"));
@@ -33,6 +42,7 @@ class ImportDisabledIntegrationTest {
         registry.add("auth.jwt-secret", () -> "test-jwt-secret-at-least-32-characters-long");
         registry.add("services.internal-key", () -> "test-internal-key");
         registry.add("import.exam.enabled", () -> "false");
+        registry.add("import.exam.staging-dir", () -> staging.toString());
     }
 
     @Autowired
@@ -40,6 +50,31 @@ class ImportDisabledIntegrationTest {
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void existingJobCanBeCancelledWhenDisabled() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO import_jobs
+                    (import_id, kind, owner_user_id, state, package_sha256, package_bytes, expires_at)
+                VALUES (?, 'EXAM', ?, 'VALIDATED', repeat('a', 64), 1, now() + interval '1 hour')
+                """, id, owner);
+        Path directory = Files.createDirectory(staging.resolve(id.toString()));
+        Files.writeString(directory.resolve("package.zip"), "staged");
+
+        MockMvcBuilders.webAppContextSetup(wac).build()
+                .perform(delete("/ms/v1/contents/imports/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenService.issue(owner, "TEACHER")))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT state FROM import_jobs WHERE import_id = ?", String.class, id))
+                .isEqualTo("CANCELLED");
+        assertThat(directory).doesNotExist();
+    }
 
     @Test
     void whenDisabled_endpointsReturn401Then404ImportDisabled() throws Exception {

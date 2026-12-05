@@ -37,7 +37,7 @@ public final class StagingStore {
         this.root = root.toAbsolutePath().normalize();
         this.maxPackageBytes = maxPackageBytes;
         this.minFreeBytes = minFreeBytes;
-        verifyDirectory(this.root);
+        verifyDirectory(this.root, this.root);
     }
 
     public record StagedPackage(Path path, long bytes, String sha256) {
@@ -47,7 +47,7 @@ public final class StagingStore {
         UUID id = parseId(importId);
         synchronized (LOCKS[id.hashCode() & (LOCKS.length - 1)]) {
             Path directory = root.resolve(id.toString());
-            verifyDirectory(root);
+            verifyDirectory(root, root);
             try {
                 if (Files.getFileStore(root).getUsableSpace() < minFreeBytes) {
                     throw failure(INSUFFICIENT_STORAGE);
@@ -62,7 +62,7 @@ public final class StagingStore {
             }
 
             try {
-                verifyDirectory(directory);
+                verifyDirectory(root, directory);
                 Path part = directory.resolve(PART);
                 Sha256.Result result;
                 try (OutputStream output = Files.newOutputStream(part, StandardOpenOption.CREATE_NEW,
@@ -74,7 +74,7 @@ public final class StagingStore {
                     }
                     throw failure(IMPORT_STAGING_IO);
                 }
-                verifyDirectory(directory);
+                verifyDirectory(root, directory);
                 Path target = directory.resolve(PACKAGE);
                 if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                     throw failure(IMPORT_STAGING_EXISTS);
@@ -98,28 +98,32 @@ public final class StagingStore {
 
     private void cleanupAfterFailure(Path directory, ImportPackageException failure) {
         try {
-            remove(directory);
+            remove(root, directory);
         } catch (ImportPackageException cleanup) {
             failure.addSuppressed(cleanup);
         }
     }
 
     public void delete(String importId) throws ImportPackageException {
-        UUID id = parseId(importId);
-        synchronized (LOCKS[id.hashCode() & (LOCKS.length - 1)]) {
-            remove(root.resolve(id.toString()));
+        delete(root, parseId(importId));
+    }
+
+    public static void delete(Path stagingRoot, UUID importId) throws ImportPackageException {
+        Path root = stagingRoot.toAbsolutePath().normalize();
+        synchronized (LOCKS[importId.hashCode() & (LOCKS.length - 1)]) {
+            remove(root, root.resolve(importId.toString()));
         }
     }
 
     public Path createCommitSnapshot(String importId) throws IOException {
         Path directory = root.resolve(parseId(importId).toString());
-        verifyDirectory(root);
-        verifyDirectory(directory);
+        verifyDirectory(root, root);
+        verifyDirectory(root, directory);
         return Files.createTempFile(directory, "commit-", ".zip.tmp");
     }
 
-    private void remove(Path directory) throws ImportPackageException {
-        verifyDirectory(root);
+    private static void remove(Path root, Path directory) throws ImportPackageException {
+        verifyDirectory(root, root);
         try {
             BasicFileAttributes attributes = Files.readAttributes(directory, BasicFileAttributes.class,
                     LinkOption.NOFOLLOW_LINKS);
@@ -127,7 +131,7 @@ public final class StagingStore {
                 Files.delete(directory);
                 return;
             }
-            verifyDirectory(directory);
+            verifyDirectory(root, directory);
             Files.deleteIfExists(directory.resolve(PART));
             Files.deleteIfExists(directory.resolve(PACKAGE));
             try (var snapshots = Files.newDirectoryStream(directory, "commit-*.zip.tmp")) {
@@ -143,7 +147,7 @@ public final class StagingStore {
         }
     }
 
-    private void verifyDirectory(Path directory) throws ImportPackageException {
+    private static void verifyDirectory(Path root, Path directory) throws ImportPackageException {
         try {
             if (!directory.startsWith(root)
                     || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)

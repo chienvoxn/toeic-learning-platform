@@ -10,6 +10,7 @@ import com.toeic.content.importing.data.JdbcImportJobRepository;
 import com.toeic.content.importing.examschema.ExamPackageValidator;
 import com.toeic.content.importing.examschema.ExamValidationLimits;
 import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ExamImportCancellation;
 import com.toeic.content.importing.service.ExamCommitWriter;
 import com.toeic.content.importing.service.ImportLimitsConfig;
 import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
@@ -74,11 +75,16 @@ public class ImportConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(name = "import.exam.enabled", havingValue = "true")
     public JdbcImportJobRepository jdbcImportJobRepository(
             JdbcTemplate jdbcTemplate,
             PlatformTransactionManager transactionManager) {
         return new JdbcImportJobRepository(jdbcTemplate, transactionManager);
+    }
+
+    @Bean
+    public ExamImportCancellation examImportCancellation(
+            ImportProperties properties, JdbcImportJobRepository repository) {
+        return new ExamImportCancellation(repository, properties.getStagingDir());
     }
 
     @Bean
