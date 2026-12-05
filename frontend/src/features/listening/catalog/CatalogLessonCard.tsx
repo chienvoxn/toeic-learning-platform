@@ -18,7 +18,13 @@ export function CatalogLessonBadges({ source, topic, level }: Pick<LessonDetail,
   );
 }
 
-export function CatalogLessonCard({ lesson }: { lesson: CatalogEntry }) {
+export function CatalogLessonCard({
+  lesson,
+  lessonPathPrefix = '/listening',
+}: {
+  lesson: CatalogEntry;
+  lessonPathPrefix?: string;
+}) {
   return (
     <Card className="flex flex-col">
       <CardHeader className="space-y-3 pb-3">
@@ -33,7 +39,7 @@ export function CatalogLessonCard({ lesson }: { lesson: CatalogEntry }) {
         </div>
       </CardContent>
       <CardFooter className="flex-wrap gap-2">
-        <Link to={`/listening/${encodeURIComponent(lesson.id)}`} className={catalogActionLinkClass} aria-label={`Xem bài nghe ${lesson.title}`}>
+        <Link to={`${lessonPathPrefix}/${encodeURIComponent(lesson.id)}`} className={catalogActionLinkClass} aria-label={`Xem bài nghe ${lesson.title}`}>
           <Headphones className="h-4 w-4" aria-hidden="true" /> Xem bài nghe
         </Link>
         {lesson.hasExercises === true && (

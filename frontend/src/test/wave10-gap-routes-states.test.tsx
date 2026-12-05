@@ -73,7 +73,7 @@ describe('Wave 10 GAP — Routes, 4 States & Errors (AT-F02, FE-ROUTES, FE-ERROR
   it('AT-F02: ListeningLibraryPage renders Loading, Error + retry, Empty + CTA, and Success with real data', async () => {
     // 1. Loading
     vi.mocked(listMyLessons).mockImplementation(() => new Promise(() => {}));
-    const { unmount: u1 } = renderWithRouter(<ListeningLibraryPage />);
+    const { unmount: u1 } = renderWithRouter(<ListeningLibraryPage />, ['/learner/listening?tab=mine']);
     expect(document.querySelector('[class*="animate-pulse"]')).not.toBeNull();
     u1();
 
@@ -81,7 +81,7 @@ describe('Wave 10 GAP — Routes, 4 States & Errors (AT-F02, FE-ROUTES, FE-ERROR
     vi.mocked(listMyLessons)
       .mockRejectedValueOnce(new ApiError(503, 'Service Unavailable', { code: 'SERVICE_UNAVAILABLE', details: null }))
       .mockResolvedValueOnce({ items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 } as never);
-    const { unmount: u2 } = renderWithRouter(<ListeningLibraryPage />);
+    const { unmount: u2 } = renderWithRouter(<ListeningLibraryPage />, ['/learner/listening?tab=mine']);
     const retryBtn = await screen.findByRole('button', { name: /thử lại/i });
     fireEvent.click(retryBtn);
     expect(await screen.findByText(/chưa có bài nghe|thêm video/i)).toBeTruthy();
@@ -113,7 +113,7 @@ describe('Wave 10 GAP — Routes, 4 States & Errors (AT-F02, FE-ROUTES, FE-ERROR
       totalElements: 1,
       totalPages: 1,
     } as never);
-    renderWithRouter(<ListeningLibraryPage />);
+    renderWithRouter(<ListeningLibraryPage />, ['/learner/listening?tab=mine']);
     expect(await screen.findByText('Bài nghe TOEIC Part 3')).toBeTruthy();
   });
 

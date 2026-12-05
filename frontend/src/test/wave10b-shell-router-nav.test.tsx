@@ -8,6 +8,7 @@ import {
   getProgress,
   getQuota,
   getTranscript,
+  listCatalog,
   listMyLessons,
   listMyProgress,
   listNotes,
@@ -28,6 +29,7 @@ vi.mock('@/api/listening', async (importOriginal) => ({
   getProgress: vi.fn(),
   getQuota: vi.fn(),
   getTranscript: vi.fn(),
+  listCatalog: vi.fn(),
   listMyLessons: vi.fn(),
   listMyProgress: vi.fn(),
   listNotes: vi.fn(),
@@ -81,6 +83,7 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & learner pages
       usage: { videoCount: 0, usedBytes: 0 },
     });
     const emptyPage = { items: [], total: 0, page: 0, size: 20 };
+    vi.mocked(listCatalog).mockResolvedValue(emptyPage);
     vi.mocked(listMyLessons).mockResolvedValue(emptyPage);
     vi.mocked(listMyProgress).mockResolvedValue(emptyPage);
     vi.mocked(getLesson).mockResolvedValue({
@@ -133,13 +136,13 @@ describe('Wave 10B-3: Listening routes, LearnerLayout navigation & learner pages
     if (!navLink) throw new Error('Missing LearnerLayout link to /learner/listening');
     expect(navLink).toHaveTextContent('Luyện nghe');
     fireEvent.click(navLink);
-    expect(await screen.findByRole('heading', { name: 'Thư viện video của tôi' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Thư viện bài nghe' })).toBeInTheDocument();
   });
 
   it('renders all three listening pages cleanly', async () => {
     const first = renderLearnerRoute('/learner/listening');
-    expect(await screen.findByRole('heading', { name: 'Thư viện video của tôi' })).toBeInTheDocument();
-    expect(await screen.findByText('Chưa có bài nghe cá nhân nào')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Thư viện bài nghe' })).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có bài nghe nào được xuất bản.')).toBeInTheDocument();
     first.unmount();
 
     const second = renderLearnerRoute('/learner/listening/new');
