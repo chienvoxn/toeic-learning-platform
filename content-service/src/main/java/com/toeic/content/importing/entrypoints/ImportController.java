@@ -7,6 +7,8 @@ import com.toeic.content.importing.entrypoints.ImportDtos.ImportJobDetailDto;
 import com.toeic.content.importing.entrypoints.ImportDtos.ImportJobDto;
 import com.toeic.content.importing.entrypoints.ImportDtos.OwnerPreviewDto;
 import com.toeic.content.importing.service.ExamImportService;
+import com.toeic.content.importing.service.ExamImportCancellation;
+import com.toeic.content.importing.service.ExamImportCancellation.Result;
 import com.toeic.content.importing.service.ImportServiceResult.CommitResult;
 import com.toeic.content.importing.service.ImportServiceResult.ResultRef;
 import com.toeic.content.importing.service.ImportServiceResult.CreateAndValidateResult;
@@ -25,6 +27,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,14 +48,17 @@ public class ImportController {
 
     private final TokenService tokenService;
     private final ImportProperties properties;
+    private final ExamImportCancellation cancellation;
     private final ObjectProvider<ExamImportService> importServiceProvider;
 
     public ImportController(
             TokenService tokenService,
             ImportProperties properties,
+            ExamImportCancellation cancellation,
             ObjectProvider<ExamImportService> importServiceProvider) {
         this.tokenService = tokenService;
         this.properties = properties;
+        this.cancellation = cancellation;
         this.importServiceProvider = importServiceProvider;
     }
 
@@ -167,6 +173,27 @@ public class ImportController {
                     .body(new ImportDtos.CommitResultDto(id, "COMMITTED", ImportDtos.resultRefs(result.resultRefs())));
             case CommitResult.AlreadyCommitted result -> alreadyCommitted(result.importId(), result.resultRefs());
             case CommitResult.Failure failure -> mapFailure(failure.code(),
+                    failure.state() == null ? null : failure.state().name());
+        };
+    }
+
+    @DeleteMapping("/{importId}")
+    public ResponseEntity<?> cancel(HttpServletRequest request, @PathVariable String importId) {
+        TokenService.Actor actor = tokenService.require(request.getHeader(HttpHeaders.AUTHORIZATION));
+        UUID id = parseUuidOrNull(importId);
+        if (id == null || !id.toString().equalsIgnoreCase(importId)) {
+            return errorResponse(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Invalid importId", false,
+                    Map.of("field", "importId"));
+        }
+        if (!actor.can("content:write")) {
+            if (!cancellation.isOwned(actor.userId(), id)) {
+                return mapFailure(ImportFailureCode.IMPORT_NOT_FOUND, null);
+            }
+            return errorResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Missing content:write permission", false, null);
+        }
+        return switch (cancellation.cancel(actor.userId(), id)) {
+            case Result.Cancelled ignored -> ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+            case Result.Failure failure -> mapFailure(failure.code(),
                     failure.state() == null ? null : failure.state().name());
         };
     }

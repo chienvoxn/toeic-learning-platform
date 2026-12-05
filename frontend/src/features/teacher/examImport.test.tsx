@@ -277,16 +277,20 @@ describe('Teacher Exam Package screen', () => {
   it.each([
     ['IMPORT_IN_PROGRESS', 'Gói đang được xử lý. Hãy tải lại trạng thái.'],
     ['IMPORT_STATE_INVALID', 'Trạng thái gói đã thay đổi. Hãy tải lại trạng thái.'],
-  ])('requires manual reload after commit conflict %s', async (code, message) => {
+  ].flatMap(([code, message]) => [
+    ['Tạo bản nháp', 'POST', code, message],
+    ['Hủy gói nhập', 'DELETE', code, message],
+  ]))('requires manual reload after %s returns %s conflict %s', async (label, method, code, message) => {
     const mockedFetch = vi.fn().mockResolvedValueOnce(Response.json(job))
       .mockResolvedValueOnce(Response.json({ code }, { status: 409 }))
       .mockResolvedValueOnce(Response.json(job));
     vi.stubGlobal('fetch', mockedFetch);
     renderPage('/teacher/quizzes/import/job-1');
-    const commit = await screen.findByRole('button', { name: 'Tạo bản nháp' });
-    fireEvent.click(commit);
+    const action = await screen.findByRole('button', { name: label });
+    fireEvent.click(action);
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(commit).toBeDisabled();
+    expect(action).toBeDisabled();
+    expect(mockedFetch).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ method }));
     expect(mockedFetch).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }));
     expect(mockedFetch).toHaveBeenCalledTimes(3);
