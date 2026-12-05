@@ -79,7 +79,10 @@ class ContentProvenanceDatabaseIT {
                 "b".repeat(64), "MIT", "Resource credit", true, "[{\"id\": \"shuffle\"}]",
                 NOW, UUID.randomUUID(), NOW.plusHours(1));
         provenance.upsert(updated);
-        assertThat(provenance.findByResource("QUIZ", id)).contains(updated);
+        ContentProvenance expectedQuiz = new ContentProvenance("QUIZ", id, replacement.sourceId(), "item-3",
+                "b".repeat(64), "MIT", "Resource credit", true, "[{\"id\": \"shuffle\"}]",
+                NOW, null, null);
+        assertThat(provenance.findByResource("QUIZ", id)).contains(expectedQuiz);
         assertThat(provenance.findByResource("LESSON", id)).contains(otherType);
     }
 

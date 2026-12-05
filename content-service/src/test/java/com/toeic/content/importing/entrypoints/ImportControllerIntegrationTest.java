@@ -83,7 +83,7 @@ class ImportControllerIntegrationTest {
                             "1",
                             SourceKind.SYNTHETIC_TEST,
                             "CC-BY-4.0",
-                            null,
+                            "0".repeat(64),
                             true,
                             Set.of(ResourceKind.EXAM),
                             ThirdPartyPolicy.DENY,
