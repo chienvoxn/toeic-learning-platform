@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 
 public class ExamImportReconciler {
     private static final Logger log = LoggerFactory.getLogger(ExamImportReconciler.class);
+    private static final int DEFAULT_BATCH_SIZE = 100;
     private static final Set<ImportJobState> TERMINAL_STATES = EnumSet.of(
             ImportJobState.DUPLICATE,
             ImportJobState.FAILED,
@@ -51,11 +52,20 @@ public class ExamImportReconciler {
     private final JdbcImportJobRepository repository;
     private final Path stagingRoot;
     private final Clock clock;
+    private final int batchSize;
 
     public ExamImportReconciler(JdbcImportJobRepository repository, Path stagingRoot, Clock clock) {
+        this(repository, stagingRoot, clock, DEFAULT_BATCH_SIZE);
+    }
+
+    public ExamImportReconciler(JdbcImportJobRepository repository, Path stagingRoot, Clock clock, int batchSize) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.stagingRoot = stagingRoot == null ? null : stagingRoot.toAbsolutePath().normalize();
         this.clock = Objects.requireNonNull(clock, "clock");
+        if (batchSize <= 0) {
+            throw new IllegalArgumentException("batchSize must be > 0");
+        }
+        this.batchSize = batchSize;
     }
 
     public ReconcileReport reconcile() {
@@ -103,9 +113,10 @@ public class ExamImportReconciler {
             log.warn("Could not scan import staging directory during reconcile: {}", ex.getMessage());
             return anomalies;
         }
-        if (!validIds.isEmpty()) {
-            Map<UUID, ImportJobState> states = repository.findJobStatesByIds(validIds);
-            for (UUID id : validIds) {
+        for (int i = 0; i < validIds.size(); i += batchSize) {
+            List<UUID> batch = validIds.subList(i, Math.min(i + batchSize, validIds.size()));
+            Map<UUID, ImportJobState> states = repository.findJobStatesByIds(batch);
+            for (UUID id : batch) {
                 ImportJobState state = states.get(id);
                 if (state == null) {
                     anomalies.add(new OrphanStagingEntry(id.toString(), id, "MISSING_JOB"));

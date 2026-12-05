@@ -1,12 +1,24 @@
 package com.toeic.content.importing.entrypoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.toeic.content.importing.data.JdbcImportJobRepository;
 import com.toeic.content.importing.service.ExamImportReconciler;
 import com.toeic.content.importing.service.ExamImportSweeper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -80,5 +92,26 @@ class ImportRecoveryConfigTest {
                     assertThat(context).hasSingleBean(ExamImportReconciler.class);
                     assertThat(context).doesNotHaveBean(ExamImportRecoveryScheduler.class);
                 });
+    }
+
+    @Test
+    void reconcilerBatchesStagingJobLookupsBelowPgParameterLimit(@TempDir Path stagingRoot) throws Exception {
+        for (int i = 0; i < 205; i++) {
+            Files.createDirectory(stagingRoot.resolve(UUID.randomUUID().toString()));
+        }
+        JdbcImportJobRepository repo = mock(JdbcImportJobRepository.class);
+        when(repo.findJobStatesByIds(anyCollection())).thenReturn(Map.of());
+        when(repo.findExpiredCommittingJobIds()).thenReturn(List.of());
+        when(repo.findCommittedJobsMissingOutputsOrProvenance()).thenReturn(List.of());
+        when(repo.findUnreferencedMovedLedger()).thenReturn(List.of());
+
+        var reconciler = new ExamImportReconciler(repo, stagingRoot, Clock.systemUTC());
+        var report = reconciler.reconcile();
+
+        assertThat(report.orphanStaging()).hasSize(205);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Collection<UUID>> batchCaptor = ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(repo, times(3)).findJobStatesByIds(batchCaptor.capture());
+        assertThat(batchCaptor.getAllValues()).allSatisfy(batch -> assertThat(batch.size()).isLessThanOrEqualTo(100));
     }
 }
