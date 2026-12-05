@@ -133,6 +133,22 @@ class ExamImportRecoveryIntegrationTest {
     }
 
     @Test
+    void renewLeaseRejectsExpiredLeaseEvenBeforeSweeperRuns() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(wac).build();
+        UUID owner = UUID.randomUUID();
+        UUID jobId = uploadValidatedExam(mvc, owner);
+
+        var claim = (JdbcImportJobRepository.AcquireCommitResult.Acquired)
+                jobs.acquireCommit(jobId, jobs.findById(jobId).orElseThrow().version(), 300);
+        jdbcTemplate.update(
+                "UPDATE import_jobs SET lease_expires_at = now() - interval '2 seconds' WHERE import_id = ?",
+                jobId);
+
+        assertThat(jobs.renewLease(jobId, claim.fenceToken(), 300)).isFalse();
+        assertThat(jobs.findById(jobId).orElseThrow().state()).isEqualTo(ImportJobState.COMMITTING);
+    }
+
+    @Test
     void leaseRenewalFailureStopsCommitterBeforeC2() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(wac).build();
         UUID owner = UUID.randomUUID();

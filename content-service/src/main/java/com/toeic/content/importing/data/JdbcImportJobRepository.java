@@ -299,7 +299,11 @@ public class JdbcImportJobRepository {
                 UPDATE import_jobs
                 SET lease_expires_at = now() + (? * interval '1 second'),
                     updated_at = now()
-                WHERE import_id = ? AND state = 'COMMITTING' AND fence_token = ?
+                WHERE import_id = ?
+                  AND state = 'COMMITTING'
+                  AND fence_token = ?
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at > clock_timestamp()
                 """, leaseSeconds, importId, fenceToken);
         return updated == 1;
     }
