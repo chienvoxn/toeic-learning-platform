@@ -7,7 +7,8 @@ import {
 } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
-import { ApiError } from '@/types/api';
+import { reviewQuizProvenance } from '@/api/quizzes';
+import { ApiError, getApiErrorCode } from '@/types/api';
 import { DraftDetail, QuestionInput, OwnedQuiz, MediaUploadResponse } from '@/types/quiz';
 import { Card } from '@/components/atoms/Card';
 import { Button } from '@/components/atoms/Button';
@@ -40,7 +41,26 @@ import {
   ListChecks,
   Check,
   X,
+  ShieldCheck,
 } from 'lucide-react';
+
+function formatProvenanceDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatAttributionLabel(value: boolean | null): string {
+  if (value === true) return 'Có';
+  if (value === false) return 'Không';
+  return 'Không xác định';
+}
 
 interface QuestionItem {
   clientId: string;
@@ -184,6 +204,9 @@ export function QuizEditPage() {
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  const [provenanceAcknowledged, setProvenanceAcknowledged] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
 
   // Per-(clientId, mediaField) upload tracking
   const [uploadingMediaMap, setUploadingMediaMap] = useState<Record<string, boolean>>({});
@@ -203,6 +226,12 @@ export function QuizEditPage() {
   const latestMediaReqRef = useRef<Record<string, number>>({});
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const provenanceSectionRef = useRef<HTMLDivElement | null>(null);
+  const reqEpochRef = useRef(0);
+  const lastLocalReviewEventEpochRef = useRef(0);
+  const lastAuthoritativeServerEpochRef = useRef(0);
+  const staleMismatchRefetchRef = useRef(false);
+  const lastProvenanceRecordVersionRef = useRef<string | null>(null);
 
   const resetAllMediaUploadStates = useCallback(() => {
     uploadReqSeqRef.current += 1;
@@ -277,6 +306,13 @@ export function QuizEditPage() {
     setSaveSuccess(null);
     setErrorMessage(null);
     setConflictError(null);
+    setProvenanceAcknowledged(false);
+    setReviewError(null);
+    setReviewFeedback(null);
+    lastLocalReviewEventEpochRef.current = 0;
+    lastAuthoritativeServerEpochRef.current = 0;
+    staleMismatchRefetchRef.current = false;
+    lastProvenanceRecordVersionRef.current = null;
     resetAllMediaUploadStates();
   }, [id, resetAllMediaUploadStates]);
 
@@ -317,16 +353,55 @@ export function QuizEditPage() {
   } = useQuery<DraftDetail>({
     queryKey: ['teacher-draft', id],
     queryFn: async () => {
+      const fetchStartEpoch = ++reqEpochRef.current;
       const data = await apiRequest<DraftDetail>(`/ms/v1/contents/quizzes/${id}/draft`);
       const cached = queryClient.getQueryData<DraftDetail>(['teacher-draft', id]);
       if (cached && cached.quiz.version > data.quiz.version) {
         return cached;
       }
+      if (cached && fetchStartEpoch < lastLocalReviewEventEpochRef.current) {
+        return cached;
+      }
+      const cachedProv = cached?.quiz.provenance;
+      const nextProv = data.quiz.provenance;
+      if (cached && cachedProv?.reviewedAt != null && nextProv && nextProv.reviewedAt == null) {
+        const recordVersionChanged = nextProv.recordVersion !== cachedProv.recordVersion;
+        const startedAfterAuthoritative =
+          lastAuthoritativeServerEpochRef.current > 0 &&
+          fetchStartEpoch > lastAuthoritativeServerEpochRef.current;
+        if (!recordVersionChanged && !startedAfterAuthoritative) {
+          if (!staleMismatchRefetchRef.current) {
+            staleMismatchRefetchRef.current = true;
+            setTimeout(() => {
+              void queryClient.invalidateQueries({ queryKey: ['teacher-draft', id] });
+            }, 0);
+          }
+          return cached;
+        }
+      }
+      staleMismatchRefetchRef.current = false;
       return data;
     },
     enabled: Boolean(id),
     staleTime: 0,
   });
+
+  useEffect(() => {
+    const prov = draftData?.quiz.provenance;
+    if (!prov) {
+      lastProvenanceRecordVersionRef.current = null;
+      return;
+    }
+    if (
+      lastProvenanceRecordVersionRef.current !== null &&
+      lastProvenanceRecordVersionRef.current !== prov.recordVersion &&
+      prov.reviewedAt === null
+    ) {
+      setProvenanceAcknowledged(false);
+      setReviewFeedback(null);
+    }
+    lastProvenanceRecordVersionRef.current = prov.recordVersion;
+  }, [draftData?.quiz.provenance]);
 
   // Initial hydration for current quiz ID ONLY; background refetch never silently overwrites editor state
   useEffect(() => {
@@ -425,12 +500,48 @@ export function QuizEditPage() {
       }
       setSaveSuccess(null);
       const msg = err instanceof Error ? err.message : 'Lỗi khi lưu bản nháp.';
+      const code = getApiErrorCode(err);
       const isConflict =
         (err instanceof ApiError && err.isConflict()) ||
         msg.includes('409') ||
         msg.toLowerCase().includes('conflict');
 
       if (isConflict) {
+        if (code === 'PROVENANCE_REVIEW_REQUIRED') {
+          lastAuthoritativeServerEpochRef.current = ++reqEpochRef.current;
+          const targetQuizId = context?.targetQuizId;
+          if (targetQuizId) {
+            queryClient.setQueryData<DraftDetail>(['teacher-draft', targetQuizId], (old) => {
+              if (!old || !old.quiz.provenance) return old;
+              return {
+                ...old,
+                quiz: {
+                  ...old.quiz,
+                  provenance: {
+                    ...old.quiz.provenance,
+                    reviewRequired: true,
+                    reviewedAt: null,
+                  },
+                },
+              };
+            });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-draft', targetQuizId] });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-quizzes'] });
+          }
+          setConflictError(
+            'Đề nhập từ gói chưa được chủ đề xác nhận rà soát nguồn/giấy phép.'
+          );
+          provenanceSectionRef.current?.focus();
+          return;
+        }
+        if (code === 'PROVENANCE_SOURCE_UNAVAILABLE') {
+          setConflictError('Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.');
+          return;
+        }
+        if (code === 'QUIZ_ALREADY_PUBLISHED') {
+          setConflictError('Đề thi này đã được xuất bản (HTTP 409). Vui lòng tải lại dữ liệu mới nhất.');
+          return;
+        }
         setConflictError(
           'Đã xảy ra xung đột phiên bản (HTTP 409). Đề thi đã được cập nhật ở nơi khác hoặc đã chuyển trạng thái. Dữ liệu bạn đang soạn vẫn được giữ nguyên trên màn hình.'
         );
@@ -442,8 +553,13 @@ export function QuizEditPage() {
 
   // 3. Publish Mutation (POST /ms/v1/contents/quizzes/{id}/publish)
   const publishMutation = useMutation({
-    onMutate: () => {
-      return { targetQuizId: id, sessionSeqAtStart: editSessionSeqRef.current };
+    onMutate: async () => {
+      const targetQuizId = id;
+      if (targetQuizId) {
+        await queryClient.cancelQueries({ queryKey: ['teacher-draft', targetQuizId] });
+        await queryClient.cancelQueries({ queryKey: ['teacher-quizzes'] });
+      }
+      return { targetQuizId, sessionSeqAtStart: editSessionSeqRef.current };
     },
     mutationFn: async () => {
       return apiRequest<OwnedQuiz>(`/ms/v1/contents/quizzes/${id}/publish`, {
@@ -453,6 +569,7 @@ export function QuizEditPage() {
     },
     onSuccess: (_data, _variables, context) => {
       const targetQuizId = context?.targetQuizId;
+      lastLocalReviewEventEpochRef.current = ++reqEpochRef.current;
       queryClient.invalidateQueries({ queryKey: ['teacher-quizzes'] });
       queryClient.invalidateQueries({ queryKey: ['public-quizzes'] });
 
@@ -477,18 +594,149 @@ export function QuizEditPage() {
         return;
       }
       const msg = err instanceof Error ? err.message : 'Xuất bản đề thi thất bại.';
+      const code = getApiErrorCode(err);
       const isConflict =
         (err instanceof ApiError && err.isConflict()) ||
         msg.includes('409') ||
         msg.toLowerCase().includes('conflict');
 
       if (isConflict) {
+        if (code === 'PROVENANCE_REVIEW_REQUIRED') {
+          lastAuthoritativeServerEpochRef.current = ++reqEpochRef.current;
+          const targetQuizId = context?.targetQuizId;
+          if (targetQuizId) {
+            queryClient.setQueryData<DraftDetail>(['teacher-draft', targetQuizId], (old) => {
+              if (!old || !old.quiz.provenance) return old;
+              return {
+                ...old,
+                quiz: {
+                  ...old.quiz,
+                  provenance: {
+                    ...old.quiz.provenance,
+                    reviewRequired: true,
+                    reviewedAt: null,
+                  },
+                },
+              };
+            });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-draft', targetQuizId] });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-quizzes'] });
+          }
+          setConflictError(
+            'Đề nhập từ gói chưa được chủ đề xác nhận rà soát nguồn/giấy phép.'
+          );
+          provenanceSectionRef.current?.focus();
+          return;
+        }
+        if (code === 'PROVENANCE_SOURCE_UNAVAILABLE') {
+          setConflictError('Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.');
+          return;
+        }
+        if (code === 'QUIZ_ALREADY_PUBLISHED') {
+          setConflictError('Đề thi này đã được xuất bản (HTTP 409). Vui lòng tải lại dữ liệu mới nhất.');
+          return;
+        }
         setConflictError(
           'Xung đột phiên bản khi xuất bản (HTTP 409). Vui lòng tải lại dữ liệu mới nhất hoặc lưu bản nháp trước khi xuất bản.'
         );
       } else {
         setErrorMessage(msg);
       }
+    },
+  });
+
+  // 4. Provenance Review Mutation (POST /ms/v1/contents/quizzes/{id}/provenance/review)
+  const reviewMutation = useMutation({
+    onMutate: async () => {
+      const targetQuizId = id;
+      const sessionSeqAtStart = editSessionSeqRef.current;
+      if (targetQuizId) {
+        await queryClient.cancelQueries({ queryKey: ['teacher-draft', targetQuizId] });
+        await queryClient.cancelQueries({ queryKey: ['teacher-quizzes'] });
+      }
+      setReviewError(null);
+      return { targetQuizId, sessionSeqAtStart };
+    },
+    mutationFn: async () => {
+      if (!id) throw new Error('Thiếu mã đề thi.');
+      return reviewQuizProvenance(id);
+    },
+    onSuccess: (res, _variables, context) => {
+      const targetQuizId = context?.targetQuizId;
+      if (!targetQuizId) return;
+      lastLocalReviewEventEpochRef.current = ++reqEpochRef.current;
+      staleMismatchRefetchRef.current = false;
+
+      queryClient.setQueryData<DraftDetail>(['teacher-draft', targetQuizId], (old) => {
+        if (!old || !old.quiz.provenance) return old;
+        return {
+          ...old,
+          quiz: {
+            ...old.quiz,
+            provenance: {
+              ...old.quiz.provenance,
+              reviewedAt: res.reviewedAt,
+              reviewRequired: old.quiz.provenance.source === null,
+            },
+          },
+        };
+      });
+
+      void queryClient.invalidateQueries({ queryKey: ['teacher-quizzes'] });
+      void queryClient.invalidateQueries({ queryKey: ['teacher-draft', targetQuizId] });
+
+      if (
+        !isMountedRef.current ||
+        activeQuizIdRef.current !== targetQuizId ||
+        editSessionSeqRef.current !== context?.sessionSeqAtStart
+      ) {
+        return;
+      }
+
+      setReviewError(null);
+      setConflictError(null);
+      setReviewFeedback(`Đã rà soát lúc ${formatProvenanceDateTime(res.reviewedAt)}`);
+    },
+    onError: (err: unknown, _variables, context) => {
+      if (
+        !isMountedRef.current ||
+        activeQuizIdRef.current !== context?.targetQuizId ||
+        editSessionSeqRef.current !== context?.sessionSeqAtStart
+      ) {
+        return;
+      }
+      const code = getApiErrorCode(err);
+      if (code === 'PROVENANCE_SOURCE_UNAVAILABLE') {
+        setReviewError('Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.');
+        return;
+      }
+      if (code === 'QUIZ_ALREADY_PUBLISHED') {
+        setReviewError('Đề thi này đã được xuất bản trước đó.');
+        return;
+      }
+      if (code === 'PROVENANCE_NOT_APPLICABLE') {
+        setReviewError('Đề thi này không thuộc diện rà soát nguồn nhập gói.');
+        return;
+      }
+      if (err instanceof ApiError) {
+        if (err.isUnauthorized()) {
+          setReviewError('Phiên đăng nhập không hợp lệ hoặc đã hết hạn (HTTP 401).');
+          return;
+        }
+        if (err.isForbidden()) {
+          setReviewError('Bạn không có quyền xác nhận rà soát nguồn cho đề thi này (HTTP 403).');
+          return;
+        }
+        if (err.isNotFound()) {
+          setReviewError('Không tìm thấy đề thi hoặc bạn không phải chủ sở hữu (HTTP 404).');
+          return;
+        }
+      }
+      setReviewError(
+        err instanceof Error && err.message
+          ? `Không thể gửi xác nhận rà soát: ${err.message}`
+          : 'Lỗi kết nối khi gửi xác nhận rà soát. Vui lòng thử lại.'
+      );
     },
   });
 
@@ -848,6 +1096,12 @@ export function QuizEditPage() {
 
   const activeItem = questionItems[activeQuestionIdx];
   const activeQuestion = activeItem?.data;
+  const provenance = draftData.quiz.provenance ?? null;
+  const isProvenanceSourceMissing = Boolean(provenance && provenance.reviewRequired && provenance.source === null);
+  const isBlockedByProvenance = Boolean(provenance && (provenance.reviewRequired || !provenance.reviewedAt));
+  const provenanceBlockedReason = isProvenanceSourceMissing
+    ? 'Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.'
+    : 'Cần xác nhận rà soát nguồn/giấy phép trước khi xuất bản.';
   const audioKey = activeItem ? getMediaKey(activeItem.clientId, 'audioUrl') : '';
   const imageKey = activeItem ? getMediaKey(activeItem.clientId, 'imageUrl') : '';
   const isUploadingAudio = audioKey ? Boolean(uploadingMediaMap[audioKey]) : false;
@@ -968,7 +1222,13 @@ export function QuizEditPage() {
               variant="primary"
               size="sm"
               onClick={() => {
-                if (!isMutating && !isAnyMediaUploading && !publishValidation && !hasUnsavedChanges) {
+                if (
+                  !isMutating &&
+                  !isAnyMediaUploading &&
+                  !publishValidation &&
+                  !hasUnsavedChanges &&
+                  !isBlockedByProvenance
+                ) {
                   publishMutation.mutate();
                 }
               }}
@@ -977,12 +1237,15 @@ export function QuizEditPage() {
                 isMutating ||
                 isAnyMediaUploading ||
                 Boolean(publishValidation) ||
-                hasUnsavedChanges
+                hasUnsavedChanges ||
+                isBlockedByProvenance
               }
               title={
                 hasUnsavedChanges
                   ? 'Hãy lưu bản nháp trước khi xuất bản'
-                  : publishValidation || 'Xuất bản đề thi'
+                  : isBlockedByProvenance
+                    ? provenanceBlockedReason
+                    : publishValidation || 'Xuất bản đề thi'
               }
             >
               <Send className="h-3.5 w-3.5" />
@@ -992,17 +1255,19 @@ export function QuizEditPage() {
         </div>
 
         {/* Publish Readiness Bar & Detailed Checklist */}
-        {(hasUnsavedChanges || publishValidation || isChecklistOpen) && (
+        {(hasUnsavedChanges || publishValidation || isBlockedByProvenance || isChecklistOpen) && (
           <div className="space-y-3 pt-2 border-t border-border/20">
             {/* Summary Banner */}
-            {(hasUnsavedChanges || publishValidation) && (
+            {(hasUnsavedChanges || publishValidation || isBlockedByProvenance) && (
               <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2 text-xs">
                 <div className="flex items-center gap-2 text-foreground font-semibold">
                   <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
                   <span>
                     {hasUnsavedChanges
                       ? 'Bạn có thay đổi chưa lưu. Vui lòng bấm "Lưu nháp" trước khi xuất bản đề thi.'
-                      : `Điều kiện xuất bản: ${publishValidation}`}
+                      : isBlockedByProvenance
+                        ? provenanceBlockedReason
+                        : `Điều kiện xuất bản: ${publishValidation}`}
                   </span>
                 </div>
                 <Button
@@ -1212,6 +1477,139 @@ export function QuizEditPage() {
         <Alert type="success" title="Thông báo biên soạn">
           {saveSuccess}
         </Alert>
+      )}
+
+      {/* Provenance Review Box (Only for imported quizzes with provenance) */}
+      {provenance && (
+        <div ref={provenanceSectionRef} tabIndex={-1} aria-live="polite" className="outline-none">
+          {!provenance.reviewRequired && provenance.reviewedAt ? (
+            <Alert type="success" title="Trạng thái rà soát nguồn/giấy phép">
+              <span>
+                {reviewFeedback || `Đã rà soát lúc ${formatProvenanceDateTime(provenance.reviewedAt)}`}
+              </span>
+            </Alert>
+          ) : provenance.reviewRequired ? (
+            <Card
+              variant="default"
+              className="p-4 sm:p-5 border-l-8 border-l-warning space-y-4"
+              aria-labelledby="provenance-review-heading"
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2
+                  id="provenance-review-heading"
+                  className="text-sm font-extrabold text-foreground flex items-center gap-2"
+                >
+                  <ShieldCheck className="h-4 w-4 text-warning shrink-0" />
+                  Xác nhận rà soát nguồn và giấy phép
+                </h2>
+                <Badge variant="warning" className="text-[11px]">
+                  Chờ rà soát nguồn
+                </Badge>
+              </div>
+
+              {provenance.source === null ? (
+                <div className="space-y-3">
+                  <Alert type="error" title="Thiếu hồ sơ nguồn hợp lệ">
+                    Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.
+                  </Alert>
+                  <div className="flex items-center justify-end">
+                    <Button type="button" variant="primary" size="sm" disabled>
+                      Xác nhận rà soát
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 text-xs">
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-border bg-background p-3.5">
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Mã nguồn</dt>
+                      <dd className="font-mono font-bold text-foreground break-all">{provenance.source.sourceId}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Bản (revision)</dt>
+                      <dd className="font-mono font-bold text-foreground break-all">{provenance.source.revision}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Loại nguồn</dt>
+                      <dd className="font-semibold text-foreground">{provenance.source.kind}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Giấy phép (SPDX)</dt>
+                      <dd className="font-mono font-bold text-foreground">{provenance.source.licenseSpdx}</dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-ink-muted font-semibold">Mã băm văn bản giấy phép (SHA-256)</dt>
+                      <dd className="font-mono text-[11px] text-foreground break-all">{provenance.source.licenseTextSha256}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Yêu cầu ghi nguồn</dt>
+                      <dd className="font-semibold text-foreground">
+                        {formatAttributionLabel(provenance.source.attributionRequired)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-muted font-semibold">Ngày nguồn được duyệt</dt>
+                      <dd className="font-mono text-foreground">{formatProvenanceDateTime(provenance.source.approvedAt)}</dd>
+                    </div>
+                  </dl>
+
+                  <p className="rounded-md border border-border/60 bg-surface px-3 py-2 text-ink-muted leading-relaxed">
+                    Danh mục nguồn đã duyệt không lưu tên hiển thị, đường dẫn (URL) hay nội dung ghi nguồn; hãy đối chiếu với tài liệu giấy phép của nguồn trước khi xác nhận.
+                  </p>
+
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 rounded border-border"
+                        checked={provenanceAcknowledged}
+                        disabled={reviewMutation.isPending}
+                        onChange={(e) => setProvenanceAcknowledged(e.target.checked)}
+                      />
+                      <span className="font-semibold text-foreground leading-relaxed">
+                        Tôi xác nhận đã rà soát nguồn và giấy phép của nội dung này, và nội dung hiện có của đề này đến từ nguồn đó (không trộn nội dung từ nguồn khác).
+                      </span>
+                    </label>
+                    <p className="text-[11px] text-ink-muted pl-6">
+                      Lưu ý: Đây là cam kết của người rà soát đối với hồ sơ nguồn đã hiển thị; hệ thống không tự động đối chiếu từng câu hỏi nếu bạn tự chỉnh sửa nội dung sau khi nhập.
+                    </p>
+                  </div>
+
+                  {reviewError && (
+                    <Alert type="error" title="Không thể xác nhận rà soát">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span>{reviewError}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!provenanceAcknowledged || reviewMutation.isPending}
+                          isLoading={reviewMutation.isPending}
+                          onClick={() => reviewMutation.mutate()}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" /> Thử lại
+                        </Button>
+                      </div>
+                    </Alert>
+                  )}
+
+                  <div className="flex items-center justify-end">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={!provenanceAcknowledged || reviewMutation.isPending}
+                      isLoading={reviewMutation.isPending}
+                      onClick={() => reviewMutation.mutate()}
+                    >
+                      {reviewMutation.isPending ? 'Đang xác nhận...' : 'Xác nhận rà soát'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Card>
+          ) : null}
+        </div>
       )}
 
       {/* Main Studio Workspace: 2 Columns (Desktop side-by-side, Mobile vertical) */}

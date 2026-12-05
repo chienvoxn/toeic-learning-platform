@@ -1,4 +1,4 @@
-import { PublicQuestion } from './quiz';
+import { ProvenanceStatus, PublicQuestion } from './quiz';
 
 export interface DirectoryUser {
   userId: string;
@@ -28,6 +28,7 @@ export interface AdminQuiz {
   status: 'PUBLISHED' | 'DRAFT';
   version: number;
   ownerUserId: string | null;
+  provenanceStatus?: ProvenanceStatus;
 }
 
 export interface AdminQuizzes {

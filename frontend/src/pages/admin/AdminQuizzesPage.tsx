@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
-import { ApiError } from '@/types/api';
+import { ApiError, getApiErrorCode } from '@/types/api';
 import { AdminQuizzes, AdminQuiz, AdminQuizDetail } from '@/types/admin';
 import { Card } from '@/components/atoms/Card';
 import { Badge } from '@/components/atoms/Badge';
@@ -104,8 +104,22 @@ export function AdminQuizzesPage() {
     onError: (err: unknown) => {
       setActionSuccess(null);
       const msg = err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái';
+      const code = getApiErrorCode(err);
       if (err instanceof ApiError) {
         if (err.isConflict()) {
+          if (code === 'PROVENANCE_REVIEW_REQUIRED') {
+            setActionError('Đề nhập từ gói chưa được chủ đề xác nhận rà soát nguồn/giấy phép.');
+            void queryClient.invalidateQueries({ queryKey: ['admin-quizzes'] });
+            return;
+          }
+          if (code === 'PROVENANCE_SOURCE_UNAVAILABLE') {
+            setActionError('Không tải được hồ sơ nguồn hợp lệ của đề này; liên hệ quản trị.');
+            return;
+          }
+          if (code === 'QUIZ_ALREADY_PUBLISHED') {
+            setActionError('Đề thi này đã được xuất bản trước đó (HTTP 409).');
+            return;
+          }
           setActionError('Xung đột phiên bản (HTTP 409): Đề thi đã bị thay đổi bởi phiên khác. Vui lòng tải lại danh sách và thử lại.');
           return;
         }
@@ -209,35 +223,49 @@ export function AdminQuizzesPage() {
       className: 'text-right',
       render: (quiz) => {
         const isPublished = quiz.status === 'PUBLISHED';
+        const requiresProvenanceReview = quiz.provenanceStatus === 'REVIEW_REQUIRED';
         return (
-          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPreviewQuizId(quiz.id)}
-            >
-              <BookOpen className="h-3.5 w-3.5" /> Xem trước
-            </Button>
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPreviewQuizId(quiz.id)}
+              >
+                <BookOpen className="h-3.5 w-3.5" /> Xem trước
+              </Button>
 
-            {isPublished ? (
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={visibilityMutation.isPending}
-                onClick={() => visibilityMutation.mutate({ quiz, targetPublished: false })}
-              >
-                Gỡ xuống (Ẩn)
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={visibilityMutation.isPending || quiz.count === 0}
-                onClick={() => visibilityMutation.mutate({ quiz, targetPublished: true })}
-                title={quiz.count === 0 ? 'Không thể xuất bản đề thi 0 câu hỏi' : 'Xuất bản công khai đề thi'}
-              >
-                Xuất bản ngay
-              </Button>
+              {isPublished ? (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={visibilityMutation.isPending}
+                  onClick={() => visibilityMutation.mutate({ quiz, targetPublished: false })}
+                >
+                  Gỡ xuống (Ẩn)
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={visibilityMutation.isPending || quiz.count === 0 || requiresProvenanceReview}
+                  onClick={() => visibilityMutation.mutate({ quiz, targetPublished: true })}
+                  title={
+                    requiresProvenanceReview
+                      ? 'Đề nhập từ gói chưa được chủ đề xác nhận rà soát nguồn/giấy phép'
+                      : quiz.count === 0
+                        ? 'Không thể xuất bản đề thi 0 câu hỏi'
+                        : 'Xuất bản công khai đề thi'
+                  }
+                >
+                  Xuất bản ngay
+                </Button>
+              )}
+            </div>
+            {!isPublished && requiresProvenanceReview && (
+              <span className="text-[11px] font-semibold text-warning">
+                Chờ chủ đề rà soát nguồn
+              </span>
             )}
           </div>
         );

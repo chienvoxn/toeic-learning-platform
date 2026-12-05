@@ -325,11 +325,18 @@ describe('Teacher Exam Package screen', () => {
   });
 
   it('reads resultRefs from a reloaded committed job without a commit request', async () => {
-    const mockedFetch = vi.fn().mockResolvedValue(Response.json({ ...job, state: 'COMMITTED', resultRefs: [activeRef] }));
+    const mockedFetch = vi.fn().mockImplementation((url: RequestInfo | URL) => {
+      if (String(url).endsWith('/ms/v1/contents/quizzes/mine')) {
+        return Promise.resolve(Response.json([]));
+      }
+      return Promise.resolve(Response.json({ ...job, state: 'COMMITTED', resultRefs: [activeRef] }));
+    });
     vi.stubGlobal('fetch', mockedFetch);
     renderPage('/teacher/quizzes/import/job-1');
     expect(await screen.findByRole('link', { name: 'Reading 5' })).toBeVisible();
-    expect(mockedFetch).toHaveBeenCalledOnce();
+    expect(mockedFetch.mock.calls.filter(([url]) => String(url).endsWith('/commit'))).toHaveLength(0);
+    expect(mockedFetch.mock.calls.some(([url]) => String(url) === `${base}/job-1`)).toBe(true);
+    expect(mockedFetch.mock.calls.some(([url]) => String(url) === '/ms/v1/contents/quizzes/mine')).toBe(true);
   });
 
   it.each(['logout', 'account switch', 'unmount'])('drops owner preview on %s without persisting or logging answers', async transition => {

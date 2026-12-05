@@ -42,6 +42,39 @@ export interface QuizInput {
   questions: QuestionInput[];
 }
 
+export type ProvenanceStatus = 'NONE' | 'REVIEW_REQUIRED' | 'REVIEWED';
+
+export type QuizConflictCode =
+  | 'VERSION_CONFLICT'
+  | 'QUIZ_ALREADY_PUBLISHED'
+  | 'PROVENANCE_REVIEW_REQUIRED'
+  | 'PROVENANCE_NOT_APPLICABLE'
+  | 'PROVENANCE_SOURCE_UNAVAILABLE';
+
+export interface ProvenanceSourceView {
+  sourceId: string;
+  revision: string;
+  kind: string;
+  licenseSpdx: string;
+  licenseTextSha256: string;
+  attributionRequired: boolean | null;
+  approvedAt: string;
+}
+
+export interface ProvenanceView {
+  reviewRequired: boolean;
+  reviewedAt: string | null;
+  recordVersion: string;
+  source: ProvenanceSourceView | null;
+}
+
+export interface ProvenanceReviewResponse {
+  quizId: string;
+  reviewed: boolean;
+  reviewedAt: string;
+  alreadyReviewed: boolean;
+}
+
 export interface OwnedQuiz {
   id: string;
   title: string;
@@ -50,6 +83,7 @@ export interface OwnedQuiz {
   count: number;
   status: 'PUBLISHED' | 'DRAFT';
   version: number;
+  provenance?: ProvenanceView | null;
 }
 
 export interface DraftDetail {
@@ -59,6 +93,7 @@ export interface DraftDetail {
 
 export interface AdminQuiz extends OwnedQuiz {
   ownerUserId: string;
+  provenanceStatus?: ProvenanceStatus;
 }
 
 export interface AdminQuizzes {
