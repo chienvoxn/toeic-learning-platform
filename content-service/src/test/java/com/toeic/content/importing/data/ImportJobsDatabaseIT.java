@@ -13,6 +13,7 @@ import com.toeic.content.importing.data.JdbcImportJobRepository.CreateJobResult;
 import com.toeic.content.importing.data.JdbcImportJobRepository.MarkUploadedResult;
 import com.toeic.content.importing.data.JdbcImportJobRepository.TransitionResult;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -36,13 +37,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class ImportJobsDatabaseIT {
     private static final String SCHEMA = "import_jobs_it_" + UUID.randomUUID().toString().replace("-", "");
-    private static final OffsetDateTime EXPIRES_AT = OffsetDateTime.parse("2026-12-04T00:00:00Z");
     private static final String SHA_A = "a".repeat(64);
     private static final String SHA_B = "b".repeat(64);
 
     private static JdbcTemplate root;
     private static JdbcTemplate jdbc;
     private static JdbcImportJobRepository repo;
+
+    private static OffsetDateTime futureExpiry() {
+        return OffsetDateTime.now(ZoneOffset.UTC).plusDays(30);
+    }
 
     @BeforeAll
     static void migrate() {
@@ -126,7 +130,7 @@ class ImportJobsDatabaseIT {
         UUID otherOwner = UUID.randomUUID();
         int threads = 6;
         List<CreateJobResult> results = runConcurrently(threads, i ->
-                repo.createUploadingJob(UUID.randomUUID(), owner, ImportKind.EXAM, EXPIRES_AT));
+                repo.createUploadingJob(UUID.randomUUID(), owner, ImportKind.EXAM, futureExpiry()));
 
         long createdCount = results.stream().filter(r -> r instanceof CreateJobResult.Created).count();
         long limitCount = results.stream().filter(r -> r instanceof CreateJobResult.ActiveLimit).count();
@@ -134,7 +138,7 @@ class ImportJobsDatabaseIT {
         assertThat(limitCount).isEqualTo(threads - 1);
 
         // Other owner is unaffected
-        assertThat(repo.createUploadingJob(UUID.randomUUID(), otherOwner, ImportKind.EXAM, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(UUID.randomUUID(), otherOwner, ImportKind.EXAM, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
     }
 
@@ -142,7 +146,7 @@ class ImportJobsDatabaseIT {
     void validatedAndFailedCommitDoNotBlockNewUploadingJobForSameOwner() {
         UUID owner = UUID.randomUUID();
         UUID job1 = UUID.randomUUID();
-        assertThat(repo.createUploadingJob(job1, owner, ImportKind.EXAM, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(job1, owner, ImportKind.EXAM, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
         repo.markUploaded(job1, owner, ImportKind.EXAM, SHA_A, 100L);
         repo.transition(job1, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
@@ -150,7 +154,7 @@ class ImportJobsDatabaseIT {
 
         // VALIDATED does not block a new UPLOADING job for the same owner
         UUID job2 = UUID.randomUUID();
-        assertThat(repo.createUploadingJob(job2, owner, ImportKind.LESSON, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(job2, owner, ImportKind.LESSON, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
 
         // Move job2 to FAILED first, then move job1 to FAILED_COMMIT; still does not block job3
@@ -160,7 +164,7 @@ class ImportJobsDatabaseIT {
         assertThat(repo.failCommit(job1, ((AcquireCommitResult.Acquired) acq).fenceToken())).isTrue();
 
         UUID job3 = UUID.randomUUID();
-        assertThat(repo.createUploadingJob(job3, owner, ImportKind.EXAM, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(job3, owner, ImportKind.EXAM, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
     }
 
@@ -175,7 +179,7 @@ class ImportJobsDatabaseIT {
         for (int i = 0; i < contenders; i++) {
             UUID jobId = UUID.randomUUID();
             // Create jobs in VALIDATED-like non-active state? No, create for distinct owners to avoid active limit
-            repo.createUploadingJob(jobId, UUID.randomUUID(), ImportKind.EXAM, EXPIRES_AT);
+            repo.createUploadingJob(jobId, UUID.randomUUID(), ImportKind.EXAM, futureExpiry());
             jobIds.add(jobId);
         }
 
@@ -199,7 +203,7 @@ class ImportJobsDatabaseIT {
         repo.releaseSlot(releasedJob); // idempotent
 
         UUID newJob = UUID.randomUUID();
-        repo.createUploadingJob(newJob, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(newJob, owner, ImportKind.EXAM, futureExpiry());
         assertThat(repo.claimSlot(newJob)).isTrue();
 
         // Clean up slots for other tests
@@ -215,14 +219,14 @@ class ImportJobsDatabaseIT {
         UUID job1 = UUID.randomUUID();
         UUID job2 = UUID.randomUUID();
         // The active-owner index allows another upload after the previous job reaches VALIDATED.
-        repo.createUploadingJob(job1, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(job1, owner, ImportKind.EXAM, futureExpiry());
         assertThat(repo.markUploaded(job1, owner, ImportKind.EXAM, SHA_A, 512L))
                 .isInstanceOf(MarkUploadedResult.Uploaded.class);
         repo.transition(job1, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(job1, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
 
         // Now owner uploads the exact same package again -> UPLOADING allowed, markUploaded hits dedupe
-        repo.createUploadingJob(job2, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(job2, owner, ImportKind.EXAM, futureExpiry());
         var duplicates = runConcurrently(2, i -> repo.markUploaded(job2, owner, ImportKind.EXAM, SHA_A, 512));
         var expected = new MarkUploadedResult.DuplicateOf(job1);
         assertThat(duplicates).containsExactly(expected, expected);
@@ -234,14 +238,14 @@ class ImportJobsDatabaseIT {
 
         // Same sha, different kind -> NOT duplicate
         UUID jobDiffKind = UUID.randomUUID();
-        repo.createUploadingJob(jobDiffKind, owner, ImportKind.LESSON, EXPIRES_AT);
+        repo.createUploadingJob(jobDiffKind, owner, ImportKind.LESSON, futureExpiry());
         assertThat(repo.markUploaded(jobDiffKind, owner, ImportKind.LESSON, SHA_A, 512L))
                 .isInstanceOf(MarkUploadedResult.Uploaded.class);
 
         // Same sha, different owner -> NOT duplicate
         UUID otherOwner = UUID.randomUUID();
         UUID jobOtherOwner = UUID.randomUUID();
-        repo.createUploadingJob(jobOtherOwner, otherOwner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobOtherOwner, otherOwner, ImportKind.EXAM, futureExpiry());
         assertThat(repo.markUploaded(jobOtherOwner, otherOwner, ImportKind.EXAM, SHA_A, 512L))
                 .isInstanceOf(MarkUploadedResult.Uploaded.class);
     }
@@ -250,7 +254,7 @@ class ImportJobsDatabaseIT {
     void concurrentCasTransitionAllowsOnlyOneWinnerAndRejectsInvalidTransitions() throws Exception {
         UUID owner = UUID.randomUUID();
         UUID jobId = UUID.randomUUID();
-        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_B, 256L);
 
         // Invalid transition rejected before touching DB
@@ -273,7 +277,7 @@ class ImportJobsDatabaseIT {
     void fencingRejectsStaleWorkerOnRenewLedgerAndCompleteCommit() {
         UUID owner = UUID.randomUUID();
         UUID jobId = UUID.randomUUID();
-        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_A, 128L);
         repo.transition(jobId, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(jobId, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
@@ -311,7 +315,7 @@ class ImportJobsDatabaseIT {
     void takeOverExpiredCommitVsCompleteCommitRaceIsConsistent() throws Exception {
         UUID owner = UUID.randomUUID();
         UUID jobId = UUID.randomUUID();
-        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_B, 128L);
         repo.transition(jobId, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(jobId, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
@@ -349,7 +353,7 @@ class ImportJobsDatabaseIT {
     void checkAndForeignKeyConstraintsRejectInvalidRows() {
         UUID owner = UUID.randomUUID();
         UUID jobId = UUID.randomUUID();
-        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, futureExpiry());
 
         // Invalid sha256 format
         assertThatThrownBy(() -> jdbc.update("""
@@ -375,7 +379,7 @@ class ImportJobsDatabaseIT {
     void transitionRejectsDirectCommittingEdgeWhileAcquireCommitSucceeds() {
         UUID owner = UUID.randomUUID();
         UUID jobId = UUID.randomUUID();
-        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobId, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobId, owner, ImportKind.EXAM, SHA_A, 128L);
         repo.transition(jobId, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(jobId, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
@@ -404,14 +408,14 @@ class ImportJobsDatabaseIT {
             throws Exception {
         UUID owner = UUID.randomUUID();
         UUID jobA = UUID.randomUUID();
-        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobA, owner, ImportKind.EXAM, SHA_A, 128L);
         repo.transition(jobA, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(jobA, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
 
         // (a) Deterministic conflict when job B is UPLOADING
         UUID jobB = UUID.randomUUID();
-        assertThat(repo.createUploadingJob(jobB, owner, ImportKind.LESSON, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(jobB, owner, ImportKind.LESSON, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
         assertThat(repo.acquireCommit(jobA, 3L, 30))
                 .isInstanceOf(AcquireCommitResult.Conflict.class);
@@ -429,7 +433,7 @@ class ImportJobsDatabaseIT {
             });
             Future<CreateJobResult> createFuture = pool.submit(() -> {
                 barrier.await(5, TimeUnit.SECONDS);
-                return repo.createUploadingJob(UUID.randomUUID(), owner, ImportKind.LESSON, EXPIRES_AT);
+                return repo.createUploadingJob(UUID.randomUUID(), owner, ImportKind.LESSON, futureExpiry());
             });
             boolean commitWon = commitFuture.get(10, TimeUnit.SECONDS) instanceof AcquireCommitResult.Acquired;
             boolean createWon = createFuture.get(10, TimeUnit.SECONDS) instanceof CreateJobResult.Created;
@@ -443,13 +447,13 @@ class ImportJobsDatabaseIT {
     void markUploadedRetriesWhenConflictingJobLeavesDedupeIndex() {
         UUID owner = UUID.randomUUID();
         UUID jobA = UUID.randomUUID();
-        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobA, owner, ImportKind.EXAM, futureExpiry());
         repo.markUploaded(jobA, owner, ImportKind.EXAM, SHA_A, 256L);
         repo.transition(jobA, ImportJobState.UPLOADED, ImportJobState.VALIDATING, 1L);
         repo.transition(jobA, ImportJobState.VALIDATING, ImportJobState.VALIDATED, 2L);
 
         UUID jobB = UUID.randomUUID();
-        repo.createUploadingJob(jobB, owner, ImportKind.EXAM, EXPIRES_AT);
+        repo.createUploadingJob(jobB, owner, ImportKind.EXAM, futureExpiry());
 
         // Simulate jobA being cancelled right after jobB hits dedupe index and before lookup
         MarkUploadedResult result = repo.markUploaded(jobB, owner, ImportKind.EXAM, SHA_A, 256L, () ->
@@ -642,7 +646,7 @@ class ImportJobsDatabaseIT {
         UUID active = createUploading(owner);
         UUID candidate = UUID.randomUUID();
         assertOuterTransactionCommits(() -> assertThat(
-                repo.createUploadingJob(candidate, owner, ImportKind.EXAM, EXPIRES_AT))
+                repo.createUploadingJob(candidate, owner, ImportKind.EXAM, futureExpiry()))
                 .isInstanceOf(CreateJobResult.ActiveLimit.class));
         assertThat(repo.findById(active)).isPresent();
         assertThat(repo.findById(candidate)).isEmpty();
@@ -696,7 +700,7 @@ class ImportJobsDatabaseIT {
         UUID marker = UUID.randomUUID();
         new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(status -> {
             conflict.run();
-            assertThat(repo.createUploadingJob(marker, UUID.randomUUID(), ImportKind.EXAM, EXPIRES_AT))
+            assertThat(repo.createUploadingJob(marker, UUID.randomUUID(), ImportKind.EXAM, futureExpiry()))
                     .isInstanceOf(CreateJobResult.Created.class);
         });
         assertThat(repo.findById(marker)).isPresent();
@@ -704,7 +708,7 @@ class ImportJobsDatabaseIT {
 
     private static UUID createUploading(UUID owner) {
         UUID job = UUID.randomUUID();
-        assertThat(repo.createUploadingJob(job, owner, ImportKind.EXAM, EXPIRES_AT))
+        assertThat(repo.createUploadingJob(job, owner, ImportKind.EXAM, futureExpiry()))
                 .isInstanceOf(CreateJobResult.Created.class);
         return job;
     }
