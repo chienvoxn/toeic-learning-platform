@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { LucideIcon, LogOut, X } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
 import { cn } from '@/lib/utils';
+import { resolveActiveNavPath } from './navActive';
 
 export interface NavItem {
   label: string;
@@ -101,17 +102,18 @@ export function DashboardSidebar({
 
       {/* Nav Items List */}
       <nav className="p-4 space-y-1.5 flex-1 overflow-y-auto" aria-label="Điều hướng không gian làm việc">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active =
-            location.pathname === item.path ||
-            (item.path !== `/${workspaceRole}/dashboard` && location.pathname.startsWith(item.path));
+        {(() => {
+          const activePath = resolveActiveNavPath(location.pathname, navItems, workspaceRole);
+          return navItems.map((item) => {
+            const Icon = item.icon;
+            const active = item.path === activePath;
 
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              onClick={isMobile ? onCloseMobile : undefined}
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                aria-current={active ? 'page' : undefined}
+                onClick={isMobile ? onCloseMobile : undefined}
               className={cn(
                 'flex items-center justify-between px-3.5 py-2.5 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
@@ -130,7 +132,8 @@ export function DashboardSidebar({
               )}
             </Link>
           );
-        })}
+          });
+        })()}
       </nav>
 
       {/* Logout Action */}
