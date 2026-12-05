@@ -19,6 +19,8 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 public class ExamImportReconciler {
     private static final Logger log = LoggerFactory.getLogger(ExamImportReconciler.class);
@@ -119,6 +121,8 @@ public class ExamImportReconciler {
             Map<UUID, ImportJobState> states;
             try {
                 states = repository.findJobStatesByIds(batch);
+            } catch (CannotCreateTransactionException | DataAccessResourceFailureException ex) {
+                throw ex;
             } catch (RuntimeException ex) {
                 log.warn("Reconcile staging batch lookup failed for range [{}, {}): {}", i, end, ex.getMessage());
                 anomalies.add(new OrphanStagingEntry("batch-" + i + "-" + end, null, "BATCH_LOOKUP_FAILED"));

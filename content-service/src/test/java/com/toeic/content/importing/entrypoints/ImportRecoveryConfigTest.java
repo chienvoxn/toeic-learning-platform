@@ -1,6 +1,7 @@
 package com.toeic.content.importing.entrypoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -136,5 +138,21 @@ class ImportRecoveryConfigTest {
                 .anyMatch(e -> "BATCH_LOOKUP_FAILED".equals(e.reason()))
                 .anyMatch(e -> "MISSING_JOB".equals(e.reason()));
         assertThat(report.expiredLeaseCommitting()).containsExactly(expiredJob);
+    }
+
+    @Test
+    void reconcilerPropagatesConnectionAcquisitionFailureWithoutRetryingRemainingBatches(@TempDir Path stagingRoot)
+            throws Exception {
+        for (int i = 0; i < 250; i++) {
+            Files.createDirectory(stagingRoot.resolve(UUID.randomUUID().toString()));
+        }
+        JdbcImportJobRepository repo = mock(JdbcImportJobRepository.class);
+        when(repo.findJobStatesByIds(anyCollection()))
+                .thenThrow(new CannotCreateTransactionException("Connection pool exhausted"));
+
+        var reconciler = new ExamImportReconciler(repo, stagingRoot, Clock.systemUTC());
+        assertThatThrownBy(reconciler::reconcile)
+                .isInstanceOf(CannotCreateTransactionException.class);
+        verify(repo, times(1)).findJobStatesByIds(anyCollection());
     }
 }
