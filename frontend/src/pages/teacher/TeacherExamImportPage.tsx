@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cancelExamImport, commitExamImport, getExamImport, getExamImportPreview, uploadExamPackage } from '@/api/examImport';
-import { Button, Card, Input } from '@/components/atoms';
+import { listMyQuizzes } from '@/api/quizzes';
+import { Badge, Button, Card, Input } from '@/components/atoms';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ExamOwnerPreview } from '@/features/teacher/ExamOwnerPreview';
 import { ExamValidationReport } from '@/features/teacher/ExamValidationReport';
 import { examImportProblem } from '@/features/teacher/examImportMessages';
 import { ForbiddenPage } from '@/pages/public/ForbiddenPage';
 import type { ImportJobDetail, ImportState, OwnerPreview, ResultRef } from '@/types/examImport';
+import type { OwnedQuiz } from '@/types/quiz';
 
 const importPath = '/teacher/quizzes/import';
 const maxBytes = 20 * 1024 * 1024;
@@ -219,19 +221,136 @@ function ExamImportForm({ importId, logout }: { importId?: string; logout: () =>
   );
 }
 
+function getImportedQuizStatusLabel(quiz: OwnedQuiz): string | null {
+  if (quiz.status === 'PUBLISHED') {
+    return 'Đã xuất bản';
+  }
+  if (quiz.provenance?.reviewRequired && !quiz.provenance?.reviewedAt) {
+    return 'Chờ rà soát nguồn';
+  }
+  if (quiz.provenance?.reviewedAt) {
+    return 'Đã rà soát';
+  }
+  return null;
+}
+
 function ExamImportResults({ refs }: { refs: ResultRef[] }) {
+  const quizRefs = refs.filter((ref) => ref.kind === 'QUIZ');
+  const hasActiveQuizRefs = quizRefs.some((ref) => ref.outputState !== 'DELETED');
+  const activeQuizKey = quizRefs
+    .filter((ref) => ref.outputState !== 'DELETED')
+    .map((ref) => ref.id)
+    .join(',');
+
+  const [quizMap, setQuizMap] = useState<Map<string, OwnedQuiz> | null>(null);
+  const [statusLoading, setStatusLoading] = useState<boolean>(hasActiveQuizRefs);
+  const [statusError, setStatusError] = useState<boolean>(false);
+  const [reloadSeq, setReloadSeq] = useState(0);
+
+  useEffect(() => {
+    if (!hasActiveQuizRefs) {
+      setStatusLoading(false);
+      setStatusError(false);
+      setQuizMap(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setStatusLoading(true);
+    setStatusError(false);
+
+    listMyQuizzes(controller.signal)
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(list)) {
+          setQuizMap(null);
+          setStatusError(true);
+          return;
+        }
+        const nextMap = new Map<string, OwnedQuiz>();
+        for (const item of list) {
+          nextMap.set(item.id, item);
+        }
+        setQuizMap(nextMap);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setQuizMap(null);
+        setStatusError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setStatusLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [hasActiveQuizRefs, activeQuizKey, reloadSeq]);
+
+  const handleRetryStatus = () => {
+    setReloadSeq((prev) => prev + 1);
+  };
+
   return (
-    <ul className="space-y-2">
-      {refs.filter(ref => ref.kind === 'QUIZ').map(ref => (
-        <li key={ref.id}>
-          {ref.outputState === 'DELETED' ? (
-            <>{ref.title} · Đã xóa</>
-          ) : (
-            <><Link to={`/teacher/quizzes/${encodeURIComponent(ref.id)}/edit`} className="underline">{ref.title}</Link>
-              {ref.status === 'DRAFT' && ' · Bản nháp'}</>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2" aria-live="polite">
+      {statusLoading && (
+        <p className="text-xs text-ink-muted" role="status">
+          Đang tải trạng thái đề thi…
+        </p>
+      )}
+      {!statusLoading && statusError && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+          <span>Không tải được trạng thái</span>
+          <Button type="button" variant="outline" size="sm" onClick={handleRetryStatus}>
+            Thử lại
+          </Button>
+        </div>
+      )}
+      <ul className="space-y-2">
+        {quizRefs.map((ref) => {
+          if (ref.outputState === 'DELETED') {
+            return (
+              <li key={ref.id}>
+                {ref.title} · Đã xóa
+              </li>
+            );
+          }
+
+          const quiz = quizMap?.get(ref.id);
+          const statusLabel = quiz ? getImportedQuizStatusLabel(quiz) : null;
+          const missingFromMine = !statusLoading && !statusError && quizMap !== null && !quiz;
+
+          return (
+            <li key={ref.id} className="flex flex-wrap items-center gap-2">
+              <Link to={`/teacher/quizzes/${encodeURIComponent(ref.id)}/edit`} className="underline">
+                {ref.title}
+              </Link>
+              {statusLabel && (
+                <Badge
+                  variant={
+                    statusLabel === 'Đã xuất bản' || statusLabel === 'Đã rà soát'
+                      ? 'success'
+                      : 'warning'
+                  }
+                  className="text-[11px]"
+                >
+                  {statusLabel}
+                </Badge>
+              )}
+              {missingFromMine && (
+                <>
+                  <span className="text-xs text-destructive">Không tải được trạng thái</span>
+                  <Button type="button" variant="outline" size="sm" onClick={handleRetryStatus}>
+                    Thử lại
+                  </Button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
