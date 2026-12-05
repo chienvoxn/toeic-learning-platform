@@ -437,7 +437,7 @@ describe('Xem trước và xuất bản', () => {
     await confirmPublish();
     expect(await screen.findByText('Đã xuất bản')).toBeInTheDocument();
     expect(api.publishLesson).toHaveBeenCalledWith(id, 4);
-    expect(screen.getByRole('link', { name: 'Mở thư viện bài nghe' })).toHaveAttribute('href', '/listening');
+    expect(screen.getByRole('link', { name: 'Mở thư viện bài nghe' })).toHaveAttribute('href', '/learner/listening?tab=catalog');
     expect(screen.getByRole('link', { name: 'Quản lý bài nghe' })).toHaveAttribute('href', list);
   });
 

@@ -61,7 +61,7 @@ function renderLibrary() {
     queryClient,
     ...render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/learner/listening']}>
+        <MemoryRouter initialEntries={['/learner/listening?tab=mine']}>
           <Routes>
             <Route path="/learner/listening" element={<ListeningLibraryPage />} />
             <Route path="/learner/listening/new" element={<div>Trang thêm bài</div>} />
@@ -242,7 +242,7 @@ describe('Wave 10B-4: ListeningLibraryPage (AT-F02, quota, progress merge, delet
       expect(screen.getByText('Chưa có bài nghe cá nhân nào')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm video đầu tiên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm video cá nhân' }));
     expect(screen.getByText('Trang thêm bài')).toBeInTheDocument();
   });
 

@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/atoms/Button';
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog';
+import { useAuth } from '@/features/auth/AuthContext';
 import { catalogActionLinkClass } from '@/features/listening/catalog/CatalogLessonCard';
 
 export function StudioPublishActions({
@@ -20,6 +21,11 @@ export function StudioPublishActions({
   onCloseConfirm: () => void;
   onPublish: () => void;
 }) {
+  const { isAuthenticated, user } = useAuth();
+  const catalogHref = (isAuthenticated ?? Boolean(user))
+    ? '/learner/listening?tab=catalog'
+    : '/listening';
+
   return (
     <div className="space-y-3 rounded-lg border-2 border-border bg-surface p-4 shadow-brutal-sm">
       <div className="flex flex-wrap gap-3">
@@ -36,7 +42,7 @@ export function StudioPublishActions({
       {published && <div className="space-y-2">
         <p role="status" className="text-sm font-extrabold">Đã xuất bản</p>
         <div className="flex flex-wrap gap-2">
-          <Link className={catalogActionLinkClass} to="/listening">Mở thư viện bài nghe</Link>
+          <Link className={catalogActionLinkClass} to={catalogHref}>Mở thư viện bài nghe</Link>
           <Link className={catalogActionLinkClass} to="/teacher/listening">Quản lý bài nghe</Link>
         </div>
       </div>}
