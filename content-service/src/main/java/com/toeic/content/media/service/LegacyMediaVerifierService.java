@@ -64,6 +64,7 @@ public class LegacyMediaVerifierService {
     private final int maxItemsPerRun;
     private final Duration maxDuration;
     private final Clock clock;
+    private volatile String quarantinedRecheckCursor;
 
     public LegacyMediaVerifierService(
             QuizMediaRegistryPort repository,
@@ -296,12 +297,23 @@ public class LegacyMediaVerifierService {
             }
         }
 
-        // Execute Priority 3 (re-check previously QUARANTINED referenced legacy files if budget remains)
+        // Execute Priority 3 (resumable full-cycle re-check of QUARANTINED referenced legacy files)
+        String cursor = this.quarantinedRecheckCursor;
+        List<String> remainingQuarantinedCycle = new ArrayList<>();
         for (String fileName : priority3QuarantinedRecheck) {
+            if (cursor == null || fileName.compareTo(cursor) > 0) {
+                remainingQuarantinedCycle.add(fileName);
+            }
+        }
+        int remainingQuarantinedProcessed = 0;
+        String lastRechecked = cursor;
+        for (String fileName : remainingQuarantinedCycle) {
             if (budgetExhausted(processedCount, deadline)) {
                 break;
             }
             processedCount++;
+            remainingQuarantinedProcessed++;
+            lastRechecked = fileName;
 
             QuizMediaRecord existing = existingByFile.get(fileName);
             List<QuestionMediaReference> refs = refsByFile.get(fileName);
@@ -316,7 +328,16 @@ public class LegacyMediaVerifierService {
             }
         }
 
-        int pendingRemaining = Math.max(0, pendingPrimaryTotal - pendingPrimaryProcessed);
+        int pendingPrimaryRemaining = Math.max(0, pendingPrimaryTotal - pendingPrimaryProcessed);
+        int remainingQuarantinedUnvisited = Math.max(0, remainingQuarantinedCycle.size() - remainingQuarantinedProcessed);
+        if (remainingQuarantinedUnvisited == 0) {
+            // Full cycle over QUARANTINED referenced files completed; reset cursor for next cycle.
+            this.quarantinedRecheckCursor = null;
+        } else {
+            this.quarantinedRecheckCursor = lastRechecked;
+        }
+
+        int pendingRemaining = pendingPrimaryRemaining + remainingQuarantinedUnvisited;
         boolean hasMore = pendingRemaining > 0;
         long durationMillis = Duration.between(startedAt, clock.instant()).toMillis();
 

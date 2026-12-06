@@ -848,6 +848,80 @@ class LegacyMediaVerifierDatabaseIT {
         assertThat(run4.unsafeReferenceCount()).isEqualTo(1);
     }
 
+    @Test
+    void quarantinedRecheckResumesWithCursorAndPromotesRepairedFileBeyondBatchLimit(@TempDir Path mediaDir)
+            throws Exception {
+        SchemaEnv env = newMigratedSchema();
+        UUID quizId = UUID.randomUUID();
+        insertQuiz(env.jdbc(), quizId, "Quarantine Batch Quiz", 1, false, true);
+
+        // Create 5 referenced legacy files that are all initially corrupted -> QUARANTINED
+        for (int i = 1; i <= 5; i++) {
+            String name = String.format("q-%02d.mp3", i);
+            Files.write(mediaDir.resolve(name), ("corrupt-" + i).getBytes(StandardCharsets.UTF_8));
+            insertQuestion(env.jdbc(), UUID.randomUUID(), quizId, i, "/ms/v1/contents/media/" + name, null);
+        }
+
+        LegacyMediaVerifierService initialPass = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 100, Duration.ofSeconds(30), Clock.systemUTC());
+        LegacyVerificationResult seed = initialPass.verify();
+        assertThat(seed.markedQuarantinedCount()).isEqualTo(5);
+        assertThat(seed.hasMore()).isFalse();
+
+        // Operator repairs ONLY the alphabetically last file (q-05.mp3), beyond maxItemsPerRun = 2
+        byte[] repairedBytes = validMp3(16);
+        Files.write(mediaDir.resolve("q-05.mp3"), repairedBytes);
+
+        LegacyMediaVerifierService bounded = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 2, Duration.ofSeconds(30), Clock.systemUTC());
+
+        // Pass 1 checks q-01, q-02 -> still invalid, hasMore=true (3 unvisited quarantined remain)
+        LegacyVerificationResult p1 = bounded.verify();
+        assertThat(p1.processedCount()).isEqualTo(2);
+        assertThat(p1.promotedFromQuarantinedCount()).isZero();
+        assertThat(p1.hasMore()).isTrue();
+        assertThat(p1.pendingRemainingCount()).isEqualTo(3);
+
+        // Pass 2 resumes at q-03, q-04 -> still invalid, hasMore=true (1 unvisited quarantined remains)
+        LegacyVerificationResult p2 = bounded.verify();
+        assertThat(p2.processedCount()).isEqualTo(2);
+        assertThat(p2.promotedFromQuarantinedCount()).isZero();
+        assertThat(p2.hasMore()).isTrue();
+        assertThat(p2.pendingRemainingCount()).isEqualTo(1);
+
+        // Pass 3 resumes at q-05 -> promoted QUARANTINED -> READY + link created, cycle complete (hasMore=false)
+        LegacyVerificationResult p3 = bounded.verify();
+        assertThat(p3.processedCount()).isEqualTo(1);
+        assertThat(p3.promotedFromQuarantinedCount()).isEqualTo(1);
+        assertThat(p3.linksCreatedCount()).isEqualTo(1);
+        assertThat(p3.hasMore()).isFalse();
+        assertThat(p3.pendingRemainingCount()).isZero();
+        assertThat(p3.transitions()).anySatisfy(t -> {
+            assertThat(t.fileName()).isEqualTo("q-05.mp3");
+            assertThat(t.fromStatus()).isEqualTo(QuizMediaStatus.QUARANTINED);
+            assertThat(t.toStatus()).isEqualTo(QuizMediaStatus.READY);
+        });
+
+        Map<String, QuizMediaRecord> allMedia = env.repository().findAllQuizMediaByFileName();
+        QuizMediaRecord promoted = allMedia.get("q-05.mp3");
+        assertThat(promoted.status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(promoted.sha256()).isEqualTo(sha256Hex(repairedBytes));
+        assertThat(env.repository().findActiveLinksByMediaId(promoted.mediaId())).hasSize(1);
+        for (int i = 1; i <= 4; i++) {
+            QuizMediaRecord stillQuarantined = allMedia.get(String.format("q-%02d.mp3", i));
+            assertThat(stillQuarantined.status()).isEqualTo(QuizMediaStatus.QUARANTINED);
+            assertThat(env.repository().findActiveLinksByMediaId(stillQuarantined.mediaId())).isEmpty();
+        }
+
+        // Cursor wrapped back to null after full cycle: repairing q-01.mp3 is picked up on the next cycle
+        Files.write(mediaDir.resolve("q-01.mp3"), repairedBytes);
+        LegacyVerificationResult p4 = bounded.verify();
+        assertThat(p4.promotedFromQuarantinedCount()).isEqualTo(1);
+        assertThat(p4.linksCreatedCount()).isEqualTo(1);
+        assertThat(env.repository().findAllQuizMediaByFileName().get("q-01.mp3").status())
+                .isEqualTo(QuizMediaStatus.READY);
+    }
+
     private static void insertQuiz(JdbcTemplate jdbc, UUID quizId, String title, int part, boolean premium, boolean published) {
         jdbc.update("""
                 INSERT INTO toeic_quizzes (quiz_id, title, part, premium, published)
