@@ -497,7 +497,7 @@ class QuizProvenanceReviewIntegrationTest {
         assertThat(reqProv.get("recordVersion").asText()).isEqualTo(expectedRecordVersion(srcReq, HASH_A));
         JsonNode reqSource = reqProv.get("source");
         assertExactKeys(reqSource, Set.of("sourceId", "revision", "kind", "licenseSpdx",
-                "licenseTextSha256", "attributionRequired", "approvedAt"));
+                "licenseTextSha256", "attributionRequired", "approvedAt", "metadata"));
         assertThat(reqSource.get("sourceId").asText()).doesNotContain("@");
         assertThat(reqSource.get("attributionRequired").asBoolean()).isTrue();
 
@@ -506,6 +506,33 @@ class QuizProvenanceReviewIntegrationTest {
         assertThat(noneProv.get("reviewRequired").asBoolean()).isFalse();
         assertThat(noneProv.get("reviewedAt").isNull()).isFalse();
         assertThat(noneProv.get("source").get("attributionRequired").asBoolean()).isFalse();
+
+        assertThat(reqSource.get("metadata").isNull()).isTrue();
+        assertThat(noneProv.at("/source/metadata").isNull()).isTrue();
+
+        jdbc.update("""
+                UPDATE content_sources
+                SET metadata_recorded = true, name = ?, url = ?, retrieved_at = ?, attribution_text = ?
+                WHERE source_id = ?
+                """, "Fictional source", "https://example.test/fixture", APPROVED_AT.minusDays(2),
+                "<script>fictional credit</script>", srcReq);
+        jdbc.update("""
+                UPDATE content_sources
+                SET metadata_recorded = true, name = ?, url = ?, retrieved_at = ?
+                WHERE source_id = ?
+                """, "Fictional source without credit", "https://example.test/no-credit",
+                APPROVED_AT.minusDays(1), srcNone);
+        var metadata = json.readTree(get("/" + reqId + "/draft", teacher).body())
+                .at("/quiz/provenance/source/metadata");
+        assertExactKeys(metadata, Set.of("name", "url", "retrievedAt", "attributionText"));
+        assertThat(metadata.get("name").asText()).isEqualTo("Fictional source");
+        assertThat(metadata.get("url").asText()).isEqualTo("https://example.test/fixture");
+        assertThat(OffsetDateTime.parse(metadata.get("retrievedAt").asText())).isEqualTo(APPROVED_AT.minusDays(2));
+        assertThat(metadata.get("attributionText").asText()).isEqualTo("<script>fictional credit</script>");
+        assertThat(json.readTree(get("/mine", teacher).body()).at("/1/provenance/source/metadata"))
+                .isEqualTo(metadata);
+        assertThat(json.readTree(get("/" + noneId + "/draft", teacher).body())
+                .at("/quiz/provenance/source/metadata/attributionText").isNull()).isTrue();
 
         // Imported OTHER attribution -> null
         JsonNode otherProv = mine.get(3).get("provenance");
@@ -523,17 +550,17 @@ class QuizProvenanceReviewIntegrationTest {
         HttpResponse<String> publicDetail = get("/" + noneId, null);
         assertThat(publicDetail.statusCode()).isEqualTo(200);
         assertThat(publicDetail.body()).doesNotContain("provenance");
-        assertNoForbiddenMetadata(publicDetail.body());
+        assertNoSourceMetadata(publicDetail.body());
 
         HttpResponse<String> adminDetail = get("/admin/" + reqId, admin);
         assertThat(adminDetail.statusCode()).isEqualTo(200);
         assertThat(json.readTree(adminDetail.body()).at("/quiz/provenanceStatus").asText()).isEqualTo("REVIEW_REQUIRED");
         assertThat(json.readTree(adminDetail.body()).at("/quiz/provenance").isMissingNode()).isTrue();
-        assertNoForbiddenMetadata(adminDetail.body());
+        assertNoSourceMetadata(adminDetail.body());
 
         HttpResponse<String> adminList = get("/admin?q=Imported", admin);
         assertThat(adminList.statusCode()).isEqualTo(200);
-        assertNoForbiddenMetadata(adminList.body());
+        assertNoSourceMetadata(adminList.body());
     }
 
     // §7.1.10 No N+1 queries on mine & admin
@@ -770,10 +797,15 @@ class QuizProvenanceReviewIntegrationTest {
 
     private static void assertNoForbiddenMetadata(String body) {
         for (String forbidden : List.of("approvalRef", "approval_ref", "APPROVAL-REF-SECRET",
-                "retrievedAt", "retrieved_at", "contentHash", "content_hash",
+                "retrieved_at", "contentHash", "content_hash",
                 "transforms", "reviewedBy", "reviewed_by", "thirdParty", "third_party", HASH_A, HASH_B)) {
             assertThat(body).doesNotContain(forbidden);
         }
+    }
+
+    private static void assertNoSourceMetadata(String body) {
+        assertNoForbiddenMetadata(body);
+        assertThat(body).doesNotContain("\"metadata\"", "retrievedAt", "attributionText", "https://example.test/");
     }
 
     private static String expectedRecordVersion(String sourceId, String contentHash) throws Exception {

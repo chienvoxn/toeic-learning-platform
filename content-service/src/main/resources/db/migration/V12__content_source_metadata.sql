@@ -1,0 +1,6 @@
+ALTER TABLE content_sources
+    ADD COLUMN attribution_text TEXT NULL,
+    ADD COLUMN metadata_recorded BOOLEAN NOT NULL DEFAULT FALSE,
+    ALTER COLUMN name DROP NOT NULL,
+    ALTER COLUMN url DROP NOT NULL,
+    ALTER COLUMN retrieved_at DROP NOT NULL;

@@ -14,9 +14,13 @@ import com.toeic.content.provenance.core.ThirdPartyPolicy;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -27,6 +31,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 public class SourceApprovalRegistryLoader {
+    private static final Duration RETRIEVED_AT_CLOCK_SKEW = Duration.ofMinutes(5);
     private static final Pattern SHA256_HEX = Pattern.compile("^[0-9a-fA-F]{64}$");
     private static final Set<String> ROOT_FIELDS = Set.of("entries");
     private static final Set<String> ENTRY_FIELDS = Set.of(
@@ -39,7 +44,11 @@ public class SourceApprovalRegistryLoader {
             "allowedResourceKinds",
             "thirdPartyPolicy",
             "approvalRef",
-            "approvedAt"
+            "approvedAt",
+            "name",
+            "url",
+            "retrievedAt",
+            "attributionText"
     );
 
     private final ObjectMapper objectMapper;
@@ -173,7 +182,15 @@ public class SourceApprovalRegistryLoader {
                 index
         );
         String approvalRef = requireNonBlankText(node, "approvalRef", index);
-        OffsetDateTime approvedAt = parseOffsetDateTime(requireNonBlankText(node, "approvedAt", index), index);
+        OffsetDateTime approvedAt = parseOffsetDateTime(requireNonBlankText(node, "approvedAt", index), "approvedAt", index);
+
+        boolean metadataRequired = kind != SourceKind.SYNTHETIC_TEST;
+        String name = metadataText(node, "name", index, metadataRequired, 200);
+        String url = metadataText(node, "url", index, metadataRequired, 2048);
+        validateSourceUrl(url, index);
+        OffsetDateTime retrievedAt = parseRetrievedAt(node, index, metadataRequired);
+        String attributionText = metadataText(node, "attributionText", index,
+                metadataRequired && attributionRequired, 2000);
 
         return new SourceApprovalEntry(
                 sourceId,
@@ -185,8 +202,50 @@ public class SourceApprovalRegistryLoader {
                 Set.copyOf(allowedResourceKinds),
                 thirdPartyPolicy,
                 approvalRef,
-                approvedAt
+                approvedAt,
+                name,
+                url,
+                retrievedAt,
+                attributionText
         );
+    }
+
+    private String metadataText(JsonNode node, String field, int index, boolean required, int maxLength) {
+        if (!required && !node.has(field)) {
+            return null;
+        }
+        String value = requireNonBlankText(node, field, index);
+        if (value.codePointCount(0, value.length()) > maxLength || value.codePoints().anyMatch(Character::isISOControl)) {
+            throw new SourceApprovalRegistryException("Invalid '" + field + "' at entry " + index);
+        }
+        return value;
+    }
+
+    private void validateSourceUrl(String raw, int index) {
+        if (raw == null) {
+            return;
+        }
+        try {
+            URI uri = new URI(raw);
+            if (("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getRawUserInfo() == null) {
+                return;
+            }
+        } catch (URISyntaxException ignored) {
+            // Report the field without echoing a URL that could contain credentials.
+        }
+        throw new SourceApprovalRegistryException("Invalid HTTP(S) 'url' at entry " + index);
+    }
+
+    private OffsetDateTime parseRetrievedAt(JsonNode node, int index, boolean required) {
+        if (!required && !node.has("retrievedAt")) {
+            return null;
+        }
+        OffsetDateTime retrievedAt = parseOffsetDateTime(requireNonBlankText(node, "retrievedAt", index), "retrievedAt", index);
+        if (retrievedAt.toInstant().isAfter(Instant.now().plus(RETRIEVED_AT_CLOCK_SKEW))) {
+            throw new SourceApprovalRegistryException("Future 'retrievedAt' at entry " + index);
+        }
+        return retrievedAt;
     }
 
     private String requireNonBlankText(JsonNode node, String field, int index) {
@@ -228,11 +287,11 @@ public class SourceApprovalRegistryLoader {
         }
     }
 
-    private OffsetDateTime parseOffsetDateTime(String raw, int index) {
+    private OffsetDateTime parseOffsetDateTime(String raw, String field, int index) {
         try {
             return OffsetDateTime.parse(raw);
         } catch (DateTimeParseException e) {
-            throw new SourceApprovalRegistryException("Invalid ISO-8601 'approvedAt' at entry " + index, e);
+            throw new SourceApprovalRegistryException("Invalid ISO-8601 '" + field + "' at entry " + index);
         }
     }
 }

@@ -124,7 +124,7 @@ jobs:
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportControllerIntegrationTest.txt" "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCancelIntegrationTest.txt" "Tests run: 18, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamImportRecoveryIntegrationTest.txt" "Tests run: 24, Failures: 0, Errors: 0, Skipped: 0"
-          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCommitIntegrationTest.txt" "Tests run: 13, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCommitIntegrationTest.txt" "Tests run: 15, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportFailClosedIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportProductionWiringIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
 
@@ -167,7 +167,7 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,ImportJobsDatabaseIT,ExamImportServiceIT
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
@@ -197,9 +197,10 @@ jobs:
           verify_report ListeningModerationDatabaseIntegrationTest 12
           verify_report ListeningExerciseDatabaseIntegrationTest 20
           verify_report ListeningExerciseConnectorIntegrationTest 1
-          verify_report FlywayMigrationChainDatabaseIT 6
+          verify_report FlywayMigrationChainDatabaseIT 7
           verify_report ContentProvenanceDatabaseIT 5
           verify_report SourceApprovalRegistrySyncIT 3
+          verify_report SourceMetadataPolicyIT 14
           verify_report ImportJobsDatabaseIT 24
           verify_report ExamImportServiceIT 13
 

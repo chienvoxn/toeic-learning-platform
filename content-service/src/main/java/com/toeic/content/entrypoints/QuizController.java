@@ -127,8 +127,11 @@ public class QuizController {
             String licenseSpdx,
             String licenseTextSha256,
             Boolean attributionRequired,
-            OffsetDateTime approvedAt
+            OffsetDateTime approvedAt,
+            SourceMetadataView metadata
     ) {}
+
+    public record SourceMetadataView(String name, String url, OffsetDateTime retrievedAt, String attributionText) {}
     public record ProvenanceView(
             boolean reviewRequired,
             OffsetDateTime reviewedAt,
@@ -620,6 +623,9 @@ public class QuizController {
             case "NONE" -> Boolean.FALSE;
             case null, default -> null;
         };
+        SourceMetadataView metadata = prov.metadataRecorded()
+                ? new SourceMetadataView(prov.name(), prov.url(), prov.retrievedAt(), prov.attributionText())
+                : null;
         return new ProvenanceSourceView(
                 displaySourceId,
                 prov.revision(),
@@ -627,7 +633,8 @@ public class QuizController {
                 prov.licenseSpdx(),
                 prov.licenseTextSha256(),
                 attributionRequired,
-                prov.approvedAt()
+                prov.approvedAt(),
+                metadata
         );
     }
 

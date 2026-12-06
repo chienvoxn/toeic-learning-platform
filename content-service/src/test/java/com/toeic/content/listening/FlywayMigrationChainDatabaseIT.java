@@ -63,7 +63,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("8", "listening exercises", 1897173931),
             new BaselineEntry("9", "content provenance", 941696806),
             new BaselineEntry("10", "import jobs", 496049101),
-            new BaselineEntry("11", "import results dedupe release", -2006909835)
+            new BaselineEntry("11", "import results dedupe release", -2006909835),
+            new BaselineEntry("12", "content source metadata", -221324942)
     );
 
     private static String url;
@@ -108,7 +109,7 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(11);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -211,10 +212,10 @@ class FlywayMigrationChainDatabaseIT {
         var jobBefore = jdbc.queryForMap("SELECT * FROM import_jobs");
         var resultBefore = jdbc.queryForMap("SELECT * FROM import_job_results");
 
-        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).target("11").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
-        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 11));
         var jobAfter = jdbc.queryForMap("SELECT * FROM import_jobs");
         var resultAfter = jdbc.queryForMap("SELECT * FROM import_job_results");
         assertThat(jobAfter).containsKey("dedupe_released_at");
@@ -232,6 +233,40 @@ class FlywayMigrationChainDatabaseIT {
                 .isInstanceOf(DuplicateKeyException.class);
         jdbc.update("UPDATE import_jobs SET dedupe_released_at = now() WHERE import_id = ?", job);
         assertThat(jdbc.update(insertJob, UUID.randomUUID(), owner, "UPLOADED")).isEqualTo(1);
+    }
+
+    @Test
+    void upgradeFromV11PreservesExistingSourceValuesAndHidesLegacyMetadata() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("11").load().migrate();
+        JdbcTemplate jdbc = jdbcForSchema(schema);
+        jdbc.update("""
+                INSERT INTO content_sources (source_id, name, kind, url, revision, retrieved_at, license_spdx,
+                    license_text_sha256, attribution, approval_ref, approved_at)
+                VALUES ('fictional@1', 'fictional', 'SYNTHETIC_TEST', '', '1',
+                    '2020-06-01T00:00:00Z', 'CC0-1.0', repeat('a', 64), 'NONE', 'fixture-approval',
+                    '2020-06-01T00:00:00Z')
+                """);
+        var original = jdbc.queryForMap("SELECT * FROM content_sources WHERE source_id = 'fictional@1'");
+        UUID quiz = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO content_provenance (resource_type, resource_id, source_id, source_item_id,
+                    content_hash, third_party, transforms, reviewed_by, reviewed_at)
+                VALUES ('QUIZ', ?, 'fictional@1', 'fixture', repeat('b', 64), false, '[]',
+                    ?, '2020-06-02T00:00:00Z')
+                """, quiz, UUID.randomUUID());
+        var provenance = jdbc.queryForMap("SELECT * FROM content_provenance WHERE resource_id = ?", quiz);
+
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        var migrated = jdbc.queryForMap("SELECT * FROM content_sources WHERE source_id = 'fictional@1'");
+        assertThat(migrated).containsEntry("metadata_recorded", false).containsEntry("attribution_text", null);
+        migrated.remove("metadata_recorded");
+        migrated.remove("attribution_text");
+        assertThat(migrated).isEqualTo(original);
+        assertThat(jdbc.queryForMap("SELECT * FROM content_provenance WHERE resource_id = ?", quiz))
+                .isEqualTo(provenance);
     }
 
     private static List<BaselineEntry> history(JdbcTemplate jdbc) {
@@ -281,7 +316,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(11);
+        assertThat(afterHistory).hasSize(12);
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 

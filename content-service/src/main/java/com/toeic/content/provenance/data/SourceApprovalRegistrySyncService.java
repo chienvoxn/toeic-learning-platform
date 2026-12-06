@@ -6,6 +6,8 @@ import com.toeic.content.provenance.adapters.SourceApprovalRegistryLoader;
 import com.toeic.content.provenance.core.SourceApprovalEntry;
 import com.toeic.content.provenance.core.SourceApprovalRegistry;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SourceApprovalRegistrySyncService {
+    private static final Logger log = LoggerFactory.getLogger(SourceApprovalRegistrySyncService.class);
     public static final String DEFAULT_REGISTRY_RESOURCE = "evo/source-approval-registry.json";
 
     private final ContentSourceRepository contentSourceRepository;
@@ -53,25 +56,31 @@ public class SourceApprovalRegistrySyncService {
             return;
         }
         transactionTemplate.executeWithoutResult(status -> {
-            for (SourceApprovalEntry entry : registry.entries()) {
-                contentSourceRepository.upsert(toContentSource(entry));
+            var entries = registry.entries();
+            for (int index = 0; index < entries.size(); index++) {
+                if (contentSourceRepository.upsert(toContentSource(entries.get(index))) == 0) {
+                    log.error("Source registry entry at index {} conflicts with the stored revision", index);
+                }
             }
         });
     }
 
     private ContentSource toContentSource(SourceApprovalEntry entry) {
+        boolean recorded = entry.hasCompleteMetadata();
         return new ContentSource(
                 entry.compositeSourceId(),
-                entry.sourceId(),
+                recorded ? entry.name() : null,
                 entry.kind().name(),
-                "",
+                recorded ? entry.url() : null,
                 entry.revision(),
-                entry.approvedAt(),
+                recorded ? entry.retrievedAt() : null,
                 entry.licenseSpdx() != null ? entry.licenseSpdx() : "",
                 entry.licenseTextSha256() != null ? entry.licenseTextSha256() : "",
                 entry.attributionRequired() ? "REQUIRED" : "NONE",
                 entry.approvalRef() != null ? entry.approvalRef() : "",
-                entry.approvedAt()
+                entry.approvedAt(),
+                recorded ? entry.attributionText() : null,
+                recorded
         );
     }
 }
