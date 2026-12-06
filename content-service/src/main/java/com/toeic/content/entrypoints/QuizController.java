@@ -1,6 +1,9 @@
 package com.toeic.content.entrypoints;
 
+import com.toeic.content.adapters.http.MembershipClient;
+import com.toeic.content.adapters.http.MembershipClient.EntitlementStatus;
 import com.toeic.content.adapters.security.IdentityClient;
+import com.toeic.content.adapters.security.TokenService;
 import com.toeic.content.core.Quiz;
 import com.toeic.content.core.QuizQuestion;
 import com.toeic.content.data.persistence.QuizQuestionRepo;
@@ -53,6 +56,7 @@ public class QuizController {
     private final Path mediaStorageDir;
     private final QuizMediaLinks mediaLinks;
     private final QuizMediaUpload mediaUpload;
+    private final MembershipClient membershipClient;
 
     @ExceptionHandler(QuizMediaLinks.InvalidReference.class)
     ResponseEntity<Map<String, String>> invalidMediaReference() {
@@ -70,6 +74,7 @@ public class QuizController {
     public QuizController(QuizRepo quizzes, QuizQuestionRepo questions, IdentityClient identity,
                    QuizWriter quizWriter, ContentProvenanceRepository provenance,
                    QuizMediaLinks mediaLinks, QuizMediaUpload mediaUpload,
+                   MembershipClient membershipClient,
                    @Value("${services.internal-key}") String internalKey,
                    @Value("${media.storage.dir:/var/toeic/media}") String mediaStoragePath) {
         this.quizzes = quizzes;
@@ -79,6 +84,7 @@ public class QuizController {
         this.provenance = provenance;
         this.mediaLinks = mediaLinks;
         this.mediaUpload = mediaUpload;
+        this.membershipClient = membershipClient;
         this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
         this.mediaStorageDir = Paths.get(mediaStoragePath).toAbsolutePath().normalize();
         try {
@@ -96,9 +102,10 @@ public class QuizController {
             String passageText,
             String audioUrl,
             String imageUrl,
-            UUID groupId
+            UUID groupId,
+            String mediaAccess
     ) {}
-    public record QuizDetail(QuizView quiz, List<PublicQuestion> questions) {}
+    public record QuizDetail(QuizView quiz, String access, String accessReason, List<PublicQuestion> questions) {}
     public record InternalQuestion(
             UUID id,
             String prompt,
@@ -215,11 +222,48 @@ public class QuizController {
 
     @GetMapping("/quizzes/{id}")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public QuizDetail detail(@PathVariable UUID id) {
+    public QuizDetail detail(
+            @PathVariable UUID id,
+            @RequestHeader(value = "Authorization", required = false) String bearer) {
         Quiz quiz = published(id);
+        if (!quiz.premium) {
+            var rows = questions.findInQuizOrder(id);
+            return new QuizDetail(
+                    publicView(quiz, rows.size()),
+                    "FULL",
+                    null,
+                    rows.stream().map(this::toPublicQuestion).toList());
+        }
+        TokenService.Actor actor = optionalActor(bearer);
+        if (actor == null) {
+            long count = questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L);
+            return new QuizDetail(publicView(quiz, count), "METADATA_ONLY", "LOGIN_REQUIRED", List.of());
+        }
+        EntitlementStatus entitlement = membershipClient.checkEntitlement(actor.userId());
+        if (entitlement == EntitlementStatus.UNAVAILABLE) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "ENTITLEMENT_UNAVAILABLE");
+        }
+        if (entitlement == EntitlementStatus.NOT_PRO) {
+            long count = questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L);
+            return new QuizDetail(publicView(quiz, count), "METADATA_ONLY", "PREMIUM_REQUIRED", List.of());
+        }
         var rows = questions.findInQuizOrder(id);
-        return new QuizDetail(publicView(quiz, rows.size()), rows.stream()
-                .map(this::toPublicQuestion).toList());
+        return new QuizDetail(
+                publicView(quiz, rows.size()),
+                "FULL",
+                null,
+                rows.stream().map(q -> toProPublicQuestion(quiz.quizId, q)).toList());
+    }
+
+    private TokenService.Actor optionalActor(String bearer) {
+        if (bearer == null || bearer.isBlank()) {
+            return null;
+        }
+        try {
+            return identity.actor(bearer);
+        } catch (ResponseStatusException ex) {
+            return null;
+        }
     }
 
     @GetMapping("/quizzes/internal/{id}/snapshot")
@@ -525,7 +569,23 @@ public class QuizController {
     }
 
     private PublicQuestion toPublicQuestion(QuizQuestion q) {
-        return new PublicQuestion(q.questionId, q.prompt, options(q), q.passageText, q.audioUrl, q.imageUrl, q.groupId);
+        return new PublicQuestion(
+                q.questionId, q.prompt, options(q), q.passageText, q.audioUrl, q.imageUrl, q.groupId, "PUBLIC");
+    }
+
+    private PublicQuestion toProPublicQuestion(UUID quizId, QuizQuestion q) {
+        String audioUrl = hasText(q.audioUrl)
+                ? "/ms/v1/contents/quizzes/" + quizId + "/questions/" + q.questionId + "/media/audio"
+                : null;
+        String imageUrl = hasText(q.imageUrl)
+                ? "/ms/v1/contents/quizzes/" + quizId + "/questions/" + q.questionId + "/media/image"
+                : null;
+        return new PublicQuestion(
+                q.questionId, q.prompt, options(q), q.passageText, audioUrl, imageUrl, q.groupId, "AUTH");
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private InternalQuestion toInternalQuestion(QuizQuestion q) {

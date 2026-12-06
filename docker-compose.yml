@@ -115,6 +115,7 @@ services:
     environment:
       <<: *app
       DB_URL: jdbc:postgresql://content-db:5432/content_db
+      MEMBERSHIP_URL: http://membership-service:8082
       LISTENING_ENABLED: ${LISTENING_ENABLED:-false}
       LISTENING_YOUTUBE_ENABLED: ${LISTENING_YOUTUBE_ENABLED:-false}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
