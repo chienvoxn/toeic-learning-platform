@@ -119,10 +119,20 @@ class LegacyMediaVerifierDatabaseIT {
                 """, UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
-        // Traversal file_name rejected by CHECK
+        // Traversal and path-separator file_name values rejected by CHECK (including backslash)
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO quiz_media (media_id, file_name, status, legacy)
                 VALUES (?, '../escape.mp3', 'QUARANTINED', true)
+                """, UUID.randomUUID()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO quiz_media (media_id, file_name, status, legacy)
+                VALUES (?, 'sub/file.mp3', 'QUARANTINED', true)
+                """, UUID.randomUUID()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO quiz_media (media_id, file_name, status, legacy)
+                VALUES (?, 'a\\b.mp3', 'QUARANTINED', true)
                 """, UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class);
 

@@ -18,9 +18,9 @@ CREATE TABLE quiz_media (
         length(btrim(file_name)) > 0
         AND length(file_name) <= 512
         AND file_name = btrim(file_name)
-        AND file_name NOT LIKE '%/%'
-        AND file_name NOT LIKE '%\%'
-        AND file_name NOT LIKE '%..%'
+        AND position('/' in file_name) = 0
+        AND position(chr(92) in file_name) = 0
+        AND position('..' in file_name) = 0
         AND file_name <> '.'
     ),
     CONSTRAINT quiz_media_ready_fields_chk CHECK (

@@ -65,7 +65,7 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("10", "import jobs", 496049101),
             new BaselineEntry("11", "import results dedupe release", -2006909835),
             new BaselineEntry("12", "content source metadata", -221324942),
-            new BaselineEntry("13", "quiz media registry", 517950575)
+            new BaselineEntry("13", "quiz media registry", -1318107008)
     );
 
     private static String url;
