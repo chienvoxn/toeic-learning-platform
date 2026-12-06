@@ -601,7 +601,17 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
     );
 
     await waitFor(() => expect(screen.getByText('Question 1')).toBeInTheDocument());
+    expect(container.querySelector('audio')).toBeNull();
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/media/audio'))).toBe(false);
+
+    const observedSrcs: Array<string | null> = [];
+    const observer = new MutationObserver(() => {
+      const audioEl = container.querySelector('audio');
+      if (audioEl) {
+        observedSrcs.push(audioEl.getAttribute('src'));
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true, attributes: true });
 
     const loadBtn = screen.getByRole('button', { name: 'Tải & nghe âm thanh' });
     fireEvent.click(loadBtn);
@@ -609,6 +619,33 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
     await waitFor(() => {
       expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
     });
+    observer.disconnect();
+    expect(observedSrcs.every((s) => s === null || s.startsWith('blob:'))).toBe(true);
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/media/audio')).length).toBe(1);
+  });
+
+  it('useProtectedMediaUrl does not retain stale/raw URL when enabled transitions false -> true', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(new Blob(['new-audio']), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        })
+      )
+    );
+
+    const { result, rerender } = renderHook(
+      ({ src, enabled }: { src: string | null; enabled: boolean }) =>
+        useProtectedMediaUrl(src, { userKey: 'user-a', enabled }),
+      { initialProps: { src: null as string | null, enabled: false } }
+    );
+
+    expect(result.current.url).toBeNull();
+    rerender({ src: '/ms/v1/attempts/att-1/questions/q-9/media/audio', enabled: true });
+    expect(result.current.url).toBeNull();
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.url).toBe('blob:http://localhost/mock-1');
   });
 });
