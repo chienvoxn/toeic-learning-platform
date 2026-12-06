@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { ProtectedAudio, ProtectedImage } from '@/components/molecules/ProtectedMedia';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
@@ -370,15 +371,17 @@ export function ExamResultDetailPage() {
                         <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                           <Headphones className="h-3.5 w-3.5" /> Nghe lại audio câu hỏi
                         </span>
-                        <audio controls src={q.audioUrl} className="w-full h-9" />
+                        <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={attemptId} className="w-full h-9" />
                       </div>
                     )}
 
                     {q.imageUrl && (
                       <div className="rounded-md overflow-hidden border border-border max-h-72 flex justify-center bg-background p-3">
-                        <img
+                        <ProtectedImage
                           src={q.imageUrl}
                           alt={`Hình minh họa câu ${q.position}`}
+                          mediaAccess={q.mediaAccess}
+                          scopeKey={attemptId}
                           className="max-h-64 object-contain rounded-sm"
                         />
                       </div>

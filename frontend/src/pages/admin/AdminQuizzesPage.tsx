@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { ProtectedAudio, ProtectedImage } from '@/components/molecules/ProtectedMedia';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { ApiError, getApiErrorCode } from '@/types/api';
@@ -485,9 +486,7 @@ export function AdminQuizzesPage() {
                               <span className="text-[11px] font-bold text-foreground block">
                                 Tệp âm thanh đính kèm:
                               </span>
-                              <audio controls preload="none" src={q.audioUrl} className="w-full h-9">
-                                Trình duyệt không hỗ trợ phát audio trực tiếp.
-                              </audio>
+                              <ProtectedAudio src={q.audioUrl} preload="none" className="w-full h-9" />
                             </div>
                           )}
 
@@ -498,11 +497,10 @@ export function AdminQuizzesPage() {
                                   Không thể tải hình ảnh xem trước ({q.imageUrl}).
                                 </p>
                               ) : (
-                                <img
+                                <ProtectedImage
                                   src={q.imageUrl}
                                   alt={`Hình minh họa câu ${idx + 1}`}
                                   className="max-h-48 w-auto object-contain"
-                                  onError={() => setFailedImages((prev) => ({ ...prev, [imgKey]: true }))}
                                 />
                               )}
                             </div>

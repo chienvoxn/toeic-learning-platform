@@ -14,6 +14,30 @@ import {
   Layers,
 } from 'lucide-react';
 import { AttemptQuestion } from '@/types/attempt';
+import { useProtectedMediaUrl } from '@/hooks/useProtectedMediaUrl';
+import { useAuth } from '@/features/auth/AuthContext';
+
+function useSafeAuthUserKey(): string | null {
+  try {
+    return useAuth()?.user?.userId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function shouldUseProtectedMedia(
+  src: string | null | undefined,
+  mediaAccess?: 'PUBLIC' | 'AUTH' | null
+): boolean {
+  if (!src) return false;
+  if (mediaAccess === 'PUBLIC') return false;
+  if (mediaAccess === 'AUTH') return true;
+  return (
+    src.startsWith('/ms/v1/attempts/') ||
+    src.startsWith('/ms/v1/contents/quizzes/') ||
+    src.startsWith('/ms/v1/contents/media/uploads/')
+  );
+}
 
 interface QuestionCanvasProps {
   question: AttemptQuestion;
@@ -28,6 +52,8 @@ interface QuestionCanvasProps {
   hasPrev: boolean;
   hasNext: boolean;
   disabled?: boolean;
+  userKey?: string | null;
+  scopeKey?: string | null;
 }
 
 export function QuestionCanvas({
@@ -43,9 +69,31 @@ export function QuestionCanvas({
   hasPrev,
   hasNext,
   disabled = false,
+  userKey: propUserKey,
+  scopeKey,
 }: QuestionCanvasProps) {
+  const authUserKey = useSafeAuthUserKey();
+  const effectiveUserKey = propUserKey !== undefined ? propUserKey : authUserKey;
+
   const [audioError, setAudioError] = useState(false);
   const [imageError, setImageError] = useState(false);
+
+  const audioProtected = shouldUseProtectedMedia(question.audioUrl, question.mediaAccess);
+  const imageProtected = shouldUseProtectedMedia(question.imageUrl, question.mediaAccess);
+
+  const audioMedia = useProtectedMediaUrl(question.audioUrl, {
+    userKey: effectiveUserKey,
+    enabled: audioProtected,
+    scopeKey: scopeKey ?? question.id,
+    errorMessage: 'Không tải được âm thanh.',
+  });
+
+  const imageMedia = useProtectedMediaUrl(question.imageUrl, {
+    userKey: effectiveUserKey,
+    enabled: imageProtected,
+    scopeKey: scopeKey ?? question.id,
+    errorMessage: 'Không tải được hình ảnh.',
+  });
 
   const promptContainerRef = useRef<HTMLDivElement>(null);
   const radiogroupRef = useRef<HTMLDivElement>(null);
@@ -164,16 +212,27 @@ export function QuestionCanvas({
                 <span>Audio bài nghe TOEIC</span>
               </span>
             </div>
-            {audioError ? (
-              <div className="flex items-center gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-foreground">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Không thể tải tệp âm thanh cho câu hỏi này. Vui lòng kiểm tra kết nối mạng.</span>
+            {audioError || audioMedia.status === 'error' ? (
+              <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-foreground">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{audioMedia.error || 'Không thể tải tệp âm thanh cho câu hỏi này. Vui lòng kiểm tra kết nối mạng.'}</span>
+                </span>
+                {audioProtected && (
+                  <Button type="button" variant="outline" size="sm" onClick={audioMedia.retry}>
+                    Thử lại
+                  </Button>
+                )}
+              </div>
+            ) : audioMedia.status === 'loading' || !audioMedia.url ? (
+              <div className="p-3 rounded-sm bg-surface border border-border text-xs font-medium text-ink-muted">
+                Đang tải âm thanh...
               </div>
             ) : (
               <audio
                 controls
                 preload="metadata"
-                src={question.audioUrl}
+                src={audioMedia.url}
                 onError={() => setAudioError(true)}
                 className="w-full h-10"
               >
@@ -190,15 +249,26 @@ export function QuestionCanvas({
               <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Hình ảnh minh họa</span>
             </div>
-            {imageError ? (
-              <div className="flex items-center justify-center gap-2 p-6 rounded-sm bg-surface border border-dashed border-border text-xs font-semibold text-ink-muted">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Không thể tải hình ảnh minh họa cho câu hỏi này.</span>
+            {imageError || imageMedia.status === 'error' ? (
+              <div className="flex items-center justify-between gap-2 p-6 rounded-sm bg-surface border border-dashed border-border text-xs font-semibold text-ink-muted">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{imageMedia.error || 'Không thể tải hình ảnh minh họa cho câu hỏi này.'}</span>
+                </span>
+                {imageProtected && (
+                  <Button type="button" variant="outline" size="sm" onClick={imageMedia.retry}>
+                    Thử lại
+                  </Button>
+                )}
+              </div>
+            ) : imageMedia.status === 'loading' || !imageMedia.url ? (
+              <div className="p-6 rounded-sm bg-surface border border-border text-xs font-medium text-ink-muted text-center">
+                Đang tải hình ảnh...
               </div>
             ) : (
               <div className="flex justify-center">
                 <img
-                  src={question.imageUrl}
+                  src={imageMedia.url}
                   alt={`Hình minh họa câu ${currentIndex + 1}`}
                   onError={() => setImageError(true)}
                   className="max-h-[340px] w-auto object-contain rounded-sm border border-border/40 bg-surface"

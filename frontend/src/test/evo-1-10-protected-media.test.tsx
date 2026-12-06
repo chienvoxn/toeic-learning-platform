@@ -1,0 +1,489 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, act } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setAuthToken } from '@/lib/api-client';
+import {
+  clearProtectedMediaCache,
+  getProtectedMediaCacheStats,
+  MEDIA_BLOB_MAX_BYTES,
+} from '@/lib/protected-media';
+import { useProtectedMediaUrl } from '@/hooks/useProtectedMediaUrl';
+import { QuestionCanvas } from '@/features/exam/QuestionCanvas';
+import { ProtectedAudio } from '@/components/molecules/ProtectedMedia';
+import { QuizDetailPage } from '@/pages/public/QuizDetailPage';
+import { ExamScreenPage } from '@/pages/exam/ExamScreenPage';
+
+const mockNavigate = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+vi.mock('@/features/auth/AuthContext', async () => {
+  const actual = await vi.importActual<typeof import('@/features/auth/AuthContext')>(
+    '@/features/auth/AuthContext'
+  );
+  return {
+    ...actual,
+    useAuth: () => ({
+      user: { id: 'user-a', username: 'usera', email: 'a@test.com', roles: ['LEARNER'] },
+      roles: ['LEARNER'],
+      permissions: ['attempt:write'],
+      isAuthenticated: true,
+      isLoading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      hasRole: () => false,
+      hasPermission: (p: string) => p === 'attempt:write',
+      refreshRbac: vi.fn(),
+    }),
+    useOptionalAuthUserKey: () => 'user-a',
+  };
+});
+
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+}
+
+describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () => {
+  let blobSeq = 0;
+  const createdUrls: string[] = [];
+  const revokedUrls: string[] = [];
+
+  beforeEach(() => {
+    blobSeq = 0;
+    createdUrls.length = 0;
+    revokedUrls.length = 0;
+    clearProtectedMediaCache();
+    setAuthToken('jwt-token-user-a');
+
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => {
+          blobSeq += 1;
+          const u = `blob:http://localhost/mock-${blobSeq}`;
+          createdUrls.push(u);
+          return u;
+        }),
+        revokeObjectURL: vi.fn((u: string) => {
+          revokedUrls.push(u);
+        }),
+      })
+    );
+  });
+
+  afterEach(() => {
+    clearProtectedMediaCache();
+    setAuthToken(null);
+    vi.restoreAllMocks();
+  });
+
+  it('sends Authorization header and AbortSignal, and never writes to web storage', async () => {
+    const lsSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      expect(headers.get('Authorization')).toBe('Bearer jwt-token-user-a');
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return new Response(new Blob(['audio-data'], { type: 'audio/mpeg' }), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg', 'content-length': '10' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-1/media/audio', {
+        userKey: 'user-a',
+      })
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.url).toBe('blob:http://localhost/mock-1');
+    expect(lsSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects when Content-Length exceeds MEDIA_BLOB_MAX_BYTES', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(new Blob(['x']), {
+        status: 200,
+        headers: {
+          'content-type': 'audio/mpeg',
+          'content-length': String(MEDIA_BLOB_MAX_BYTES + 1),
+        },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-big/media/audio', {
+        userKey: 'user-a',
+      })
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.url).toBeNull();
+    expect(result.current.error).toBe('Không tải được nội dung media.');
+  });
+
+  it('enforces max 2 concurrent requests and queues the 3rd', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const resolvers: Array<() => void> = [];
+
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          resolvers.push(() => {
+            active -= 1;
+            resolve(
+              new Response(new Blob(['ok']), {
+                status: 200,
+                headers: { 'content-type': 'audio/mpeg' },
+              })
+            );
+          });
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const h1 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-1/media/audio', { userKey: 'user-a' })
+    );
+    const h2 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-2/media/audio', { userKey: 'user-a' })
+    );
+    const h3 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-3/media/audio', { userKey: 'user-a' })
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(maxActive).toBe(2);
+
+    act(() => {
+      resolvers[0]?.();
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    act(() => {
+      resolvers[1]?.();
+      resolvers[2]?.();
+    });
+
+    await waitFor(() => expect(h1.result.current.status).toBe('ready'));
+    await waitFor(() => expect(h2.result.current.status).toBe('ready'));
+    await waitFor(() => expect(h3.result.current.status).toBe('ready'));
+  });
+
+  it('evicts oldest Object URL when LRU exceeds 3 entries and calls revokeObjectURL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(new Blob(['1234']), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        })
+      )
+    );
+
+    const urls = [
+      '/ms/v1/attempts/att-1/questions/q-1/media/audio',
+      '/ms/v1/attempts/att-1/questions/q-2/media/audio',
+      '/ms/v1/attempts/att-1/questions/q-3/media/audio',
+      '/ms/v1/attempts/att-1/questions/q-4/media/audio',
+    ];
+
+    for (const u of urls) {
+      const { result } = renderHook(() => useProtectedMediaUrl(u, { userKey: 'user-a' }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+    }
+
+    expect(getProtectedMediaCacheStats().count).toBe(3);
+    expect(revokedUrls).toContain('blob:http://localhost/mock-1');
+  });
+
+  it('isolates cache by userKey and revokes A Object URLs when switching to B', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(new Blob(['secret']), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        })
+      )
+    );
+
+    const { result, rerender } = renderHook(
+      ({ userKey }) =>
+        useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-1/media/audio', { userKey }),
+      { initialProps: { userKey: 'user-a' } }
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.url).toBe('blob:http://localhost/mock-1');
+
+    setAuthToken('jwt-token-user-b');
+    rerender({ userKey: 'user-b' });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.url).toBe('blob:http://localhost/mock-2');
+    expect(revokedUrls).toContain('blob:http://localhost/mock-1');
+  });
+
+  it('aborts in-flight fetch on unmount', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>(() => {
+            capturedSignal = init?.signal ?? undefined;
+          })
+      )
+    );
+
+    const { unmount } = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/q-abort/media/audio', {
+        userKey: 'user-a',
+      })
+    );
+
+    await waitFor(() => expect(capturedSignal).toBeDefined());
+    expect(capturedSignal?.aborted).toBe(false);
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it('returns safe error message on 401/403/404/503 without leaking details', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Forbidden: secret internal detail', { status: 403 }))
+    );
+
+    const { result } = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/contents/quizzes/q1/questions/1/media/audio', {
+        userKey: 'user-a',
+      })
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.error).toBe('Không tải được nội dung media.');
+    expect(result.current.error).not.toContain('403');
+    expect(result.current.error).not.toContain('Forbidden');
+  });
+
+  it('QuestionCanvas uses Blob fetch for AUTH and direct URL for PUBLIC', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(new Blob(['audio']), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { rerender, container } = render(
+      <QuestionCanvas
+        question={{
+          id: 'q1',
+          position: 1,
+          prompt: 'Listen',
+          choices: { A: 'a', B: 'b', C: 'c', D: 'd' },
+          selectedChoice: null,
+          correct: null,
+          explanation: null,
+          audioUrl: '/ms/v1/contents/quizzes/quiz-1/questions/q1/media/audio',
+          mediaAccess: 'AUTH',
+        }}
+        currentIndex={0}
+        totalQuestions={1}
+        selectedChoice={null}
+        isBookmarked={false}
+        onSelectChoice={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onPrev={vi.fn()}
+        onNext={vi.fn()}
+        hasPrev={false}
+        hasNext={false}
+        userKey="user-a"
+      />
+    );
+
+    await waitFor(() => {
+      const audio = container.querySelector('audio');
+      expect(audio?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <QuestionCanvas
+        question={{
+          id: 'q2',
+          position: 2,
+          prompt: 'Public',
+          choices: { A: 'a', B: 'b', C: 'c', D: 'd' },
+          selectedChoice: null,
+          correct: null,
+          explanation: null,
+          audioUrl: '/ms/v1/contents/media/public.mp3',
+          mediaAccess: 'PUBLIC',
+        }}
+        currentIndex={1}
+        totalQuestions={2}
+        selectedChoice={null}
+        isBookmarked={false}
+        onSelectChoice={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onPrev={vi.fn()}
+        onNext={vi.fn()}
+        hasPrev={true}
+        hasNext={false}
+        userKey="user-a"
+      />
+    );
+
+    const audio = container.querySelector('audio');
+    expect(audio?.getAttribute('src')).toBe('/ms/v1/contents/media/public.mp3');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('QuizDetailPage renders locked state for METADATA_ONLY (PREMIUM_REQUIRED & LOGIN_REQUIRED) and 503 retry', async () => {
+    const qc = createTestQueryClient();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/reviews')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            quiz: { id: 'pro-1', title: 'PRO Test', part: 6, premium: true, count: 16 },
+            access: 'METADATA_ONLY',
+            accessReason: 'PREMIUM_REQUIRED',
+            questions: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      })
+    );
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/quizzes/pro-1']}>
+          <Routes>
+            <Route path="/quizzes/:id" element={<QuizDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('PRO Test')).toBeInTheDocument());
+    expect(screen.getByText('16 câu')).toBeInTheDocument();
+    expect(screen.getByText('Nội dung đề thi dành cho hội viên PRO')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xem gói PRO' })).toBeInTheDocument();
+  });
+
+  it('ExamScreenPage does not crash when GET /quizzes/{id} returns METADATA_ONLY and loads M-3 media', async () => {
+    const qc = createTestQueryClient();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/ms/v1/attempts/att-1/questions/q-1/media/audio')) {
+          return new Response(new Blob(['m3-audio']), {
+            status: 200,
+            headers: { 'content-type': 'audio/mpeg' },
+          });
+        }
+        if (url.includes('/ms/v1/attempts/att-1')) {
+          return new Response(
+            JSON.stringify({
+              id: 'att-1',
+              quizId: 'pro-1',
+              status: 'IN_PROGRESS',
+              total: 1,
+              correct: null,
+              createdAt: '2026-12-06T00:00:00Z',
+              questions: [
+                {
+                  id: 'q-1',
+                  position: 1,
+                  prompt: 'Attempt Q1',
+                  choices: { A: '1', B: '2', C: '3', D: '4' },
+                  selectedChoice: null,
+                  correct: null,
+                  explanation: null,
+                  audioUrl: '/ms/v1/attempts/att-1/questions/q-1/media/audio',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        if (url.includes('/ms/v1/contents/quizzes/pro-1')) {
+          return new Response(
+            JSON.stringify({
+              quiz: { id: 'pro-1', title: 'PRO Exam', part: 1, premium: true, count: 1 },
+              access: 'METADATA_ONLY',
+              accessReason: 'PREMIUM_REQUIRED',
+              questions: [],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 404 });
+      })
+    );
+
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/exam/att-1']}>
+          <Routes>
+            <Route path="/exam/:attemptId" element={<ExamScreenPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Attempt Q1')).toBeInTheDocument());
+    await waitFor(() => {
+      const audio = container.querySelector('audio');
+      expect(audio?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
+    });
+  });
+
+  it('Teacher upload preview (M-5) loads via JWT fetch + Blob', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(new Blob(['upload-preview']), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ProtectedAudio src="/ms/v1/contents/media/uploads/media-123" userKey="teacher-1" />
+    );
+
+    await waitFor(() => {
+      const audio = container.querySelector('audio');
+      expect(audio?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

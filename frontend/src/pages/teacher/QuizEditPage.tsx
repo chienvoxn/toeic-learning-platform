@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
+import { ProtectedAudio, ProtectedImage } from '@/components/molecules/ProtectedMedia';
 import {
   useParams,
   useNavigate,
@@ -2033,7 +2034,7 @@ export function QuizEditPage() {
                     </p>
                   )}
                   {activeQuestion.audioUrl && (
-                    <audio controls preload="none" src={activeQuestion.audioUrl} className="w-full h-9 mt-1" />
+                    <ProtectedAudio src={activeQuestion.audioUrl} preload="none" className="w-full h-9 mt-1" />
                   )}
                 </div>
 
@@ -2092,7 +2093,7 @@ export function QuizEditPage() {
                   )}
                   {activeQuestion.imageUrl && (
                     <div className="mt-2 max-h-48 rounded-md overflow-hidden border-[1.5px] border-border p-1.5 flex justify-center bg-surface">
-                      <img
+                      <ProtectedImage
                         src={activeQuestion.imageUrl}
                         alt={`Xem trước hình ảnh câu ${activeQuestionIdx + 1}`}
                         className="max-h-44 object-contain"

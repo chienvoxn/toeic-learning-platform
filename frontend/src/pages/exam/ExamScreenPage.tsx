@@ -788,6 +788,7 @@ export function ExamScreenPage() {
           {currentQuestion ? (
             <QuestionCanvas
               question={currentQuestion}
+              scopeKey={attemptId}
               currentIndex={currentIndex}
               totalQuestions={totalQuestions}
               selectedChoice={selectedAnswers[currentQuestion.id] || null}
