@@ -4,21 +4,22 @@ import com.toeic.content.adapters.security.IdentityClient;
 import com.toeic.content.adapters.security.TokenService;
 import com.toeic.content.data.persistence.QuizQuestionRepo;
 import com.toeic.content.data.persistence.QuizRepo;
+import com.toeic.content.media.core.QuizMediaRecord;
 import com.toeic.content.media.data.JdbcQuizMediaRepository;
+import com.toeic.content.media.entrypoints.QuizMediaReadController;
+import com.toeic.content.media.service.QuizMediaRead;
 import com.toeic.content.media.service.QuizMediaLinks;
 import com.toeic.content.media.service.QuizMediaUpload;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
+import java.util.Optional;
 import java.util.Properties;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -29,10 +30,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -50,12 +52,13 @@ class MediaUploadMultipartLimitTest {
     private TokenService tokens;
     private QuizController controller;
     private MockMvc mvc;
+    private JdbcQuizMediaRepository registry;
 
     @BeforeEach
     void setUp() {
         json = new ObjectMapper();
         tokens = new TokenService(JWT_SECRET, json);
-        var registry = mock(JdbcQuizMediaRepository.class);
+        registry = mock(JdbcQuizMediaRepository.class);
         var transactionManager = mock(PlatformTransactionManager.class);
         when(transactionManager.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
         controller = new QuizController(
@@ -69,7 +72,9 @@ class MediaUploadMultipartLimitTest {
                 "wave8d-plus-internal-key",
                 tempDir.toString()
         );
-        mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        var read = new QuizMediaReadController(new QuizMediaRead(registry, (user, quiz) -> false),
+                new IdentityClient(tokens), "wave8d-plus-internal-key", tempDir.toString());
+        mvc = MockMvcBuilders.standaloneSetup(controller, read).build();
     }
 
     private static byte[] createValidWav(int totalBytes) {
@@ -129,7 +134,8 @@ class MediaUploadMultipartLimitTest {
 
     @Test
     void uploadValidatesAuthRbacEmptyFormatSizeLimitAndStreamsStoredMedia() throws Exception {
-        String teacherBearer = "Bearer " + tokens.issue(UUID.randomUUID(), "TEACHER");
+        UUID teacher = UUID.randomUUID();
+        String teacherBearer = "Bearer " + tokens.issue(teacher, "TEACHER");
         String learnerBearer = "Bearer " + tokens.issue(UUID.randomUUID(), "LEARNER");
 
         byte[] validWav = createValidWav(100);
@@ -165,7 +171,7 @@ class MediaUploadMultipartLimitTest {
                         .header("Authorization", teacherBearer))
                 .andExpect(status().isPayloadTooLarge());
 
-        // Valid >1MB WAV upload (supporting audio/x-wav and audio/wav) -> 200 & GET stream 200
+        // Valid >1MB WAV upload (supporting audio/x-wav and audio/wav) -> 200
         String responseJson = mvc.perform(multipart("/ms/v1/contents/media/upload")
                         .file(new MockMultipartFile("file", "large-lesson.wav", "audio/x-wav", over1MbWav))
                         .header("Authorization", teacherBearer))
@@ -185,28 +191,18 @@ class MediaUploadMultipartLimitTest {
         Path storedInTemp = tempDir.resolve(filename);
         assertTrue(Files.exists(storedInTemp), "Uploaded file must exist in injected tempDir");
 
-        // Verify GET streaming returns exact bytes
-        byte[] streamedBytes = mvc.perform(get(url))
+        mvc.perform(get(url)).andExpect(status().isNotFound());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(QuizMediaRecord.class);
+        verify(registry).insertUpload(saved.capture());
+        UUID mediaId = UUID.fromString(node.path("mediaId").asText());
+        when(registry.findUnlinkedUpload(mediaId, teacher)).thenReturn(Optional.of(saved.getValue()));
+        byte[] streamedBytes = mvc.perform(get("/ms/v1/contents/media/uploads/" + mediaId)
+                        .header("Authorization", teacherBearer))
                 .andExpect(status().isOk())
-                .andExpect(result -> {
-                    String contentTypeHeader = result.getResponse().getContentType();
-                    assertNotNull(contentTypeHeader, "Content-Type header must be present");
-                    MediaType parsed = MediaType.parseMediaType(contentTypeHeader);
-                    assertEquals("audio", parsed.getType(), "MIME type must be audio");
-                    assertTrue(
-                            Set.of("wav", "x-wav", "wave").contains(parsed.getSubtype().toLowerCase()),
-                            "Content-Type subtype must be a valid WAV MIME alias (wav, x-wav, wave), got: " + parsed.getSubtype()
-                    );
-                })
-                .andReturn()
-                .getResponse()
-                .getContentAsByteArray();
-
-        assertTrue(Arrays.equals(over1MbWav, streamedBytes), "Streamed content bytes must match uploaded content exactly");
-
-        // Path traversal rejection -> 400
-        mvc.perform(get("/ms/v1/contents/media/..%2Fsecret.txt"))
-                .andExpect(status().isBadRequest());
+                .andExpect(content().contentType("audio/wav"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertArrayEquals(over1MbWav, streamedBytes);
 
         // Non-existent file -> 404
         mvc.perform(get("/ms/v1/contents/media/non-existent-file.wav"))
