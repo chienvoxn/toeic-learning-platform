@@ -41,7 +41,7 @@ jobs:
         if: matrix.service == 'content-service'
         run: |
           verify_report() {
-            local report="target/surefire-reports/com.toeic.content.importing.$1.txt"
+            local report="target/surefire-reports/com.toeic.content.${3:-importing}.$1.txt"
             local minimum="$2"
             local summary
             summary=$(sed -nE 's/^Tests run: ([0-9]+), Failures: 0, Errors: 0, Skipped: 0,.*/\1/p' "$report")
@@ -59,6 +59,7 @@ jobs:
           verify_report converter.a1.A1ReadingConverterTest 83
           verify_report builder.ExamPackageBuilderTest 6
           verify_report cli.ExamPackageCliTest 5
+          verify_report core.MediaValidatorsTest 30 media
 
   content-database-integration:
     name: Content Database Integration Tests
