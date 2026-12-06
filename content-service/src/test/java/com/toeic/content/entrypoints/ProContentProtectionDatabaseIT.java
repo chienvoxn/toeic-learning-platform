@@ -18,6 +18,7 @@ import com.toeic.content.core.Quiz;
 import com.toeic.content.core.QuizQuestion;
 import com.toeic.content.data.persistence.QuizQuestionRepo;
 import com.toeic.content.data.persistence.QuizRepo;
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +54,7 @@ class ProContentProtectionDatabaseIT {
     private static final AtomicReference<String> membershipBody =
             new AtomicReference<>("{\"planCode\":\"FREE\",\"maxPracticePerDay\":10}");
     private static final AtomicInteger membershipCallCount = new AtomicInteger(0);
+    private static final AtomicReference<Runnable> onMembershipRequest = new AtomicReference<>();
 
     @TempDir
     static Path tempMediaDir;
@@ -63,6 +65,10 @@ class ProContentProtectionDatabaseIT {
             membershipServer = HttpServer.create(new InetSocketAddress(0), 0);
             membershipServer.createContext("/", exchange -> {
                 membershipCallCount.incrementAndGet();
+                Runnable hook = onMembershipRequest.get();
+                if (hook != null) {
+                    hook.run();
+                }
                 byte[] bytes = membershipBody.get().getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(membershipStatus.get(), bytes.length);
                 exchange.getResponseBody().write(bytes);
@@ -105,6 +111,9 @@ class ProContentProtectionDatabaseIT {
     @Autowired
     private QuizQuestionRepo questionRepo;
 
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
     private MockMvc mvc;
     private TokenService tokens;
 
@@ -123,6 +132,7 @@ class ProContentProtectionDatabaseIT {
         membershipStatus.set(200);
         membershipBody.set("{\"planCode\":\"FREE\",\"maxPracticePerDay\":10}");
         membershipCallCount.set(0);
+        onMembershipRequest.set(null);
 
         jdbc.execute("TRUNCATE TABLE quiz_media_links, quiz_media, toeic_questions, toeic_quizzes CASCADE");
 
@@ -239,6 +249,25 @@ class ProContentProtectionDatabaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access", is("METADATA_ONLY")))
                 .andExpect(jsonPath("$.accessReason", is("PREMIUM_REQUIRED")));
+    }
+
+    @Test
+    void proQuizDoesNotHoldDbConnectionDuringMembershipCall() throws Exception {
+        String learnerJwt = bearer(learnerId, "LEARNER", List.of());
+        AtomicInteger activeConnectionsDuringCall = new AtomicInteger(-1);
+        onMembershipRequest.set(() -> {
+            if (dataSource instanceof HikariDataSource hikari && hikari.getHikariPoolMXBean() != null) {
+                activeConnectionsDuringCall.set(hikari.getHikariPoolMXBean().getActiveConnections());
+            }
+        });
+
+        mvc.perform(get("/ms/v1/contents/quizzes/{id}", proQuizId)
+                        .header("Authorization", learnerJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access", is("METADATA_ONLY")));
+
+        assertEquals(0, activeConnectionsDuringCall.get(),
+                "No Hikari DB connection should be held while waiting on Membership HTTP");
     }
 
     @Test

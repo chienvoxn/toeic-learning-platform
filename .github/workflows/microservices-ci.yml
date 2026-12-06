@@ -219,7 +219,7 @@ jobs:
           verify_report QuizMediaWriteDatabaseIT 8
           verify_report QuizMediaReadDatabaseIT 9
           verify_report MembershipClientTest 6
-          verify_report ProContentProtectionDatabaseIT 10
+          verify_report ProContentProtectionDatabaseIT 11
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests
