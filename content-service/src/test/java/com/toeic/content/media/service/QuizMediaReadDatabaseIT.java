@@ -53,7 +53,7 @@ class QuizMediaReadDatabaseIT {
         jdbc = new JdbcTemplate(source);
         var manager = new DataSourceTransactionManager(source);
         registry = new JdbcQuizMediaRepository(jdbc, manager);
-        mvc = mvc(new QuizMediaConfiguration().mediaEntitlementPort());
+        mvc = mvc((userId, quizId) -> false);
 
         Files.write(directory.resolve(FILE), new byte[]{1, 2, 3, 4});
         jdbc.update("""

@@ -170,7 +170,7 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT,LegacyMediaVerifierDatabaseIT,QuizMediaWriteDatabaseIT,QuizMediaReadDatabaseIT
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT,LegacyMediaVerifierDatabaseIT,QuizMediaWriteDatabaseIT,QuizMediaReadDatabaseIT,MembershipClientTest,ProContentProtectionDatabaseIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
@@ -185,6 +185,12 @@ jobs:
             fi
             if [ ! -f "$report" ]; then
               report="target/surefire-reports/com.toeic.content.importing.service.$class.txt"
+            fi
+            if [ ! -f "$report" ]; then
+              report="target/surefire-reports/com.toeic.content.adapters.http.$class.txt"
+            fi
+            if [ ! -f "$report" ]; then
+              report="target/surefire-reports/com.toeic.content.entrypoints.$class.txt"
             fi
             if [ ! -f "$report" ]; then
               report="target/surefire-reports/com.toeic.content.media.service.$class.txt"
@@ -212,6 +218,8 @@ jobs:
           verify_report LegacyMediaVerifierDatabaseIT 14
           verify_report QuizMediaWriteDatabaseIT 8
           verify_report QuizMediaReadDatabaseIT 9
+          verify_report MembershipClientTest 6
+          verify_report ProContentProtectionDatabaseIT 11
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

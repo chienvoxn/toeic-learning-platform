@@ -1,5 +1,6 @@
 package com.toeic.content.media.entrypoints;
 
+import com.toeic.content.adapters.http.MembershipClient;
 import com.toeic.content.media.core.MediaEntitlementPort;
 import com.toeic.content.media.core.MediaValidators;
 import com.toeic.content.media.data.JdbcQuizMediaRepository;
@@ -20,8 +21,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class QuizMediaConfiguration {
 
     @Bean
-    public MediaEntitlementPort mediaEntitlementPort() {
-        return (userId, quizId) -> false;
+    public MediaEntitlementPort mediaEntitlementPort(MembershipClient membershipClient) {
+        return (userId, quizId) -> {
+            var status = membershipClient.checkEntitlement(userId);
+            if (status == MembershipClient.EntitlementStatus.UNAVAILABLE) {
+                throw new IllegalStateException("ENTITLEMENT_UNAVAILABLE");
+            }
+            return status == MembershipClient.EntitlementStatus.PRO;
+        };
     }
 
     @Bean
