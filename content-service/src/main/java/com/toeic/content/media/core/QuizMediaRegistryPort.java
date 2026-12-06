@@ -27,6 +27,8 @@ public interface QuizMediaRegistryPort {
 
     record LegacyMediaUpsertOutcome(QuizMediaRecord record, int linksCreated) {}
 
+    record LinkSyncOutcome(int linksCreated, int linksRetired) {}
+
     /** Read-only scan of legacy audio_url and image_url columns in toeic_questions. */
     List<QuestionMediaReference> findAllQuestionMediaReferences();
 
@@ -40,8 +42,10 @@ public interface QuizMediaRegistryPort {
 
     /**
      * Atomically upserts a {@code legacy = true} row in {@code quiz_media} (always keeping
-     * {@code uploader_user_id = NULL}) and optionally ensures all provided active links in one transaction.
-     * Never modifies existing {@code legacy = false} rows.
+     * {@code uploader_user_id = NULL}) and synchronizes its active links in one transaction:
+     * retires conflicting active links on target slots pointing to other media rows, inserts
+     * missing active links for this media, and retires active links of this media whose slot
+     * no longer references it. Never modifies existing {@code legacy = false} rows.
      */
     Optional<LegacyMediaUpsertOutcome> upsertLegacyMediaAndLinks(
             LegacyMediaUpsert upsert,
@@ -49,8 +53,18 @@ public interface QuizMediaRegistryPort {
     );
 
     /**
-     * Runs {@code action} under a non-blocking replica advisory lock scoped to the active database schema.
-     * Returns {@link Optional#empty()} immediately if another replica already holds the lock.
+     * Synchronizes active links for an existing {@code legacy = true, status = 'READY'} media row
+     * without modifying the {@code quiz_media} row or re-reading the file on disk.
+     */
+    LinkSyncOutcome syncActiveLinksForLegacyReady(
+            UUID mediaId,
+            List<QuestionLinkTarget> currentTargets
+    );
+
+    /**
+     * Runs {@code action} under a non-blocking replica transaction-scoped advisory lock for the
+     * active database schema. Returns {@link Optional#empty()} immediately if another replica
+     * already holds the lock.
      */
     <T> Optional<T> runWithReplicaLock(Supplier<T> action);
 }

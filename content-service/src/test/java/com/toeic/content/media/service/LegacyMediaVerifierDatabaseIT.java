@@ -135,6 +135,11 @@ class LegacyMediaVerifierDatabaseIT {
                 VALUES (?, 'a\\b.mp3', 'QUARANTINED', true)
                 """, UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO quiz_media (media_id, file_name, status, legacy)
+                VALUES (?, '..\\x.mp3', 'QUARANTINED', true)
+                """, UUID.randomUUID()))
+                .isInstanceOf(DataIntegrityViolationException.class);
 
         // READY requires kind, verified_mime, sha256, size_bytes, verified_at
         assertThatThrownBy(() -> jdbc.update("""
@@ -664,9 +669,123 @@ class LegacyMediaVerifierDatabaseIT {
 
         LegacyVerificationResult rerun = verifier.verify();
         assertThat(rerun.markedQuarantinedCount()).isZero();
-        assertThat(env.repository().findAllQuizMediaByFileName().get("snapshot-held.mp3").status())
-                .isEqualTo(QuizMediaStatus.READY);
+        QuizMediaRecord stored = env.repository().findAllQuizMediaByFileName().get("snapshot-held.mp3");
+        assertThat(stored.status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(env.repository().findActiveLinksByMediaId(stored.mediaId())).isEmpty();
+        Integer retiredCount = env.jdbc().queryForObject(
+                "SELECT count(*) FROM quiz_media_links WHERE media_id = ? AND removed_at IS NOT NULL",
+                Integer.class, stored.mediaId());
+        assertThat(retiredCount).isEqualTo(1);
         assertThat(Files.exists(mediaDir.resolve("snapshot-held.mp3"))).isTrue();
+    }
+
+    @Test
+    void changedQuestionUrlRetiresStaleLinkAndAssignsNewMediaIdempotently(@TempDir Path mediaDir) throws Exception {
+        SchemaEnv env = newMigratedSchema();
+        byte[] audioA = validMp3(16);
+        byte[] audioB = validMp3(17);
+        byte[] audioC = validMp3(18);
+        Files.write(mediaDir.resolve("a.mp3"), audioA);
+        Files.write(mediaDir.resolve("c.mp3"), audioC);
+
+        UUID quiz1 = UUID.randomUUID();
+        UUID quiz2 = UUID.randomUUID();
+        insertQuiz(env.jdbc(), quiz1, "Quiz One", 1, false, true);
+        insertQuiz(env.jdbc(), quiz2, "Quiz Two", 2, true, true);
+
+        UUID q1 = UUID.randomUUID();
+        UUID q2 = UUID.randomUUID();
+        UUID q3 = UUID.randomUUID();
+        insertQuestion(env.jdbc(), q1, quiz1, 1, "/ms/v1/contents/media/a.mp3", null);
+        insertQuestion(env.jdbc(), q2, quiz1, 2, "/ms/v1/contents/media/a.mp3", null);
+        insertQuestion(env.jdbc(), q3, quiz2, 1, "/ms/v1/contents/media/c.mp3", null);
+
+        LegacyMediaVerifierService verifier1 = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 100, Duration.ofSeconds(30), Clock.systemUTC());
+        LegacyVerificationResult run1 = verifier1.verify();
+        assertThat(run1.markedReadyCount()).isEqualTo(2); // a.mp3, c.mp3
+        assertThat(run1.linksCreatedCount()).isEqualTo(3);
+        assertThat(run1.markedQuarantinedCount()).isZero();
+
+        // Author adds new b.mp3 and changes Q1 audio_url from a.mp3 -> b.mp3
+        Files.write(mediaDir.resolve("b.mp3"), audioB);
+        env.jdbc().update("UPDATE toeic_questions SET audio_url = '/ms/v1/contents/media/b.mp3' WHERE question_id = ?", q1);
+
+        // Simulate restart with a new verifier instance
+        LegacyMediaVerifierService verifier2 = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 100, Duration.ofSeconds(30), Clock.systemUTC());
+        LegacyVerificationResult run2 = verifier2.verify();
+        assertThat(run2.markedReadyCount()).isEqualTo(1); // b.mp3
+        assertThat(run2.linksCreatedCount()).isEqualTo(1);
+        assertThat(run2.processedCount()).isEqualTo(1); // b.mp3 retires a.mp3's Q1 slot atomically; a.mp3 needs no extra pass!
+
+        Map<String, QuizMediaRecord> mediaByName = env.repository().findAllQuizMediaByFileName();
+        QuizMediaRecord mediaA = mediaByName.get("a.mp3");
+        QuizMediaRecord mediaB = mediaByName.get("b.mp3");
+        QuizMediaRecord mediaC = mediaByName.get("c.mp3");
+
+        assertThat(mediaA.status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(mediaB.status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(mediaC.status()).isEqualTo(QuizMediaStatus.READY);
+
+        // b.mp3 now holds the active link for Q1
+        var linksB = env.repository().findActiveLinksByMediaId(mediaB.mediaId());
+        assertThat(linksB).hasSize(1);
+        assertThat(linksB.get(0).questionId()).isEqualTo(q1);
+
+        // a.mp3's Q1 link is soft-deleted (removed_at IS NOT NULL), while its Q2 link remains active
+        var linksA = env.repository().findActiveLinksByMediaId(mediaA.mediaId());
+        assertThat(linksA).hasSize(1);
+        assertThat(linksA.get(0).questionId()).isEqualTo(q2);
+        Integer retiredAForQ1 = env.jdbc().queryForObject("""
+                SELECT count(*) FROM quiz_media_links
+                WHERE media_id = ? AND quiz_id = ? AND question_id = ? AND role = 'AUDIO' AND removed_at IS NOT NULL
+                """, Integer.class, mediaA.mediaId(), quiz1, q1);
+        assertThat(retiredAForQ1).isEqualTo(1);
+
+        // c.mp3's link on Q3 is untouched
+        var linksC = env.repository().findActiveLinksByMediaId(mediaC.mediaId());
+        assertThat(linksC).hasSize(1);
+        assertThat(linksC.get(0).questionId()).isEqualTo(q3);
+
+        // Files on disk are untouched
+        assertThat(Files.exists(mediaDir.resolve("a.mp3"))).isTrue();
+        assertThat(Files.exists(mediaDir.resolve("b.mp3"))).isTrue();
+        assertThat(Files.exists(mediaDir.resolve("c.mp3"))).isTrue();
+
+        // Run 3 and Run 4 must be completely idempotent: processedCount=0 (no re-hash/re-upsert), linksCreated=0
+        var mediaRowsAfterRun2 = env.jdbc().queryForList(
+                "SELECT media_id, file_name, status, verified_mime, sha256, size_bytes, legacy FROM quiz_media ORDER BY file_name");
+        var linkRowsAfterRun2 = env.jdbc().queryForList(
+                "SELECT link_id, media_id, quiz_id, question_id, role, (removed_at IS NOT NULL) AS retired FROM quiz_media_links ORDER BY link_id");
+
+        LegacyVerificationResult run3 = verifier2.verify();
+        LegacyVerificationResult run4 = verifier2.verify();
+        assertThat(run3.processedCount()).isZero();
+        assertThat(run3.linksCreatedCount()).isZero();
+        assertThat(run3.markedReadyCount()).isZero();
+        assertThat(run4.processedCount()).isZero();
+        assertThat(run4.linksCreatedCount()).isZero();
+
+        assertThat(env.jdbc().queryForList(
+                "SELECT media_id, file_name, status, verified_mime, sha256, size_bytes, legacy FROM quiz_media ORDER BY file_name"))
+                .isEqualTo(mediaRowsAfterRun2);
+        assertThat(env.jdbc().queryForList(
+                "SELECT link_id, media_id, quiz_id, question_id, role, (removed_at IS NOT NULL) AS retired FROM quiz_media_links ORDER BY link_id"))
+                .isEqualTo(linkRowsAfterRun2);
+
+        // Clearing Q2's audio_url retires a.mp3's remaining link while keeping a.mp3 READY and other links untouched
+        env.jdbc().update("UPDATE toeic_questions SET audio_url = NULL WHERE question_id = ?", q2);
+        LegacyVerificationResult run5 = verifier2.verify();
+        assertThat(run5.markedQuarantinedCount()).isZero();
+        assertThat(env.repository().findAllQuizMediaByFileName().get("a.mp3").status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(env.repository().findActiveLinksByMediaId(mediaA.mediaId())).isEmpty();
+        assertThat(env.repository().findActiveLinksByMediaId(mediaB.mediaId())).hasSize(1);
+        assertThat(env.repository().findActiveLinksByMediaId(mediaC.mediaId())).hasSize(1);
+
+        LegacyVerificationResult run6 = verifier2.verify();
+        assertThat(run6.processedCount()).isZero();
+        assertThat(run6.linksCreatedCount()).isZero();
     }
 
     private static void insertQuiz(JdbcTemplate jdbc, UUID quizId, String title, int part, boolean premium, boolean published) {

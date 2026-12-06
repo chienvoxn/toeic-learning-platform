@@ -168,22 +168,83 @@ public class JdbcQuizMediaRepository implements QuizMediaRegistryPort {
             }
             QuizMediaRecord record = upserted.get(0);
             int insertedLinks = 0;
-            if (record.status() == QuizMediaStatus.READY && !targets.isEmpty()) {
-                for (QuestionLinkTarget target : targets) {
-                    insertedLinks += jdbc.update("""
-                            INSERT INTO quiz_media_links (link_id, media_id, quiz_id, question_id, role, removed_at)
-                            VALUES (?, ?, ?, ?, ?, NULL)
-                            ON CONFLICT (quiz_id, question_id, role) WHERE removed_at IS NULL DO NOTHING
-                            """,
-                            UUID.randomUUID(),
-                            record.mediaId(),
-                            target.quizId(),
-                            target.questionId(),
-                            target.role().name());
-                }
+            if (record.status() == QuizMediaStatus.READY) {
+                insertedLinks = syncLinksInCurrentTransaction(record.mediaId(), targets).linksCreated();
             }
             return new LegacyMediaUpsertOutcome(record, insertedLinks);
         }));
+    }
+
+    @Override
+    public LinkSyncOutcome syncActiveLinksForLegacyReady(
+            UUID mediaId,
+            List<QuestionLinkTarget> currentTargets) {
+        Objects.requireNonNull(mediaId, "mediaId");
+        List<QuestionLinkTarget> targets = currentTargets == null ? List.of() : currentTargets;
+
+        LinkSyncOutcome outcome = transactionTemplate.execute(status -> {
+            List<UUID> verifiedLegacyReady = jdbc.query("""
+                    SELECT media_id
+                    FROM quiz_media
+                    WHERE media_id = ? AND legacy = TRUE AND status = 'READY'
+                    FOR SHARE
+                    """, (rs, rowNum) -> rs.getObject("media_id", UUID.class), mediaId);
+            if (verifiedLegacyReady.isEmpty()) {
+                return new LinkSyncOutcome(0, 0);
+            }
+            return syncLinksInCurrentTransaction(mediaId, targets);
+        });
+        return outcome != null ? outcome : new LinkSyncOutcome(0, 0);
+    }
+
+    private LinkSyncOutcome syncLinksInCurrentTransaction(UUID mediaId, List<QuestionLinkTarget> targets) {
+        int retired = 0;
+        int inserted = 0;
+
+        // 1. Retire active links on target slots that currently point to a DIFFERENT media row
+        for (QuestionLinkTarget target : targets) {
+            retired += jdbc.update("""
+                    UPDATE quiz_media_links
+                    SET removed_at = now()
+                    WHERE quiz_id = ? AND question_id = ? AND role = ?
+                      AND removed_at IS NULL
+                      AND media_id <> ?
+                    """,
+                    target.quizId(),
+                    target.questionId(),
+                    target.role().name(),
+                    mediaId);
+        }
+
+        // 2. Insert missing active links for this media row
+        for (QuestionLinkTarget target : targets) {
+            inserted += jdbc.update("""
+                    INSERT INTO quiz_media_links (link_id, media_id, quiz_id, question_id, role, removed_at)
+                    VALUES (?, ?, ?, ?, ?, NULL)
+                    ON CONFLICT (quiz_id, question_id, role) WHERE removed_at IS NULL DO NOTHING
+                    """,
+                    UUID.randomUUID(),
+                    mediaId,
+                    target.quizId(),
+                    target.questionId(),
+                    target.role().name());
+        }
+
+        // 3. Retire active links of THIS media row whose (quiz_id, question_id, role) no longer references it
+        Set<QuestionLinkTarget> targetSet = new HashSet<>(targets);
+        List<QuizMediaLinkRecord> currentActive = findActiveLinksByMediaId(mediaId);
+        for (QuizMediaLinkRecord active : currentActive) {
+            QuestionLinkTarget slot = new QuestionLinkTarget(active.quizId(), active.questionId(), active.role());
+            if (!targetSet.contains(slot)) {
+                retired += jdbc.update("""
+                        UPDATE quiz_media_links
+                        SET removed_at = now()
+                        WHERE link_id = ? AND removed_at IS NULL
+                        """, active.linkId());
+            }
+        }
+
+        return new LinkSyncOutcome(inserted, retired);
     }
 
     @Override
@@ -193,41 +254,60 @@ public class JdbcQuizMediaRepository implements QuizMediaRegistryPort {
         if (dataSource == null) {
             throw new IllegalStateException("JdbcTemplate has no DataSource configured");
         }
-        try (Connection lockConnection = dataSource.getConnection()) {
-            boolean acquired = tryAdvisoryLock(lockConnection);
+        Connection lockConnection = null;
+        boolean originalAutoCommit = true;
+        boolean autoCommitChanged = false;
+        boolean aborted = false;
+        try {
+            lockConnection = dataSource.getConnection();
+            originalAutoCommit = lockConnection.getAutoCommit();
+            if (originalAutoCommit) {
+                lockConnection.setAutoCommit(false);
+                autoCommitChanged = true;
+            }
+            boolean acquired = tryAdvisoryXactLock(lockConnection);
             if (!acquired) {
                 return Optional.empty();
             }
-            try {
-                return Optional.ofNullable(action.get());
-            } finally {
-                releaseAdvisoryLock(lockConnection);
-            }
+            return Optional.ofNullable(action.get());
         } catch (SQLException ex) {
             throw new IllegalStateException("Failed to coordinate legacy media verifier advisory lock", ex);
+        } finally {
+            if (lockConnection != null) {
+                try {
+                    // Rollback releases pg_try_advisory_xact_lock immediately before returning connection to pool
+                    lockConnection.rollback();
+                    if (autoCommitChanged) {
+                        lockConnection.setAutoCommit(originalAutoCommit);
+                    }
+                } catch (SQLException ex) {
+                    log.warn("Could not cleanly rollback/reset advisory lock connection; aborting connection to guarantee lock release: {}",
+                            ex.getMessage());
+                    aborted = true;
+                    try {
+                        lockConnection.abort(Runnable::run);
+                    } catch (SQLException | RuntimeException abortEx) {
+                        log.warn("Abort of advisory lock connection also failed: {}", abortEx.getMessage());
+                    }
+                }
+                if (!aborted) {
+                    try {
+                        lockConnection.close();
+                    } catch (SQLException closeEx) {
+                        log.warn("Could not close advisory lock connection: {}", closeEx.getMessage());
+                    }
+                }
+            }
         }
     }
 
-    private static boolean tryAdvisoryLock(Connection conn) throws SQLException {
+    private static boolean tryAdvisoryXactLock(Connection conn) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT pg_try_advisory_lock(?, hashtext(COALESCE(current_schema(), 'public')))")) {
+                "SELECT pg_try_advisory_xact_lock(?, hashtext(COALESCE(current_schema(), 'public')))")) {
             stmt.setInt(1, ADVISORY_LOCK_NAMESPACE);
             try (ResultSet rs = stmt.executeQuery()) {
                 return rs.next() && rs.getBoolean(1);
             }
-        }
-    }
-
-    private static void releaseAdvisoryLock(Connection conn) {
-        try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT pg_advisory_unlock(?, hashtext(COALESCE(current_schema(), 'public')))")) {
-            stmt.setInt(1, ADVISORY_LOCK_NAMESPACE);
-            try (ResultSet ignored = stmt.executeQuery()) {
-                // released
-            }
-        } catch (SQLException ex) {
-            log.warn("Could not explicitly release legacy media verifier advisory lock; connection close will release it: {}",
-                    ex.getMessage());
         }
     }
 

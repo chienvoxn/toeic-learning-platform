@@ -12,6 +12,7 @@ import com.toeic.content.media.core.QuizMediaRegistryPort;
 import com.toeic.content.media.core.QuizMediaRegistryPort.ActiveLinkKey;
 import com.toeic.content.media.core.QuizMediaRegistryPort.LegacyMediaUpsert;
 import com.toeic.content.media.core.QuizMediaRegistryPort.LegacyMediaUpsertOutcome;
+import com.toeic.content.media.core.QuizMediaRegistryPort.LinkSyncOutcome;
 import com.toeic.content.media.core.QuizMediaRegistryPort.QuestionLinkTarget;
 import com.toeic.content.media.core.QuizMediaStatus;
 import com.toeic.content.media.service.LegacyMediaInspector.DiskScan;
@@ -122,12 +123,21 @@ public class LegacyMediaVerifierService {
         }
 
         // Partition work into prioritized deterministic queues so restarts always make forward progress:
-        // Priority 1: Unprocessed referenced files + READY legacy files missing active links
+        // Priority 1a: Unprocessed referenced files (new legacy files)
+        // Priority 1b: Existing READY legacy files whose active links drifted (no file re-hash needed)
         // Priority 2: Unprocessed unreferenced files on disk
         // Priority 3: Existing QUARANTINED legacy files (re-checked for repair when budget remains)
-        List<String> priority1Referenced = new ArrayList<>();
+        List<String> priority1NewReferenced = new ArrayList<>();
+        List<String> priority1LinkSync = new ArrayList<>();
         List<String> priority2Unreferenced = new ArrayList<>();
         List<String> priority3QuarantinedRecheck = new ArrayList<>();
+
+        Map<java.util.UUID, Set<QuestionLinkTarget>> activeSlotsByMediaId = new java.util.HashMap<>();
+        for (ActiveLinkKey key : existingActiveLinks) {
+            activeSlotsByMediaId
+                    .computeIfAbsent(key.mediaId(), k -> new java.util.HashSet<>())
+                    .add(new QuestionLinkTarget(key.quizId(), key.questionId(), key.role()));
+        }
 
         int skippedNonLegacyCount = 0;
         int unchangedCount = 0;
@@ -136,12 +146,14 @@ public class LegacyMediaVerifierService {
             String fileName = entry.getKey();
             QuizMediaRecord existing = existingByFile.get(fileName);
             if (existing == null) {
-                priority1Referenced.add(fileName);
+                priority1NewReferenced.add(fileName);
             } else if (!existing.legacy()) {
                 skippedNonLegacyCount++;
             } else if (existing.status() == QuizMediaStatus.READY) {
-                if (hasMissingActiveLink(existing, entry.getValue(), existingActiveLinks)) {
-                    priority1Referenced.add(fileName);
+                if (!allRolesMatch(existing.kind(), entry.getValue())) {
+                    priority1NewReferenced.add(fileName);
+                } else if (hasLinkDrift(existing, entry.getValue(), activeSlotsByMediaId)) {
+                    priority1LinkSync.add(fileName);
                 } else {
                     unchangedCount++;
                 }
@@ -152,6 +164,22 @@ public class LegacyMediaVerifierService {
             }
         }
 
+        // Also retire stale active links of READY legacy files that no longer have ANY question reference
+        // (keeps quiz_media row READY and file on disk intact for attempt snapshots per spec §4).
+        for (QuizMediaRecord existing : existingByFile.values()) {
+            if (!existing.legacy() || existing.status() != QuizMediaStatus.READY) {
+                continue;
+            }
+            if (refsByFile.containsKey(existing.fileName())) {
+                continue;
+            }
+            Set<QuestionLinkTarget> staleSlots = activeSlotsByMediaId.getOrDefault(existing.mediaId(), Set.of());
+            if (!staleSlots.isEmpty()) {
+                priority1LinkSync.add(existing.fileName());
+            }
+        }
+        priority1LinkSync.sort(String::compareTo);
+
         for (String diskFile : diskScan.safeFileNames()) {
             if (refsByFile.containsKey(diskFile)) {
                 continue;
@@ -161,8 +189,8 @@ public class LegacyMediaVerifierService {
                 priority2Unreferenced.add(diskFile);
             } else if (!existing.legacy()) {
                 skippedNonLegacyCount++;
-            } else {
-                // Already tracked as QUARANTINED or READY (spec §4: never quarantine/delete READY snapshot media)
+            } else if (!priority1LinkSync.contains(diskFile)) {
+                // Already tracked as QUARANTINED or READY without link drift
                 unchangedCount++;
             }
         }
@@ -174,11 +202,11 @@ public class LegacyMediaVerifierService {
         int promotedFromQuarantinedCount = 0;
         List<Transition> transitions = new ArrayList<>();
 
-        int pendingPrimaryTotal = priority1Referenced.size() + priority2Unreferenced.size();
+        int pendingPrimaryTotal = priority1NewReferenced.size() + priority1LinkSync.size() + priority2Unreferenced.size();
         int pendingPrimaryProcessed = 0;
 
-        // Execute Priority 1 (referenced new or missing links)
-        for (String fileName : priority1Referenced) {
+        // Execute Priority 1a (unprocessed referenced files)
+        for (String fileName : priority1NewReferenced) {
             if (budgetExhausted(processedCount, deadline)) {
                 break;
             }
@@ -190,23 +218,38 @@ public class LegacyMediaVerifierService {
             FileProcessOutcome outcome = processReferencedFile(fileName, refs, existing);
             linksCreatedCount += outcome.linksCreated();
             if (outcome.newStatus() == QuizMediaStatus.READY) {
-                if (existing == null) {
-                    markedReadyCount++;
-                    transitions.add(new Transition(fileName, null, QuizMediaStatus.READY, outcome.detailCode()));
-                } else if (existing.status() != QuizMediaStatus.READY) {
-                    markedReadyCount++;
-                    transitions.add(new Transition(fileName, existing.status(), QuizMediaStatus.READY, outcome.detailCode()));
+                markedReadyCount++;
+                transitions.add(new Transition(fileName, null, QuizMediaStatus.READY, outcome.detailCode()));
+                // Keep in-memory active slot view fresh so stale slots retired by this upsert aren't re-synced needlessly
+                if (outcome.mediaId() != null) {
+                    updateInMemorySlots(activeSlotsByMediaId, outcome.mediaId(), toTargets(refs));
                 }
             } else if (outcome.newStatus() == QuizMediaStatus.QUARANTINED) {
-                if (existing == null || existing.status() != QuizMediaStatus.QUARANTINED) {
-                    markedQuarantinedCount++;
-                    transitions.add(new Transition(
-                            fileName,
-                            existing != null ? existing.status() : null,
-                            QuizMediaStatus.QUARANTINED,
-                            outcome.detailCode()));
-                }
+                markedQuarantinedCount++;
+                transitions.add(new Transition(fileName, null, QuizMediaStatus.QUARANTINED, outcome.detailCode()));
             }
+        }
+
+        // Execute Priority 1b (link-only sync for existing READY legacy files — no re-hash)
+        for (String fileName : priority1LinkSync) {
+            if (budgetExhausted(processedCount, deadline)) {
+                break;
+            }
+            QuizMediaRecord existing = existingByFile.get(fileName);
+            List<QuestionMediaReference> refs = refsByFile.getOrDefault(fileName, List.of());
+            // Re-check against in-memory slots in case Priority 1a already retired the stale slot
+            if (!hasLinkDrift(existing, refs, activeSlotsByMediaId)) {
+                pendingPrimaryProcessed++;
+                unchangedCount++;
+                continue;
+            }
+            processedCount++;
+            pendingPrimaryProcessed++;
+
+            List<QuestionLinkTarget> targets = toTargets(refs);
+            LinkSyncOutcome synced = repository.syncActiveLinksForLegacyReady(existing.mediaId(), targets);
+            linksCreatedCount += synced.linksCreated();
+            updateInMemorySlots(activeSlotsByMediaId, existing.mediaId(), targets);
         }
 
         // Execute Priority 2 (unreferenced disk files -> QUARANTINED)
@@ -305,20 +348,52 @@ public class LegacyMediaVerifierService {
         return processedCount > 0 && !clock.instant().isBefore(deadline);
     }
 
-    private static boolean hasMissingActiveLink(
-            QuizMediaRecord existing,
-            List<QuestionMediaReference> refs,
-            Set<ActiveLinkKey> existingActiveLinks) {
+    private static boolean allRolesMatch(QuizMediaKind expectedKind, List<QuestionMediaReference> refs) {
+        if (expectedKind == null) {
+            return false;
+        }
         for (QuestionMediaReference ref : refs) {
-            ActiveLinkKey key = new ActiveLinkKey(existing.mediaId(), ref.quizId(), ref.questionId(), ref.role());
-            if (!existingActiveLinks.contains(key)) {
-                return true;
+            if (ref.role() != expectedKind) {
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
-    private record FileProcessOutcome(QuizMediaStatus newStatus, int linksCreated, String detailCode) {}
+    private static boolean hasLinkDrift(
+            QuizMediaRecord existing,
+            List<QuestionMediaReference> refs,
+            Map<java.util.UUID, Set<QuestionLinkTarget>> activeSlotsByMediaId) {
+        Set<QuestionLinkTarget> currentActive = activeSlotsByMediaId.getOrDefault(existing.mediaId(), Set.of());
+        Set<QuestionLinkTarget> desired = new java.util.HashSet<>();
+        for (QuestionMediaReference ref : refs) {
+            desired.add(new QuestionLinkTarget(ref.quizId(), ref.questionId(), ref.role()));
+        }
+        return !currentActive.equals(desired);
+    }
+
+    private static List<QuestionLinkTarget> toTargets(List<QuestionMediaReference> refs) {
+        Set<QuestionLinkTarget> targets = new LinkedHashSet<>();
+        for (QuestionMediaReference ref : refs) {
+            targets.add(new QuestionLinkTarget(ref.quizId(), ref.questionId(), ref.role()));
+        }
+        return new ArrayList<>(targets);
+    }
+
+    private static void updateInMemorySlots(
+            Map<java.util.UUID, Set<QuestionLinkTarget>> activeSlotsByMediaId,
+            java.util.UUID mediaId,
+            List<QuestionLinkTarget> newTargets) {
+        Set<QuestionLinkTarget> newSet = new java.util.HashSet<>(newTargets);
+        for (Map.Entry<java.util.UUID, Set<QuestionLinkTarget>> entry : activeSlotsByMediaId.entrySet()) {
+            if (!entry.getKey().equals(mediaId)) {
+                entry.getValue().removeAll(newSet);
+            }
+        }
+        activeSlotsByMediaId.put(mediaId, newSet);
+    }
+
+    private record FileProcessOutcome(java.util.UUID mediaId, QuizMediaStatus newStatus, int linksCreated, String detailCode) {}
 
     private FileProcessOutcome processReferencedFile(
             String fileName,
@@ -355,9 +430,10 @@ public class LegacyMediaVerifierService {
             Optional<LegacyMediaUpsertOutcome> stored = repository.upsertLegacyMediaAndLinks(
                     upsert, new ArrayList<>(targets));
             if (stored.isEmpty()) {
-                return new FileProcessOutcome(null, 0, "SKIPPED_NON_LEGACY");
+                return new FileProcessOutcome(null, null, 0, "SKIPPED_NON_LEGACY");
             }
-            return new FileProcessOutcome(QuizMediaStatus.READY, stored.get().linksCreated(), inspected.detailCode());
+            return new FileProcessOutcome(
+                    stored.get().record().mediaId(), QuizMediaStatus.READY, stored.get().linksCreated(), inspected.detailCode());
         }
 
         // Invalid structure, conflicting roles, unsupported format, or missing on disk -> QUARANTINED (no links!)
@@ -370,7 +446,7 @@ public class LegacyMediaVerifierService {
                 && existing.verifiedMime() == null
                 && existing.verifiedAt() == null) {
             // Avoid unnecessary DB write when quarantined row metadata is already identical
-            return new FileProcessOutcome(QuizMediaStatus.QUARANTINED, 0, inspected.detailCode());
+            return new FileProcessOutcome(existing.mediaId(), QuizMediaStatus.QUARANTINED, 0, inspected.detailCode());
         }
 
         LegacyMediaUpsert upsert = new LegacyMediaUpsert(
@@ -384,8 +460,9 @@ public class LegacyMediaVerifierService {
                 null);
         Optional<LegacyMediaUpsertOutcome> stored = repository.upsertLegacyMediaAndLinks(upsert, List.of());
         if (stored.isEmpty()) {
-            return new FileProcessOutcome(null, 0, "SKIPPED_NON_LEGACY");
+            return new FileProcessOutcome(null, null, 0, "SKIPPED_NON_LEGACY");
         }
-        return new FileProcessOutcome(QuizMediaStatus.QUARANTINED, 0, inspected.detailCode());
+        return new FileProcessOutcome(
+                stored.get().record().mediaId(), QuizMediaStatus.QUARANTINED, 0, inspected.detailCode());
     }
 }
