@@ -64,7 +64,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("9", "content provenance", 941696806),
             new BaselineEntry("10", "import jobs", 496049101),
             new BaselineEntry("11", "import results dedupe release", -2006909835),
-            new BaselineEntry("12", "content source metadata", -221324942)
+            new BaselineEntry("12", "content source metadata", -221324942),
+            new BaselineEntry("13", "quiz media registry", 517950575)
     );
 
     private static String url;
@@ -109,13 +110,15 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(13);
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM content_sources", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media_links", Long.class)).isZero();
     }
 
     @Test
@@ -257,9 +260,10 @@ class FlywayMigrationChainDatabaseIT {
                 """, quiz, UUID.randomUUID());
         var provenance = jdbc.queryForMap("SELECT * FROM content_provenance WHERE resource_id = ?", quiz);
 
-        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).target("12").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE.subList(0, 12));
         var migrated = jdbc.queryForMap("SELECT * FROM content_sources WHERE source_id = 'fictional@1'");
         assertThat(migrated).containsEntry("metadata_recorded", false).containsEntry("attribution_text", null);
         migrated.remove("metadata_recorded");
@@ -267,6 +271,35 @@ class FlywayMigrationChainDatabaseIT {
         assertThat(migrated).isEqualTo(original);
         assertThat(jdbc.queryForMap("SELECT * FROM content_provenance WHERE resource_id = ?", quiz))
                 .isEqualTo(provenance);
+    }
+
+    @Test
+    void upgradeFromV12PreservesExistingDataAndCreatesQuizMediaRegistry() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("12").load().migrate();
+        JdbcTemplate jdbc = jdbcForSchema(schema);
+        UUID quiz = UUID.randomUUID();
+        UUID question = UUID.randomUUID();
+        jdbc.update("INSERT INTO toeic_quizzes (quiz_id, title, part, premium, published) VALUES (?, 'V12 Quiz', 1, false, true)", quiz);
+        jdbc.update("""
+                INSERT INTO toeic_questions
+                    (question_id, quiz_id, position, prompt, option_a, option_b, option_c, option_d,
+                     correct_choice, explanation, audio_url, image_url)
+                VALUES (?, ?, 1, 'Legacy prompt', 'A', 'B', 'C', 'D', 'A', 'Legacy exp',
+                        '/ms/v1/contents/media/legacy-v12.mp3', '/ms/v1/contents/media/legacy-v12.png')
+                """, question, quiz);
+        var quizzesBefore = jdbc.queryForList("SELECT * FROM toeic_quizzes ORDER BY quiz_id");
+        var questionsBefore = jdbc.queryForList("SELECT * FROM toeic_questions ORDER BY question_id");
+
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+
+        assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
+        assertThat(jdbc.queryForList("SELECT * FROM toeic_quizzes ORDER BY quiz_id")).isEqualTo(quizzesBefore);
+        assertThat(jdbc.queryForList("SELECT * FROM toeic_questions ORDER BY question_id")).isEqualTo(questionsBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media_links", Long.class)).isZero();
     }
 
     private static List<BaselineEntry> history(JdbcTemplate jdbc) {
@@ -316,7 +349,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(12);
+        assertThat(afterHistory).hasSize(13);
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 

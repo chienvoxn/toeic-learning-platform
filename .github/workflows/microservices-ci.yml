@@ -60,6 +60,7 @@ jobs:
           verify_report builder.ExamPackageBuilderTest 6
           verify_report cli.ExamPackageCliTest 5
           verify_report core.MediaValidatorsTest 30 media
+          verify_report core.LegacyMediaReferenceParserTest 27 media
 
   content-database-integration:
     name: Content Database Integration Tests
@@ -102,7 +103,7 @@ jobs:
           DB_URL: jdbc:postgresql://127.0.0.1:5432/phase3b_test
           DB_USER: test
           DB_PASSWORD: test
-        run: mvn -B test -Dtest=QuizAuthoringTest,QuizProvenanceReviewIntegrationTest,ImportDisabledIntegrationTest,ImportControllerIntegrationTest,ImportFailClosedIntegrationTest,ImportProductionWiringIntegrationTest,ExamCommitIntegrationTest,ExamCancelIntegrationTest,ExamImportRecoveryIntegrationTest
+        run: mvn -B test -Dtest=QuizAuthoringTest,QuizProvenanceReviewIntegrationTest,ImportDisabledIntegrationTest,ImportControllerIntegrationTest,ImportFailClosedIntegrationTest,ImportProductionWiringIntegrationTest,ExamCommitIntegrationTest,ExamCancelIntegrationTest,ExamImportRecoveryIntegrationTest,LegacyMediaVerifierStartupIntegrationTest
 
       - name: Verify Surefire report executed all tests without skips
         run: |
@@ -128,6 +129,7 @@ jobs:
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ExamCommitIntegrationTest.txt" "Tests run: 15, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportFailClosedIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
           verify_report "target/surefire-reports/com.toeic.content.importing.entrypoints.ImportProductionWiringIntegrationTest.txt" "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
+          verify_report "target/surefire-reports/com.toeic.content.media.entrypoints.LegacyMediaVerifierStartupIntegrationTest.txt" "Tests run: 2, Failures: 0, Errors: 0, Skipped: 0"
 
   content-listening-integration:
     name: Content Listening Integration Tests
@@ -168,7 +170,7 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT,LegacyMediaVerifierDatabaseIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
@@ -184,6 +186,9 @@ jobs:
             if [ ! -f "$report" ]; then
               report="target/surefire-reports/com.toeic.content.importing.service.$class.txt"
             fi
+            if [ ! -f "$report" ]; then
+              report="target/surefire-reports/com.toeic.content.media.service.$class.txt"
+            fi
             test -f "$report"
             awk -v min="$minimum" '
               /^Tests run: [0-9]+, Failures: 0, Errors: 0, Skipped: 0,/ {
@@ -198,12 +203,13 @@ jobs:
           verify_report ListeningModerationDatabaseIntegrationTest 12
           verify_report ListeningExerciseDatabaseIntegrationTest 20
           verify_report ListeningExerciseConnectorIntegrationTest 1
-          verify_report FlywayMigrationChainDatabaseIT 7
+          verify_report FlywayMigrationChainDatabaseIT 8
           verify_report ContentProvenanceDatabaseIT 5
           verify_report SourceApprovalRegistrySyncIT 3
           verify_report SourceMetadataPolicyIT 14
           verify_report ImportJobsDatabaseIT 24
           verify_report ExamImportServiceIT 13
+          verify_report LegacyMediaVerifierDatabaseIT 11
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests
