@@ -91,6 +91,47 @@ public class JdbcQuizMediaRepository implements QuizMediaRegistryPort {
                 """, (rs, rowNum) -> mapMediaRecord(rs), fileName).stream().findFirst();
     }
 
+    public Optional<QuizMediaRecord> findPublicMedia(String fileName) {
+        return jdbc.query("""
+                SELECT m.* FROM quiz_media m
+                WHERE m.file_name = ? AND m.status = 'READY'
+                  AND EXISTS (
+                      SELECT 1 FROM quiz_media_links l
+                      WHERE l.media_id = m.media_id AND l.removed_at IS NULL
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM quiz_media_links l
+                      LEFT JOIN toeic_questions q ON q.question_id = l.question_id AND q.quiz_id = l.quiz_id
+                      LEFT JOIN toeic_quizzes z ON z.quiz_id = q.quiz_id
+                      WHERE l.media_id = m.media_id AND l.removed_at IS NULL
+                        AND NOT ((z.published AND NOT z.premium) IS TRUE)
+                  )
+                """, (rs, row) -> mapMediaRecord(rs), fileName).stream().findFirst();
+    }
+
+    public Optional<ContextMedia> findContextMedia(UUID quizId, UUID questionId, QuizMediaKind role) {
+        return jdbc.query("""
+                SELECT m.*, z.owner_user_id, z.published, z.premium
+                FROM quiz_media_links l
+                JOIN toeic_questions q ON q.question_id = l.question_id AND q.quiz_id = l.quiz_id
+                JOIN toeic_quizzes z ON z.quiz_id = q.quiz_id
+                JOIN quiz_media m ON m.media_id = l.media_id
+                WHERE l.quiz_id = ? AND l.question_id = ? AND l.role = ?
+                  AND l.removed_at IS NULL AND m.status = 'READY' AND m.kind = l.role
+                """, (rs, row) -> new ContextMedia(mapMediaRecord(rs),
+                rs.getObject("owner_user_id", UUID.class), rs.getBoolean("published"),
+                rs.getBoolean("premium")), quizId, questionId, role.name()).stream().findFirst();
+    }
+
+    public Optional<QuizMediaRecord> findUnlinkedUpload(UUID mediaId, UUID uploader) {
+        return jdbc.query("""
+                SELECT * FROM quiz_media
+                WHERE media_id = ? AND uploader_user_id = ? AND status = 'UNLINKED'
+                """, (rs, row) -> mapMediaRecord(rs), mediaId, uploader).stream().findFirst();
+    }
+
+    public record ContextMedia(QuizMediaRecord media, UUID ownerId, boolean published, boolean premium) {}
+
     public void lockAgainstLegacyVerifier() {
         jdbc.query("""
                 SELECT pg_advisory_xact_lock_shared(?, hashtext(COALESCE(current_schema(), 'public')))

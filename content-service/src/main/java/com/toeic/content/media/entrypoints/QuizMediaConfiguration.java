@@ -1,5 +1,6 @@
 package com.toeic.content.media.entrypoints;
 
+import com.toeic.content.media.core.MediaEntitlementPort;
 import com.toeic.content.media.core.MediaValidators;
 import com.toeic.content.media.data.JdbcQuizMediaRepository;
 import com.toeic.content.media.service.LegacyMediaReportService;
@@ -17,6 +18,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class QuizMediaConfiguration {
+
+    @Bean
+    public MediaEntitlementPort mediaEntitlementPort() {
+        return (userId, quizId) -> false;
+    }
 
     @Bean
     public JdbcQuizMediaRepository jdbcQuizMediaRepository(
