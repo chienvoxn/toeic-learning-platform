@@ -170,7 +170,7 @@ jobs:
           TOEIC_CONTENT_TEST_DB_USER: test
           TOEIC_CONTENT_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT,LegacyMediaVerifierDatabaseIT
+        run: mvn -B test -Dtest=ListeningMediaDatabaseIntegrationTest,ListeningLessonDatabaseIntegrationTest,ListeningCatalogDatabaseIntegrationTest,ListeningModerationDatabaseIntegrationTest,ListeningExerciseDatabaseIntegrationTest,ListeningExerciseConnectorIntegrationTest,FlywayMigrationChainDatabaseIT,ContentProvenanceDatabaseIT,SourceApprovalRegistrySyncIT,SourceMetadataPolicyIT,ImportJobsDatabaseIT,ExamImportServiceIT,LegacyMediaVerifierDatabaseIT,QuizMediaWriteDatabaseIT
 
       - name: Verify all Listening Surefire reports without failures or skips
         run: |
@@ -210,6 +210,7 @@ jobs:
           verify_report ImportJobsDatabaseIT 24
           verify_report ExamImportServiceIT 13
           verify_report LegacyMediaVerifierDatabaseIT 14
+          verify_report QuizMediaWriteDatabaseIT 8
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests
