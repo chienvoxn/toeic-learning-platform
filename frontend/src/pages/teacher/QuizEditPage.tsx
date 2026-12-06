@@ -62,6 +62,30 @@ function formatAttributionLabel(value: boolean | null): string {
   return 'Không xác định';
 }
 
+function getSafeSourceUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return null;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      Boolean(parsed.hostname) &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 interface QuestionItem {
   clientId: string;
   data: QuestionInput;
@@ -1097,6 +1121,18 @@ export function QuizEditPage() {
   const activeItem = questionItems[activeQuestionIdx];
   const activeQuestion = activeItem?.data;
   const provenance = draftData.quiz.provenance ?? null;
+  const provenanceSource = provenance?.source ?? null;
+  const sourceMetadata = provenanceSource?.metadata ?? null;
+  const sourceMetadataName = sourceMetadata?.name?.trim() || null;
+  const sourceMetadataUrl = sourceMetadata?.url?.trim() || null;
+  const safeSourceMetadataUrl = getSafeSourceUrl(sourceMetadataUrl);
+  const sourceMetadataRetrievedAt = sourceMetadata?.retrievedAt?.trim() || null;
+  const sourceMetadataAttributionText = sourceMetadata?.attributionText?.trim() || null;
+  const isAttributionTextMissing = Boolean(
+    provenanceSource &&
+      provenanceSource.attributionRequired === true &&
+      !sourceMetadataAttributionText
+  );
   const isProvenanceSourceMissing = Boolean(provenance && provenance.reviewRequired && provenance.source === null);
   const isBlockedByProvenance = Boolean(provenance && (provenance.reviewRequired || !provenance.reviewedAt));
   const provenanceBlockedReason = isProvenanceSourceMissing
@@ -1553,8 +1589,81 @@ export function QuizEditPage() {
                     </div>
                   </dl>
 
+                  {sourceMetadata ? (
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-border bg-background p-3.5">
+                      <div>
+                        <dt className="text-ink-muted font-semibold">Tên nguồn</dt>
+                        <dd className="font-semibold text-foreground break-words whitespace-pre-wrap">
+                          {sourceMetadataName ?? (
+                            <span className="font-normal italic text-ink-muted">Chưa ghi nhận</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-ink-muted font-semibold">Thời điểm thu thập</dt>
+                        <dd className="font-mono text-foreground">
+                          {sourceMetadataRetrievedAt ? (
+                            formatProvenanceDateTime(sourceMetadataRetrievedAt)
+                          ) : (
+                            <span className="font-sans italic text-ink-muted">Chưa ghi nhận</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <dt className="text-ink-muted font-semibold">Đường dẫn nguồn</dt>
+                        <dd className="font-mono text-foreground break-all">
+                          {sourceMetadataUrl ? (
+                            safeSourceMetadataUrl ? (
+                              <a
+                                href={safeSourceMetadataUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-brand-700 underline hover:text-brand-900 break-all"
+                              >
+                                {sourceMetadataUrl}
+                              </a>
+                            ) : (
+                              <span className="break-all">{sourceMetadataUrl}</span>
+                            )
+                          ) : (
+                            <span className="font-sans italic text-ink-muted">Chưa ghi nhận</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <dt className="text-ink-muted font-semibold">Nội dung ghi công</dt>
+                        <dd className="text-foreground break-words whitespace-pre-wrap">
+                          {sourceMetadataAttributionText ?? (
+                            <span className="italic text-ink-muted">Chưa ghi nhận</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <p className="rounded-md border border-border/60 bg-background px-3 py-2 text-ink-muted italic">
+                      Metadata nguồn chưa được ghi nhận
+                    </p>
+                  )}
+
+                  {isAttributionTextMissing && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-md border border-border bg-warning/40 px-3 py-2 text-foreground"
+                    >
+                      <AlertTriangle
+                        className="h-4 w-4 text-foreground shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span className="font-semibold">
+                        Nguồn yêu cầu ghi công nhưng chưa có nội dung ghi công
+                      </span>
+                    </div>
+                  )}
+
                   <p className="rounded-md border border-border/60 bg-surface px-3 py-2 text-ink-muted leading-relaxed">
-                    Danh mục nguồn đã duyệt không lưu tên hiển thị, đường dẫn (URL) hay nội dung ghi nguồn; hãy đối chiếu với tài liệu giấy phép của nguồn trước khi xác nhận.
+                    {sourceMetadata
+                      ? 'Hãy đối chiếu thông tin nguồn và tài liệu giấy phép của nguồn trước khi xác nhận.'
+                      : 'Danh mục nguồn đã duyệt không lưu tên hiển thị, đường dẫn (URL) hay nội dung ghi nguồn; hãy đối chiếu với tài liệu giấy phép của nguồn trước khi xác nhận.'}
                   </p>
 
                   <div className="space-y-2">

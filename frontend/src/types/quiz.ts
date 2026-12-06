@@ -51,6 +51,13 @@ export type QuizConflictCode =
   | 'PROVENANCE_NOT_APPLICABLE'
   | 'PROVENANCE_SOURCE_UNAVAILABLE';
 
+export interface ProvenanceSourceMetadata {
+  name: string | null;
+  url: string | null;
+  retrievedAt: string | null;
+  attributionText: string | null;
+}
+
 export interface ProvenanceSourceView {
   sourceId: string;
   revision: string;
@@ -59,6 +66,7 @@ export interface ProvenanceSourceView {
   licenseTextSha256: string;
   attributionRequired: boolean | null;
   approvedAt: string;
+  metadata?: ProvenanceSourceMetadata | null;
 }
 
 export interface ProvenanceView {
