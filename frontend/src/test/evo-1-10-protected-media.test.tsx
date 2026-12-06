@@ -16,6 +16,12 @@ import { QuizDetailPage } from '@/pages/public/QuizDetailPage';
 import { ExamScreenPage } from '@/pages/exam/ExamScreenPage';
 
 const mockNavigate = vi.fn();
+let mockCurrentUser: { userId: string; username: string; email: string; roles: string[] } | null = {
+  userId: 'user-a',
+  username: 'usera',
+  email: 'a@test.com',
+  roles: ['LEARNER'],
+};
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -32,18 +38,18 @@ vi.mock('@/features/auth/AuthContext', async () => {
   return {
     ...actual,
     useAuth: () => ({
-      user: { id: 'user-a', username: 'usera', email: 'a@test.com', roles: ['LEARNER'] },
-      roles: ['LEARNER'],
-      permissions: ['attempt:write'],
-      isAuthenticated: true,
+      user: mockCurrentUser,
+      roles: mockCurrentUser?.roles ?? [],
+      permissions: mockCurrentUser ? ['attempt:write'] : [],
+      isAuthenticated: Boolean(mockCurrentUser),
       isLoading: false,
       login: vi.fn(),
       logout: vi.fn(),
       hasRole: () => false,
-      hasPermission: (p: string) => p === 'attempt:write',
+      hasPermission: (p: string) => Boolean(mockCurrentUser) && p === 'attempt:write',
       refreshRbac: vi.fn(),
     }),
-    useOptionalAuthUserKey: () => 'user-a',
+    useOptionalAuthUserKey: () => mockCurrentUser?.userId ?? null,
   };
 });
 
@@ -647,5 +653,95 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.url).toBe('blob:http://localhost/mock-1');
+  });
+
+  it('QuizDetailPage refetches when anonymous viewer logs in as PRO within stale window', async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 120_000 } },
+    });
+    mockCurrentUser = null;
+    let quizCalls = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/reviews')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        quizCalls += 1;
+        if (!mockCurrentUser) {
+          return new Response(
+            JSON.stringify({
+              quiz: { id: 'pro-switch', title: 'PRO Switch', part: 6, premium: true, count: 1 },
+              access: 'METADATA_ONLY',
+              accessReason: 'LOGIN_REQUIRED',
+              questions: [],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            quiz: { id: 'pro-switch', title: 'PRO Switch', part: 6, premium: true, count: 1 },
+            access: 'FULL',
+            accessReason: null,
+            questions: [
+              {
+                id: 'q-unlocked',
+                prompt: 'Unlocked PRO Question',
+                choices: { A: '1', B: '2', C: '3', D: '4' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      })
+    );
+
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/quizzes/pro-switch']}>
+          <Routes>
+            <Route path="/quizzes/:id" element={<QuizDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Đăng nhập để xem nội dung đề thi PRO')).toBeInTheDocument()
+    );
+    expect(quizCalls).toBe(1);
+
+    mockCurrentUser = {
+      userId: 'user-pro',
+      username: 'userpro',
+      email: 'pro@test.com',
+      roles: ['LEARNER'],
+    };
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/quizzes/pro-switch']}>
+          <Routes>
+            <Route path="/quizzes/:id" element={<QuizDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Unlocked PRO Question')).toBeInTheDocument());
+    expect(quizCalls).toBe(2);
+
+    mockCurrentUser = {
+      userId: 'user-a',
+      username: 'usera',
+      email: 'a@test.com',
+      roles: ['LEARNER'],
+    };
   });
 });

@@ -49,6 +49,7 @@ export function QuizDetailPage() {
     queryKey: ['quiz-detail', id, user?.userId ?? 'anon'],
     queryFn: () => apiRequest<QuizDetail>(`/ms/v1/contents/quizzes/${id}`),
     enabled: !!id,
+    staleTime: 0,
   });
 
   // 2. Fetch Quiz Reviews (Public endpoint)
