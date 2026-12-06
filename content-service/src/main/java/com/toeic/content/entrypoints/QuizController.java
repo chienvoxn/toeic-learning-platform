@@ -29,12 +29,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -186,7 +182,7 @@ public class QuizController {
         return actor.userId();
     }
 
-    // --- Media Upload & Secure Streaming ---
+    // --- Media Upload ---
 
     @PostMapping("/media/upload")
     public MediaUploadResponse uploadMedia(
@@ -204,37 +200,6 @@ public class QuizController {
                     name.substring(name.lastIndexOf('.') + 1), upload.sizeBytes(), upload.mediaId());
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store media file");
-        }
-    }
-
-    @GetMapping("/media/{filename:.+}")
-    public ResponseEntity<Resource> serveMedia(@PathVariable String filename) {
-        if (filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-
-        Path file = mediaStorageDir.resolve(filename).normalize();
-        if (!file.startsWith(mediaStorageDir) || !Files.exists(file)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-
-        try {
-            Resource resource = new UrlResource(file.toUri());
-            String contentType = Files.probeContentType(file);
-            if (contentType == null) {
-                if (filename.endsWith(".mp3")) contentType = "audio/mpeg";
-                else if (filename.endsWith(".wav")) contentType = "audio/wav";
-                else if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) contentType = "image/jpeg";
-                else if (filename.endsWith(".png")) contentType = "image/png";
-                else contentType = "application/octet-stream";
-            }
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(contentType))
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
-                    .body(resource);
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error reading media file");
         }
     }
 
