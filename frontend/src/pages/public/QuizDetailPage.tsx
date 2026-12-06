@@ -32,7 +32,7 @@ export function QuizDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, hasPermission } = useAuth();
+  const { user, isAuthenticated, hasPermission } = useAuth();
 
   const [stars, setStars] = useState(5);
   const [comment, setComment] = useState('');
@@ -46,7 +46,7 @@ export function QuizDetailPage() {
     error: quizError,
     refetch: refetchQuiz,
   } = useQuery<QuizDetail>({
-    queryKey: ['quiz-detail', id],
+    queryKey: ['quiz-detail', id, user?.userId ?? 'anon'],
     queryFn: () => apiRequest<QuizDetail>(`/ms/v1/contents/quizzes/${id}`),
     enabled: !!id,
   });
