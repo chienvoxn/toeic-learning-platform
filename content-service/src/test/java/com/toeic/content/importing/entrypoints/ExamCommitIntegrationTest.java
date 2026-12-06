@@ -34,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -204,15 +206,26 @@ class ExamCommitIntegrationTest {
         assertThat(jobs.findById(UUID.fromString(job)).orElseThrow().state().name()).isEqualTo("FAILED_COMMIT");
     }
 
-    @Test
-    void registryRowChangedAfterValidationFailsClosed() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"license_spdx", "attribution", "approved_at"})
+    void registryRowChangedAfterValidationFailsClosed(String column) throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(wac).build();
         UUID owner = UUID.randomUUID();
         String bearer = "Bearer " + tokenService.issue(owner, "TEACHER");
         String job = uploadForCommit(mvc, bearer, examFile());
         var before = domainCounts();
+        String sourceId = "synthetic-test-source@1";
+        String update = "UPDATE content_sources SET " + column + " = ? WHERE source_id = ?";
+        Object original = jdbcTemplate.queryForObject(
+                "SELECT " + column + " FROM content_sources WHERE source_id = ?", Object.class, sourceId);
+        Object changed = switch (column) {
+            case "license_spdx" -> "CC0-1.0";
+            case "attribution" -> "NONE";
+            case "approved_at" -> java.time.OffsetDateTime.parse("2020-01-01T00:00:00Z");
+            default -> throw new AssertionError(column);
+        };
         try {
-            jdbcTemplate.update("UPDATE content_sources SET license_spdx = 'CC0-1.0' WHERE source_id = 'synthetic-test-source@1'");
+            jdbcTemplate.update(update, changed, sourceId);
             mvc.perform(post("/ms/v1/contents/imports/" + job + "/commit")
                             .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isInternalServerError())
@@ -220,7 +233,7 @@ class ExamCommitIntegrationTest {
             assertThat(domainCounts()).isEqualTo(before);
             assertThat(jobs.findById(UUID.fromString(job)).orElseThrow().state().name()).isEqualTo("FAILED_COMMIT");
         } finally {
-            jdbcTemplate.update("UPDATE content_sources SET license_spdx = 'CC-BY-4.0' WHERE source_id = 'synthetic-test-source@1'");
+            jdbcTemplate.update(update, original, sourceId);
         }
     }
 

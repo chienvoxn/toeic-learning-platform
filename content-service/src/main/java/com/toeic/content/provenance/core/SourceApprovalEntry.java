@@ -13,7 +13,11 @@ public record SourceApprovalEntry(
         Set<ResourceKind> allowedResourceKinds,
         ThirdPartyPolicy thirdPartyPolicy,
         String approvalRef,
-        OffsetDateTime approvedAt
+        OffsetDateTime approvedAt,
+        String name,
+        String url,
+        OffsetDateTime retrievedAt,
+        String attributionText
 ) {
     public SourceApprovalEntry {
         if (sourceId != null && sourceId.contains("@")) {
@@ -22,6 +26,20 @@ public record SourceApprovalEntry(
         if (revision != null && revision.contains("@")) {
             throw new IllegalArgumentException("revision must not contain reserved character '@'");
         }
+    }
+
+    public SourceApprovalEntry(
+            String sourceId, String revision, SourceKind kind, String licenseSpdx, String licenseTextSha256,
+            boolean attributionRequired, Set<ResourceKind> allowedResourceKinds, ThirdPartyPolicy thirdPartyPolicy,
+            String approvalRef, OffsetDateTime approvedAt
+    ) {
+        this(sourceId, revision, kind, licenseSpdx, licenseTextSha256, attributionRequired, allowedResourceKinds,
+                thirdPartyPolicy, approvalRef, approvedAt, null, null, null, null);
+    }
+
+    public boolean hasCompleteMetadata() {
+        return name != null && !name.isBlank() && url != null && !url.isBlank() && retrievedAt != null
+                && (!attributionRequired || attributionText != null && !attributionText.isBlank());
     }
 
     public String compositeSourceId() {

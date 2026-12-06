@@ -34,5 +34,13 @@ public class SourceApprovalRegistry {
         return Optional.ofNullable(index.get(new SourceKey(sourceId, revision)));
     }
 
+    public Optional<SourceApprovalEntry> findByCompositeSourceId(String sourceId) {
+        int separator = sourceId == null ? -1 : sourceId.indexOf('@');
+        if (separator < 0) {
+            return Optional.empty();
+        }
+        return find(sourceId.substring(0, separator), sourceId.substring(separator + 1));
+    }
+
     private record SourceKey(String sourceId, String revision) {}
 }

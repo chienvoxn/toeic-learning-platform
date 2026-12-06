@@ -27,7 +27,12 @@ public class ContentProvenanceRepository {
             String licenseSpdx,
             String licenseTextSha256,
             String attribution,
-            OffsetDateTime approvedAt
+            OffsetDateTime approvedAt,
+            String name,
+            String url,
+            OffsetDateTime retrievedAt,
+            String attributionText,
+            boolean metadataRecorded
     ) {}
 
     private final JdbcTemplate jdbc;
@@ -120,7 +125,8 @@ public class ContentProvenanceRepository {
             String sql = """
                     SELECT p.resource_id, p.source_id AS prov_source_id, p.content_hash, p.reviewed_at,
                            s.source_id AS src_source_id, s.revision, s.kind, s.license_spdx,
-                           s.license_text_sha256, s.attribution, s.approved_at
+                           s.license_text_sha256, s.attribution, s.approved_at, s.name, s.url,
+                           s.retrieved_at, s.attribution_text, s.metadata_recorded
                     FROM content_provenance p
                     LEFT JOIN content_sources s ON s.source_id = p.source_id
                     WHERE p.resource_type = 'QUIZ' AND p.resource_id IN (%s)
@@ -154,7 +160,12 @@ public class ContentProvenanceRepository {
                 rs.getString("license_spdx"),
                 rs.getString("license_text_sha256"),
                 rs.getString("attribution"),
-                rs.getObject("approved_at", OffsetDateTime.class)
+                rs.getObject("approved_at", OffsetDateTime.class),
+                rs.getString("name"),
+                rs.getString("url"),
+                rs.getObject("retrieved_at", OffsetDateTime.class),
+                rs.getString("attribution_text"),
+                rs.getBoolean("metadata_recorded")
         );
     }
 }

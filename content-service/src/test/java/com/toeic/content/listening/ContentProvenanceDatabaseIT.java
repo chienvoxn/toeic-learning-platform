@@ -107,8 +107,8 @@ class ContentProvenanceDatabaseIT {
         UUID id = UUID.randomUUID();
         insertProvenance(id, source.sourceId());
 
-        for (String column : List.of("source_id", "name", "kind", "url", "revision", "retrieved_at",
-                "license_spdx", "license_text_sha256", "attribution", "approval_ref", "approved_at")) {
+        for (String column : List.of("source_id", "kind", "revision", "license_spdx", "license_text_sha256",
+                "attribution", "approval_ref", "approved_at", "metadata_recorded")) {
             assertSqlState(() -> jdbc.update(
                     "UPDATE content_sources SET " + column + " = NULL WHERE source_id = ?", source.sourceId()), "23502");
         }
