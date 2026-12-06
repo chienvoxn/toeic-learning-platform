@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   loadProtectedMedia,
   syncProtectedMediaUserKey,
+  acquireProtectedMediaRef,
+  releaseProtectedMediaRef,
   PROTECTED_MEDIA_ERROR_MESSAGE,
 } from '@/lib/protected-media';
 
@@ -63,6 +65,7 @@ export function useProtectedMediaUrl(
     }
 
     let cancelled = false;
+    let acquired = false;
     const controller = new AbortController();
 
     setUrl(null);
@@ -72,6 +75,8 @@ export function useProtectedMediaUrl(
     loadProtectedMedia(src, userKey, controller.signal)
       .then((objectUrl) => {
         if (cancelled || controller.signal.aborted) return;
+        acquireProtectedMediaRef(userKey, src);
+        acquired = true;
         setUrl(objectUrl);
         setStatus('ready');
         setError(undefined);
@@ -87,6 +92,9 @@ export function useProtectedMediaUrl(
     return () => {
       cancelled = true;
       controller.abort();
+      if (acquired) {
+        releaseProtectedMediaRef(userKey, src);
+      }
     };
   }, [src, userKey, enabled, scopeKey, errorMessage, retrySeq]);
 

@@ -206,8 +206,9 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
     ];
 
     for (const u of urls) {
-      const { result } = renderHook(() => useProtectedMediaUrl(u, { userKey: 'user-a' }));
+      const { result, unmount } = renderHook(() => useProtectedMediaUrl(u, { userKey: 'user-a' }));
       await waitFor(() => expect(result.current.status).toBe('ready'));
+      unmount();
     }
 
     expect(getProtectedMediaCacheStats().count).toBe(3);
@@ -516,5 +517,98 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(revokedUrls).toContain('blob:http://localhost/mock-1');
+  });
+
+  it('does NOT revoke Object URLs while mounted (refCount > 0), and revokes after unmount', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(new Blob(['1234']), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        })
+      )
+    );
+
+    const h1 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/ref-1/media/audio', { userKey: 'user-a' })
+    );
+    const h2 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/ref-2/media/audio', { userKey: 'user-a' })
+    );
+    const h3 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/ref-3/media/audio', { userKey: 'user-a' })
+    );
+    const h4 = renderHook(() =>
+      useProtectedMediaUrl('/ms/v1/attempts/att-1/questions/ref-4/media/audio', { userKey: 'user-a' })
+    );
+
+    await waitFor(() => expect(h1.result.current.status).toBe('ready'));
+    await waitFor(() => expect(h2.result.current.status).toBe('ready'));
+    await waitFor(() => expect(h3.result.current.status).toBe('ready'));
+    await waitFor(() => expect(h4.result.current.status).toBe('ready'));
+
+    expect(revokedUrls).not.toContain('blob:http://localhost/mock-1');
+
+    h1.unmount();
+    expect(revokedUrls).toContain('blob:http://localhost/mock-1');
+  });
+
+  it('QuizDetailPage lazy-loads AUTH media only when user clicks load button', async () => {
+    const qc = createTestQueryClient();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/reviews')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/media/audio')) {
+        return new Response(new Blob(['lazy-audio']), {
+          status: 200,
+          headers: { 'content-type': 'audio/mpeg' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          quiz: { id: 'pro-full', title: 'PRO Full', part: 1, premium: true, count: 1 },
+          access: 'FULL',
+          accessReason: null,
+          questions: [
+            {
+              id: 'q1',
+              prompt: 'Question 1',
+              choices: { A: 'a', B: 'b', C: 'c', D: 'd' },
+              audioUrl: '/ms/v1/contents/quizzes/pro-full/questions/q1/media/audio',
+              mediaAccess: 'AUTH',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/quizzes/pro-full']}>
+          <Routes>
+            <Route path="/quizzes/:id" element={<QuizDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Question 1')).toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/media/audio'))).toBe(false);
+
+    const loadBtn = screen.getByRole('button', { name: 'Tải & nghe âm thanh' });
+    fireEvent.click(loadBtn);
+
+    await waitFor(() => {
+      expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
+    });
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/media/audio')).length).toBe(1);
   });
 });

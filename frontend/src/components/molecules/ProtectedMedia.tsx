@@ -34,6 +34,7 @@ interface ProtectedAudioProps {
   scopeKey?: string | null;
   preload?: 'none' | 'metadata' | 'auto';
   className?: string;
+  lazy?: boolean;
 }
 
 export function ProtectedAudio({
@@ -43,22 +44,40 @@ export function ProtectedAudio({
   scopeKey,
   preload = 'metadata',
   className = 'w-full h-9',
+  lazy = false,
 }: ProtectedAudioProps) {
   const authUserKey = useSafeAuthUserKey();
   const effectiveUserKey = propUserKey !== undefined ? propUserKey : authUserKey;
   const isProtected = shouldUseProtectedMedia(src, mediaAccess);
   const [elementError, setElementError] = useState(false);
+  const [activated, setActivated] = useState(false);
 
   useEffect(() => {
     setElementError(false);
+    setActivated(false);
   }, [src]);
+
+  const shouldFetch = isProtected && (!lazy || activated);
 
   const media = useProtectedMediaUrl(src, {
     userKey: effectiveUserKey,
-    enabled: isProtected,
+    enabled: shouldFetch,
     scopeKey,
     errorMessage: 'Không tải được âm thanh.',
   });
+
+  if (isProtected && lazy && !activated) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setActivated(true)}
+      >
+        Tải &amp; nghe âm thanh
+      </Button>
+    );
+  }
 
   const handleRetry = () => {
     setElementError(false);
@@ -110,6 +129,7 @@ interface ProtectedImageProps {
   userKey?: string | null;
   scopeKey?: string | null;
   className?: string;
+  lazy?: boolean;
 }
 
 export function ProtectedImage({
@@ -119,22 +139,40 @@ export function ProtectedImage({
   userKey: propUserKey,
   scopeKey,
   className = 'max-h-64 object-contain',
+  lazy = false,
 }: ProtectedImageProps) {
   const authUserKey = useSafeAuthUserKey();
   const effectiveUserKey = propUserKey !== undefined ? propUserKey : authUserKey;
   const isProtected = shouldUseProtectedMedia(src, mediaAccess);
   const [elementError, setElementError] = useState(false);
+  const [activated, setActivated] = useState(false);
 
   useEffect(() => {
     setElementError(false);
+    setActivated(false);
   }, [src]);
+
+  const shouldFetch = isProtected && (!lazy || activated);
 
   const media = useProtectedMediaUrl(src, {
     userKey: effectiveUserKey,
-    enabled: isProtected,
+    enabled: shouldFetch,
     scopeKey,
     errorMessage: 'Không tải được hình ảnh.',
   });
+
+  if (isProtected && lazy && !activated) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setActivated(true)}
+      >
+        Tải &amp; xem hình ảnh
+      </Button>
+    );
+  }
 
   const handleRetry = () => {
     setElementError(false);

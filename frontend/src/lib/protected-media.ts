@@ -13,6 +13,7 @@ interface CacheEntry {
   src: string;
   objectUrl: string;
   sizeBytes: number;
+  refCount: number;
 }
 
 interface QueueItem {
@@ -64,17 +65,14 @@ function evictEntry(entry: CacheEntry): void {
 }
 
 function ensureLruCapacity(incomingBytes: number): void {
-  while (
-    lruCache.size > 0 &&
-    (lruCache.size >= MEDIA_LRU_MAX_ENTRIES || lruTotalBytes + incomingBytes > MEDIA_LRU_MAX_BYTES)
-  ) {
-    const oldestKey = lruCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldest = lruCache.get(oldestKey);
-    if (oldest) {
-      evictEntry(oldest);
-    } else {
-      lruCache.delete(oldestKey);
+  for (const [key, entry] of lruCache.entries()) {
+    const overCount = lruCache.size + (incomingBytes > 0 ? 1 : 0) > MEDIA_LRU_MAX_ENTRIES;
+    const overBytes = lruTotalBytes + incomingBytes > MEDIA_LRU_MAX_BYTES;
+    if (!overCount && !overBytes) break;
+    if (entry.refCount <= 0) {
+      evictEntry(entry);
+    } else if (!lruCache.has(key)) {
+      lruCache.delete(key);
     }
   }
 }
@@ -102,6 +100,31 @@ export function clearProtectedMediaCache(): void {
   }
   lruCache.clear();
   lruTotalBytes = 0;
+}
+
+export function acquireProtectedMediaRef(
+  userKey: string | null | undefined,
+  src: string
+): void {
+  const normalized = userKey ? String(userKey) : 'anonymous';
+  const entry = lruCache.get(makeCacheKey(normalized, src));
+  if (entry) {
+    entry.refCount += 1;
+  }
+}
+
+export function releaseProtectedMediaRef(
+  userKey: string | null | undefined,
+  src: string
+): void {
+  const normalized = userKey ? String(userKey) : 'anonymous';
+  const entry = lruCache.get(makeCacheKey(normalized, src));
+  if (entry) {
+    entry.refCount = Math.max(0, entry.refCount - 1);
+    if (entry.refCount === 0) {
+      ensureLruCapacity(0);
+    }
+  }
 }
 
 export function evictProtectedMediaEntry(
@@ -303,6 +326,7 @@ export async function loadProtectedMedia(
         src,
         objectUrl,
         sizeBytes: blob.size,
+        refCount: 0,
       });
       lruTotalBytes += blob.size;
 

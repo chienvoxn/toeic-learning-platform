@@ -486,7 +486,7 @@ export function AdminQuizzesPage() {
                               <span className="text-[11px] font-bold text-foreground block">
                                 Tệp âm thanh đính kèm:
                               </span>
-                              <ProtectedAudio src={q.audioUrl} preload="none" className="w-full h-9" />
+                              <ProtectedAudio src={q.audioUrl} preload="none" className="w-full h-9" lazy />
                             </div>
                           )}
 
@@ -501,6 +501,7 @@ export function AdminQuizzesPage() {
                                   src={q.imageUrl}
                                   alt={`Hình minh họa câu ${idx + 1}`}
                                   className="max-h-48 w-auto object-contain"
+                                  lazy
                                 />
                               )}
                             </div>

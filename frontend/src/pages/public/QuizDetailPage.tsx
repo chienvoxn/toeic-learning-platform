@@ -326,7 +326,7 @@ export function QuizDetailPage() {
                   </div>
                   {q.audioUrl && (
                     <div className="sm:pl-10">
-                      <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={quiz.id} className="w-full h-9" />
+                      <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={quiz.id} className="w-full h-9" lazy />
                     </div>
                   )}
                   {q.imageUrl && (
@@ -337,6 +337,7 @@ export function QuizDetailPage() {
                         mediaAccess={q.mediaAccess}
                         scopeKey={quiz.id}
                         className="max-h-48 object-contain rounded-sm border border-border/40"
+                        lazy
                       />
                     </div>
                   )}

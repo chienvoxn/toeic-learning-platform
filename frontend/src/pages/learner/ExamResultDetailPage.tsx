@@ -371,7 +371,7 @@ export function ExamResultDetailPage() {
                         <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                           <Headphones className="h-3.5 w-3.5" /> Nghe lại audio câu hỏi
                         </span>
-                        <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={attemptId} className="w-full h-9" />
+                        <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={attemptId} className="w-full h-9" lazy />
                       </div>
                     )}
 
@@ -383,6 +383,7 @@ export function ExamResultDetailPage() {
                           mediaAccess={q.mediaAccess}
                           scopeKey={attemptId}
                           className="max-h-64 object-contain rounded-sm"
+                          lazy
                         />
                       </div>
                     )}
