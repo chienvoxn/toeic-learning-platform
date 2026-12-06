@@ -1,15 +1,19 @@
 import copy
 import contextlib
+from datetime import datetime, timedelta, timezone
 import io
 import importlib.util
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import compose
 
@@ -227,6 +231,163 @@ class SafetyTests(unittest.TestCase):
             self.assertIn("E2E config-check: PASS", result.stdout)
             self.assertNotIn("CANARY-", combined)
             self.assertIn('"project": "toeic-e2e"', result.stdout)
+
+    def test_load_ignores_stale_or_missing_registry_in_e2e_env_and_uses_repo_file(self):
+        expected_registry = json.dumps(
+            json.loads((compose.ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json").read_text(
+                encoding="utf-8")),
+            separators=(",", ":"),
+        )
+        stale_registry = '{"entries":[{"sourceId":"synthetic-demo","revision":"1.0.0","legacy":true}]}'
+        base_values = {
+            **compose.FIXED,
+            "ALLOW_DEMO_PLAN_CHANGE": "true",
+            **{key: f"{index:064x}" for index, key in enumerate(compose.SECRET_KEYS, start=1)},
+        }
+        cases = (
+            ("stale_value", {**base_values, "IMPORT_SYNTHETIC_REGISTRY_JSON": stale_registry}),
+            ("missing_key", {k: v for k, v in base_values.items() if k != "IMPORT_SYNTHETIC_REGISTRY_JSON"}),
+        )
+        for label, env_values in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                external = Path(directory).resolve()
+                (external / "e2e.env").write_text(
+                    "".join(f"{key}={value}\n" for key, value in env_values.items()),
+                    encoding="utf-8",
+                )
+                (external / "accounts.json").write_text("[]\n", encoding="utf-8")
+                stack = compose.Stack(external, False)
+                stack.load()
+                self.assertEqual(stack.env["IMPORT_SYNTHETIC_REGISTRY_JSON"], expected_registry)
+                self.assertEqual(stack.env["IMPORT_SYNTHETIC_REGISTRY_JSON"], compose._SYNTHETIC_REGISTRY_JSON)
+                self.assertNotEqual(stack.env["IMPORT_SYNTHETIC_REGISTRY_JSON"], stale_registry)
+
+        env = {**compose.FIXED, "YOUTUBE_API_KEY": ""}
+        drifted = model()
+        drifted["services"]["content-service"]["environment"]["IMPORT_SYNTHETIC_REGISTRY_JSON"] = stale_registry
+        with self.assertRaisesRegex(compose.Rejected, r"^Wrong effective IMPORT_SYNTHETIC_REGISTRY_JSON\.$"):
+            compose.validate_config(drifted, env)
+
+    def test_load_still_rejects_invalid_other_fixed_or_secret_keys_in_e2e_env(self):
+        base_values = {
+            **compose.FIXED,
+            "ALLOW_DEMO_PLAN_CHANGE": "true",
+            **{key: f"{index:064x}" for index, key in enumerate(compose.SECRET_KEYS, start=1)},
+        }
+        other_fixed_keys = [key for key in compose.FIXED if key != "IMPORT_SYNTHETIC_REGISTRY_JSON"]
+        self.assertTrue(other_fixed_keys)
+
+        for key in other_fixed_keys:
+            for label, mutated in (
+                (f"wrong_{key}", {**base_values, key: "tampered"}),
+                (f"missing_{key}", {k: v for k, v in base_values.items() if k != key}),
+            ):
+                with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                    external = Path(directory).resolve()
+                    (external / "e2e.env").write_text(
+                        "".join(f"{k}={v}\n" for k, v in mutated.items()),
+                        encoding="utf-8",
+                    )
+                    (external / "accounts.json").write_text("[]\n", encoding="utf-8")
+                    stack = compose.Stack(external, False)
+                    with self.assertRaisesRegex(compose.Rejected, r"^Invalid e2e\.env\.$"):
+                        stack.load()
+
+        with self.subTest(case="bad_secret"), tempfile.TemporaryDirectory() as directory:
+            external = Path(directory).resolve()
+            bad_secret = {**base_values, compose.SECRET_KEYS[0]: "not-64-hex"}
+            (external / "e2e.env").write_text(
+                "".join(f"{k}={v}\n" for k, v in bad_secret.items()),
+                encoding="utf-8",
+            )
+            (external / "accounts.json").write_text("[]\n", encoding="utf-8")
+            with self.assertRaisesRegex(compose.Rejected, r"^Invalid e2e\.env\.$"):
+                compose.Stack(external, False).load()
+
+        with self.subTest(case="duplicate_registry_key"), tempfile.TemporaryDirectory() as directory:
+            external = Path(directory).resolve()
+            lines = [f"{k}={v}\n" for k, v in base_values.items()]
+            lines.append("IMPORT_SYNTHETIC_REGISTRY_JSON={\"entries\":[]}\n")
+            (external / "e2e.env").write_text("".join(lines), encoding="utf-8")
+            (external / "accounts.json").write_text("[]\n", encoding="utf-8")
+            with self.assertRaisesRegex(compose.Rejected, r"Unexpected or duplicate variable in e2e\.env\."):
+                compose.Stack(external, False).load()
+
+    def test_synthetic_registry_file_matches_backend_loader_schema_and_metadata_a(self):
+        registry_path = compose.ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json"
+
+        def no_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                self.assertNotIn(key, result, f"Duplicate JSON key: {key}")
+                result[key] = value
+            return result
+
+        data = json.loads(registry_path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicate_keys)
+        self.assertEqual(set(data.keys()), {"entries"})
+        entries = data["entries"]
+        self.assertIsInstance(entries, list)
+        self.assertGreaterEqual(len(entries), 1)
+
+        allowed_fields = {
+            "sourceId", "revision", "kind", "licenseSpdx", "licenseTextSha256",
+            "attributionRequired", "allowedResourceKinds", "thirdPartyPolicy",
+            "approvalRef", "approvedAt", "name", "url", "retrievedAt", "attributionText",
+        }
+        seen_keys = set()
+        for entry in entries:
+            self.assertIsInstance(entry, dict)
+            self.assertTrue(set(entry.keys()).issubset(allowed_fields))
+            self.assertEqual(entry["kind"], "SYNTHETIC_TEST")
+            self.assertNotIn("@", entry["sourceId"])
+            self.assertNotIn("@", entry["revision"])
+            key = f"{entry['sourceId']}@{entry['revision']}"
+            self.assertNotIn(key, seen_keys)
+            seen_keys.add(key)
+            self.assertRegex(entry["licenseTextSha256"], r"^[0-9a-fA-F]{64}$")
+            self.assertIsInstance(entry["attributionRequired"], bool)
+            self.assertTrue(entry["allowedResourceKinds"])
+
+        demo = next(e for e in entries if e["sourceId"] == "synthetic-demo" and e["revision"] == "1.0.0")
+        # Immutable / existing fields must remain unchanged per spec
+        self.assertEqual(demo["kind"], "SYNTHETIC_TEST")
+        self.assertEqual(demo["licenseSpdx"], "CC0-1.0")
+        self.assertEqual(demo["licenseTextSha256"],
+                         "878114746a10a5d6c2c38f865b293b37d6b1807564a17b846d3d018312345678")
+        self.assertFalse(demo["attributionRequired"])
+        self.assertEqual(demo["allowedResourceKinds"], ["EXAM"])
+        self.assertEqual(demo["thirdPartyPolicy"], "DENY")
+        self.assertEqual(demo["approvalRef"], "E2E-SYNTHETIC-DEMO")
+        self.assertEqual(demo["approvedAt"], "2026-01-01T00:00:00Z")
+
+        # Metadata-A fields
+        self.assertEqual(demo["name"], "Synthetic E2E Demo Dataset")
+        self.assertEqual(demo["url"], "https://example.com/synthetic-demo")
+        self.assertEqual(demo["retrievedAt"], "2025-12-20T03:00:00Z")
+        self.assertEqual(demo["attributionText"], "Synthetic E2E fixture (CC0-1.0) - khong phai du lieu that")
+
+        # Backend SourceApprovalRegistryLoader field constraints
+        for field, max_len in (("name", 200), ("url", 2048), ("attributionText", 2000)):
+            val = demo[field]
+            self.assertTrue(isinstance(val, str) and val.strip())
+            self.assertLessEqual(len(val), max_len)
+            self.assertFalse(any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in val))
+
+        parsed_url = urlsplit(demo["url"])
+        self.assertIn(parsed_url.scheme.lower(), ("http", "https"))
+        self.assertTrue(parsed_url.hostname)
+        self.assertIsNone(parsed_url.username)
+        self.assertIsNone(parsed_url.password)
+
+        approved_at = datetime.fromisoformat(demo["approvedAt"].replace("Z", "+00:00"))
+        retrieved_at = datetime.fromisoformat(demo["retrievedAt"].replace("Z", "+00:00"))
+        self.assertLessEqual(retrieved_at, datetime.now(timezone.utc) + timedelta(minutes=5))
+        self.assertNotEqual(retrieved_at, approved_at)
+
+        compact = json.dumps(data, separators=(",", ":"))
+        self.assertNotIn("\n", compact)
+        self.assertNotIn("\r", compact)
+        self.assertEqual(compose._SYNTHETIC_REGISTRY_JSON, compact)
 
 
 if __name__ == "__main__":

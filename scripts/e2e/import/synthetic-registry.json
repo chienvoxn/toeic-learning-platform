@@ -10,7 +10,11 @@
       "allowedResourceKinds": ["EXAM"],
       "thirdPartyPolicy": "DENY",
       "approvalRef": "E2E-SYNTHETIC-DEMO",
-      "approvedAt": "2026-01-01T00:00:00Z"
+      "approvedAt": "2026-01-01T00:00:00Z",
+      "name": "Synthetic E2E Demo Dataset",
+      "url": "https://example.com/synthetic-demo",
+      "retrievedAt": "2025-12-20T03:00:00Z",
+      "attributionText": "Synthetic E2E fixture (CC0-1.0) - khong phai du lieu that"
     }
   ]
 }
