@@ -76,7 +76,7 @@ class QuizMediaWriteDatabaseIT {
         var tokens = new TokenService("quiz-media-write-fixture-jwt-secret-0123456789", json);
         var controller = new QuizController(mock(QuizRepo.class), mock(QuizQuestionRepo.class),
                 new IdentityClient(tokens), mock(QuizWriter.class), mock(ContentProvenanceRepository.class),
-                links, new QuizMediaUpload(registry, manager), null, "fixture-service-key", mediaDir.toString());
+                links, new QuizMediaUpload(registry, manager), null, null, "fixture-service-key", mediaDir.toString());
         var mvc = MockMvcBuilders.standaloneSetup(controller).build();
         String bearer = "Bearer " + tokens.issue(owner, "TEACHER");
         String endpoint = "/ms/v1/contents/media/upload";

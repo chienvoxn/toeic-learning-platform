@@ -35,8 +35,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -57,6 +60,17 @@ public class QuizController {
     private final QuizMediaLinks mediaLinks;
     private final QuizMediaUpload mediaUpload;
     private final MembershipClient membershipClient;
+    private final TransactionTemplate readTx;
+
+    private static TransactionTemplate createReadTx(PlatformTransactionManager transactionManager) {
+        if (transactionManager == null) {
+            return null;
+        }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setReadOnly(true);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        return tx;
+    }
 
     @ExceptionHandler(QuizMediaLinks.InvalidReference.class)
     ResponseEntity<Map<String, String>> invalidMediaReference() {
@@ -75,6 +89,7 @@ public class QuizController {
                    QuizWriter quizWriter, ContentProvenanceRepository provenance,
                    QuizMediaLinks mediaLinks, QuizMediaUpload mediaUpload,
                    MembershipClient membershipClient,
+                   PlatformTransactionManager transactionManager,
                    @Value("${services.internal-key}") String internalKey,
                    @Value("${media.storage.dir:/var/toeic/media}") String mediaStoragePath) {
         this.quizzes = quizzes;
@@ -85,6 +100,7 @@ public class QuizController {
         this.mediaLinks = mediaLinks;
         this.mediaUpload = mediaUpload;
         this.membershipClient = membershipClient;
+        this.readTx = createReadTx(transactionManager);
         this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
         this.mediaStorageDir = Paths.get(mediaStoragePath).toAbsolutePath().normalize();
         try {
@@ -221,13 +237,12 @@ public class QuizController {
     }
 
     @GetMapping("/quizzes/{id}")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public QuizDetail detail(
             @PathVariable UUID id,
             @RequestHeader(value = "Authorization", required = false) String bearer) {
-        Quiz quiz = published(id);
+        Quiz quiz = readTx.execute(status -> published(id));
         if (!quiz.premium) {
-            var rows = questions.findInQuizOrder(id);
+            var rows = readTx.execute(status -> questions.findInQuizOrder(id));
             return new QuizDetail(
                     publicView(quiz, rows.size()),
                     "FULL",
@@ -236,7 +251,7 @@ public class QuizController {
         }
         TokenService.Actor actor = optionalActor(bearer);
         if (actor == null) {
-            long count = questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L);
+            long count = readTx.execute(status -> questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L));
             return new QuizDetail(publicView(quiz, count), "METADATA_ONLY", "LOGIN_REQUIRED", List.of());
         }
         EntitlementStatus entitlement = membershipClient.checkEntitlement(actor.userId());
@@ -244,10 +259,10 @@ public class QuizController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "ENTITLEMENT_UNAVAILABLE");
         }
         if (entitlement == EntitlementStatus.NOT_PRO) {
-            long count = questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L);
+            long count = readTx.execute(status -> questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L));
             return new QuizDetail(publicView(quiz, count), "METADATA_ONLY", "PREMIUM_REQUIRED", List.of());
         }
-        var rows = questions.findInQuizOrder(id);
+        var rows = readTx.execute(status -> questions.findInQuizOrder(id));
         return new QuizDetail(
                 publicView(quiz, rows.size()),
                 "FULL",

@@ -70,6 +70,7 @@ class MediaUploadMultipartLimitTest {
                 mock(QuizMediaLinks.class),
                 new QuizMediaUpload(registry, transactionManager),
                 null,
+                null,
                 "wave8d-plus-internal-key",
                 tempDir.toString()
         );
