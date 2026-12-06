@@ -209,7 +209,7 @@ jobs:
           verify_report SourceMetadataPolicyIT 14
           verify_report ImportJobsDatabaseIT 24
           verify_report ExamImportServiceIT 13
-          verify_report LegacyMediaVerifierDatabaseIT 12
+          verify_report LegacyMediaVerifierDatabaseIT 13
 
   interaction-listening-integration:
     name: Interaction Listening Integration Tests

@@ -129,6 +129,7 @@ public class LegacyMediaVerifierService {
         // Priority 3: Existing QUARANTINED legacy files (re-checked for repair when budget remains)
         List<String> priority1NewReferenced = new ArrayList<>();
         List<String> priority1LinkSync = new ArrayList<>();
+        Map<String, List<QuestionMediaReference>> matchingRefsForLinkSync = new java.util.HashMap<>();
         List<String> priority2Unreferenced = new ArrayList<>();
         List<String> priority3QuarantinedRecheck = new ArrayList<>();
 
@@ -150,9 +151,24 @@ public class LegacyMediaVerifierService {
             } else if (!existing.legacy()) {
                 skippedNonLegacyCount++;
             } else if (existing.status() == QuizMediaStatus.READY) {
-                if (!allRolesMatch(existing.kind(), entry.getValue())) {
-                    priority1NewReferenced.add(fileName);
-                } else if (hasLinkDrift(existing, entry.getValue(), activeSlotsByMediaId)) {
+                // Never demote/re-inspect an already-READY legacy file on mismatched question roles;
+                // sync only references whose role matches existing.kind() and count mismatched ones.
+                List<QuestionMediaReference> matchingRefs = new ArrayList<>();
+                int mismatchedCount = 0;
+                for (QuestionMediaReference ref : entry.getValue()) {
+                    if (ref.role() == existing.kind()) {
+                        matchingRefs.add(ref);
+                    } else {
+                        mismatchedCount++;
+                    }
+                }
+                if (mismatchedCount > 0) {
+                    unsafeReferenceCount += mismatchedCount;
+                    log.warn("Ignored {} mismatched-role reference(s) for READY legacy media {}",
+                            mismatchedCount, fileName);
+                }
+                matchingRefsForLinkSync.put(fileName, matchingRefs);
+                if (hasLinkDrift(existing, matchingRefs, activeSlotsByMediaId)) {
                     priority1LinkSync.add(fileName);
                 } else {
                     unchangedCount++;
@@ -236,7 +252,7 @@ public class LegacyMediaVerifierService {
                 break;
             }
             QuizMediaRecord existing = existingByFile.get(fileName);
-            List<QuestionMediaReference> refs = refsByFile.getOrDefault(fileName, List.of());
+            List<QuestionMediaReference> refs = matchingRefsForLinkSync.getOrDefault(fileName, List.of());
             // Re-check against in-memory slots in case Priority 1a already retired the stale slot
             if (!hasLinkDrift(existing, refs, activeSlotsByMediaId)) {
                 pendingPrimaryProcessed++;
@@ -346,18 +362,6 @@ public class LegacyMediaVerifierService {
             return true;
         }
         return processedCount > 0 && !clock.instant().isBefore(deadline);
-    }
-
-    private static boolean allRolesMatch(QuizMediaKind expectedKind, List<QuestionMediaReference> refs) {
-        if (expectedKind == null) {
-            return false;
-        }
-        for (QuestionMediaReference ref : refs) {
-            if (ref.role() != expectedKind) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static boolean hasLinkDrift(

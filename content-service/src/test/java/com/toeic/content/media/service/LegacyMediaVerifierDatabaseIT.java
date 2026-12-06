@@ -788,6 +788,66 @@ class LegacyMediaVerifierDatabaseIT {
         assertThat(run6.linksCreatedCount()).isZero();
     }
 
+    @Test
+    void mismatchedRoleReferenceDoesNotDemoteReadyLegacyMediaOrCreateInvalidLink(@TempDir Path mediaDir)
+            throws Exception {
+        SchemaEnv env = newMigratedSchema();
+        Files.write(mediaDir.resolve("a.mp3"), validMp3(16));
+
+        UUID quizId = UUID.randomUUID();
+        insertQuiz(env.jdbc(), quizId, "Role Mismatch Quiz", 1, false, true);
+        UUID q1 = UUID.randomUUID();
+        UUID q2 = UUID.randomUUID();
+        UUID q3 = UUID.randomUUID();
+        insertQuestion(env.jdbc(), q1, quizId, 1, "/ms/v1/contents/media/a.mp3", null);
+
+        LegacyMediaVerifierService verifier1 = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 100, Duration.ofSeconds(30), Clock.systemUTC());
+        LegacyVerificationResult run1 = verifier1.verify();
+        assertThat(run1.markedReadyCount()).isEqualTo(1);
+        assertThat(run1.linksCreatedCount()).isEqualTo(1);
+        assertThat(run1.unsafeReferenceCount()).isZero();
+
+        // Author erroneously places a.mp3 (AUDIO) into Q2's image_url (IMAGE) and service restarts
+        insertQuestion(env.jdbc(), q2, quizId, 2, null, "/ms/v1/contents/media/a.mp3");
+
+        LegacyMediaVerifierService verifier2 = new LegacyMediaVerifierService(
+                env.repository(), mediaDir, MediaValidators.Limits.defaults(), 100, Duration.ofSeconds(30), Clock.systemUTC());
+        LegacyVerificationResult run2 = verifier2.verify();
+        assertThat(run2.markedQuarantinedCount()).isZero();
+        assertThat(run2.processedCount()).isZero();
+        assertThat(run2.linksCreatedCount()).isZero();
+        assertThat(run2.unsafeReferenceCount()).isEqualTo(1);
+
+        QuizMediaRecord mediaA = env.repository().findAllQuizMediaByFileName().get("a.mp3");
+        assertThat(mediaA.status()).isEqualTo(QuizMediaStatus.READY);
+        assertThat(mediaA.kind()).isEqualTo(QuizMediaKind.AUDIO);
+        var activeLinksAfterRun2 = env.repository().findActiveLinksByMediaId(mediaA.mediaId());
+        assertThat(activeLinksAfterRun2).hasSize(1);
+        assertThat(activeLinksAfterRun2.get(0).questionId()).isEqualTo(q1);
+        assertThat(activeLinksAfterRun2.get(0).role()).isEqualTo(QuizMediaKind.AUDIO);
+
+        // Adding a valid AUDIO reference on Q3 while Q2's mismatched IMAGE reference remains:
+        // only Q3's AUDIO link is created, Q2 gets no link, a.mp3 stays READY
+        insertQuestion(env.jdbc(), q3, quizId, 3, "/ms/v1/contents/media/a.mp3", null);
+        LegacyVerificationResult run3 = verifier2.verify();
+        assertThat(run3.markedQuarantinedCount()).isZero();
+        assertThat(run3.linksCreatedCount()).isEqualTo(1);
+        assertThat(run3.unsafeReferenceCount()).isEqualTo(1);
+
+        assertThat(env.repository().findAllQuizMediaByFileName().get("a.mp3").status())
+                .isEqualTo(QuizMediaStatus.READY);
+        assertThat(env.repository().findActiveLinksByMediaId(mediaA.mediaId()))
+                .extracting(l -> l.questionId() + ":" + l.role())
+                .containsExactlyInAnyOrder(q1 + ":AUDIO", q3 + ":AUDIO");
+
+        // Subsequent pass is idempotent (no re-processing)
+        LegacyVerificationResult run4 = verifier2.verify();
+        assertThat(run4.processedCount()).isZero();
+        assertThat(run4.linksCreatedCount()).isZero();
+        assertThat(run4.unsafeReferenceCount()).isEqualTo(1);
+    }
+
     private static void insertQuiz(JdbcTemplate jdbc, UUID quizId, String title, int part, boolean premium, boolean published) {
         jdbc.update("""
                 INSERT INTO toeic_quizzes (quiz_id, title, part, premium, published)
