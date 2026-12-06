@@ -59,7 +59,7 @@ export function ProtectedAudio({
 
   const shouldFetch = isProtected && (!lazy || activated);
 
-  const media = useProtectedMediaUrl(src, {
+  const media = useProtectedMediaUrl(isProtected && lazy && !activated ? null : src, {
     userKey: effectiveUserKey,
     enabled: shouldFetch,
     scopeKey,
@@ -154,7 +154,7 @@ export function ProtectedImage({
 
   const shouldFetch = isProtected && (!lazy || activated);
 
-  const media = useProtectedMediaUrl(src, {
+  const media = useProtectedMediaUrl(isProtected && lazy && !activated ? null : src, {
     userKey: effectiveUserKey,
     enabled: shouldFetch,
     scopeKey,
