@@ -226,7 +226,8 @@ def validate_config(config, env):
             require(service.get("image", f"{PROJECT}-{name}") == f"{PROJECT}-{name}",
                     f"Wrong build image for {name}.")
     content = services["content-service"]["environment"]
-    for key in ("LISTENING_ENABLED", "LISTENING_YOUTUBE_ENABLED", "YOUTUBE_API_KEY"):
+    for key in ("LISTENING_ENABLED", "LISTENING_YOUTUBE_ENABLED", "YOUTUBE_API_KEY",
+                "IMPORT_SYNTHETIC_REGISTRY_JSON"):
         require(content.get(key) == env[key], f"Wrong effective {key}.")
     return {"project": PROJECT, "gateway": GATEWAY, "rabbitUiPort": 15673, "gatewayImage": IMAGE,
             "listening": content["LISTENING_ENABLED"],
@@ -318,12 +319,14 @@ class Stack:
             require(key in (*SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE") and key not in values,
                     "Unexpected or duplicate variable in e2e.env.")
             values[key] = value
-        require(all(values.get(key) == value for key, value in FIXED.items()) and
+        require(all(key == "IMPORT_SYNTHETIC_REGISTRY_JSON" or values.get(key) == value
+                    for key, value in FIXED.items()) and
                 all(re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")) for key in SECRET_KEYS),
                 "Invalid e2e.env.")
         self.secrets = [values[key] for key in SECRET_KEYS]
         require(values.get("ALLOW_DEMO_PLAN_CHANGE", "true") == "true", "Invalid E2E demo plan flag.")
-        self.env.update(values, YOUTUBE_API_KEY="", ALLOW_DEMO_PLAN_CHANGE="true")
+        self.env.update(values, YOUTUBE_API_KEY="", ALLOW_DEMO_PLAN_CHANGE="true",
+                        IMPORT_SYNTHETIC_REGISTRY_JSON=_SYNTHETIC_REGISTRY_JSON)
         require(self.accounts.is_file() and self.accounts.resolve() == self.accounts,
                 "Missing fixed accounts.json.")
         self.secrets.extend(account["password"]

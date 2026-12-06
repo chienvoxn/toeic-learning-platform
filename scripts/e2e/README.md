@@ -24,6 +24,8 @@ Chỉ chạy init lần đầu. Trên Windows, e2e.env và accounts.json nằm t
 %LOCALAPPDATA%\toeic-e2e. Trên POSIX, chúng nằm trong ~/.toeic-e2e.
 Giữ e2e.env cùng các volume đã khởi tạo. accounts.json tích lũy các tài khoản
 qua từng lần seed. Dùng check-accounts để kiểm tra đăng nhập lại cho các tài khoản cũ và mới.
+Riêng IMPORT_SYNTHETIC_REGISTRY_JSON luôn được lấy từ scripts/e2e/import/synthetic-registry.json
+trong repo (giá trị cũ trong e2e.env nếu có sẽ bị bỏ qua, không cần sửa tay e2e.env).
 
 Chỉ dùng wrapper để vận hành Compose cho E2E. Dùng stop để giữ dữ liệu.
 Tuyệt đối tránh docker compose down -v. Lần up -d tiếp theo dùng lại volume.
