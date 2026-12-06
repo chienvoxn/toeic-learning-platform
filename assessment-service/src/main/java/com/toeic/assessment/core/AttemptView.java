@@ -1,5 +1,6 @@
 package com.toeic.assessment.core;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,11 @@ public record AttemptView(
             String imageUrl,
             UUID groupId
     ) {
+        @JsonProperty("mediaAccess")
+        public String mediaAccess() {
+            return audioUrl != null || imageUrl != null ? "AUTH" : null;
+        }
+
         public Question(
                 UUID id,
                 Integer position,

@@ -1,4 +1,6 @@
 package com.toeic.assessment.adapters.http;
+import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
@@ -42,5 +44,32 @@ import tools.jackson.databind.JsonNode;
   }
   if(qs.isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Empty quiz");return new Snapshot(quizId,body.path("quiz").path("premium").asBoolean(),qs);
  }
+ public MediaResponse openMedia(String fileName, String method, String range, String ifRange) throws IOException {
+  URI uri = org.springframework.web.util.UriComponentsBuilder.fromUriString(content)
+          .pathSegment("ms", "v1", "contents", "quizzes", "internal", "media", fileName)
+          .build().encode().toUri();
+  var connection = (HttpURLConnection) uri.toURL().openConnection();
+  try {
+   connection.setInstanceFollowRedirects(false);
+   connection.setConnectTimeout(2_000);
+   connection.setReadTimeout(3_000);
+   connection.setRequestMethod(method);
+   connection.setRequestProperty("X-Service-Key", key);
+   if (range != null) connection.setRequestProperty("Range", range);
+   if (ifRange != null) connection.setRequestProperty("If-Range", ifRange);
+   return new MediaResponse(connection, connection.getResponseCode());
+  } catch (IOException | RuntimeException failure) {
+   connection.disconnect();
+   throw failure;
+  }
+ }
+
+ public record MediaResponse(HttpURLConnection connection, int status) implements AutoCloseable {
+  @Override
+  public void close() {
+   connection.disconnect();
+  }
+ }
+
  public Entitlement entitlement(UUID user){JsonNode body=request(membership+"/api/v1/memberships/internal/"+user);return new Entitlement(body.path("planCode").asText("FREE"),body.path("maxPracticePerDay").asInt(10));}
 }

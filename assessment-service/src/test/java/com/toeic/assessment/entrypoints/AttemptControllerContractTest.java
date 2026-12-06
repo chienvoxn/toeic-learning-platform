@@ -1,5 +1,6 @@
 package com.toeic.assessment.entrypoints;
 
+import com.toeic.assessment.adapters.http.QuizClient;
 import com.toeic.assessment.core.AttemptApplicationService;
 import com.toeic.assessment.core.AttemptView;
 import java.time.OffsetDateTime;
@@ -8,14 +9,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,7 +32,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AttemptControllerContractTest {
     private final ObjectMapper json = new ObjectMapper();
     private final AttemptApplicationService application = mock(AttemptApplicationService.class);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AttemptController(application)).build();
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AttemptController(application, mock(QuizClient.class))).build();
+
+    @Test
+    void attemptMediaRequiresAuthentication() throws Exception {
+        when(application.mediaFile(isNull(),
+                any(), any(),
+                eq("audio")))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED));
+        mvc.perform(get("/ms/v1/attempts/{id}/questions/{questionId}/media/audio",
+                        UUID.randomUUID(), UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void serializedHttpResponsesHideCorrectChoiceInProgressAndExposeItWhenGraded() throws Exception {

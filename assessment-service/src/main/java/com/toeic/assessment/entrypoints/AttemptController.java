@@ -1,6 +1,12 @@
 package com.toeic.assessment.entrypoints;
 
+import com.toeic.assessment.adapters.http.QuizClient;
 import com.toeic.assessment.core.AttemptApplicationService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.server.ResponseStatusException;
 import com.toeic.assessment.core.AttemptView;
 
 import jakarta.validation.Valid;
@@ -22,7 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
 class AttemptController {
     private final AttemptApplicationService application;
 
-    AttemptController(AttemptApplicationService application) {
+    private final QuizClient quizzes;
+
+    AttemptController(AttemptApplicationService application, QuizClient quizzes) {
+        this.quizzes = quizzes;
         this.application = application;
     }
 
@@ -51,6 +60,60 @@ class AttemptController {
             @PathVariable UUID id
     ) {
         return application.get(bearer, id);
+    }
+
+    @GetMapping("/{id}/questions/{questionId}/media/{role}")
+    void media(
+            @RequestHeader(value = "Authorization", required = false) String bearer,
+            @PathVariable UUID id,
+            @PathVariable UUID questionId,
+            @PathVariable String role,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws IOException {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        String file;
+        try {
+            file = application.mediaFile(bearer, id, questionId, role);
+        } catch (ResponseStatusException failure) {
+            response.setStatus(failure.getStatusCode().value());
+            return;
+        }
+        boolean head = "HEAD".equals(request.getMethod());
+        try (var media = quizzes.openMedia(file, head ? "HEAD" : "GET",
+                request.getHeader(HttpHeaders.RANGE), request.getHeader(HttpHeaders.IF_RANGE))) {
+            int status = media.status();
+            if (status != 200 && status != 206 && status != 416) {
+                unavailable(response, head);
+                return;
+            }
+
+            response.setStatus(status);
+            for (String header : List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.CONTENT_LENGTH,
+                    HttpHeaders.CONTENT_RANGE, HttpHeaders.ACCEPT_RANGES, HttpHeaders.ETAG)) {
+                String value = media.connection().getHeaderField(header);
+                if (value != null) response.setHeader(header, value);
+            }
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "inline");
+            if (!head && status != 416) {
+                try (var body = media.connection().getInputStream()) {
+                    body.transferTo(response.getOutputStream());
+                }
+            }
+        } catch (IOException | IllegalArgumentException failure) {
+            if (response.isCommitted()) throw new IOException("Attempt media stream interrupted");
+            unavailable(response, head);
+        }
+    }
+
+    private static void unavailable(HttpServletResponse response, boolean head) throws IOException {
+        response.reset();
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setContentType("application/json");
+        if (!head) response.getWriter().write("{\"code\":\"MEDIA_UNAVAILABLE\"}");
     }
 
     @PutMapping("/{id}/answers/{questionId}")

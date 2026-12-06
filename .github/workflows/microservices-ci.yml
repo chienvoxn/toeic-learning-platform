@@ -395,7 +395,12 @@ jobs:
           TOEIC_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/flyway_test
           TOEIC_TEST_DB_USER: test
           TOEIC_TEST_DB_PASSWORD: test
-        run: mvn -B test -Dtest=FlywayMigrationChainDatabaseIT
+        run: |
+          TESTS=FlywayMigrationChainDatabaseIT
+          if [ "${{ matrix.service }}" = "assessment-service" ]; then
+            TESTS="$TESTS,AttemptMediaDatabaseIT"
+          fi
+          mvn -B test "-Dtest=$TESTS"
 
       - name: Verify Surefire report executed all 3 Flyway tests without skips
         run: |
@@ -408,6 +413,14 @@ jobs:
           if ! grep -q "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
             echo "ERROR: Expected exactly 3 Flyway tests run with 0 failures, 0 errors, and 0 skipped."
             exit 1
+          fi
+
+          if [ "${{ matrix.service }}" = "assessment-service" ]; then
+            MEDIA_REPORT="target/surefire-reports/com.toeic.assessment.entrypoints.AttemptMediaDatabaseIT.txt"
+            if ! grep -qE '^Tests run: ([6-9]|[1-9][0-9]+), Failures: 0, Errors: 0, Skipped: 0,' "$MEDIA_REPORT"; then
+              echo "ERROR: Expected at least 6 Assessment media tests with zero failures, errors, and skips."
+              exit 1
+            fi
           fi
 
       - name: Run RBAC PostgreSQL IT and verify all 5 tests executed without skips

@@ -56,8 +56,8 @@ public class AttemptApplicationService {
                             graded ? q.correctChoice : null,
                             graded ? q.explanation : null,
                             q.passageText,
-                            q.audioUrl,
-                            q.imageUrl,
+                            AttemptMediaReference.url(attemptId, q.questionId, "audio", q.audioUrl),
+                            AttemptMediaReference.url(attemptId, q.questionId, "image", q.imageUrl),
                             q.groupId
                     );
                 })
@@ -84,6 +84,28 @@ public class AttemptApplicationService {
         return attempts.findById(attemptId)
                 .filter(attempt -> attempt.userId.equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public String mediaFile(String bearer, UUID attemptId, UUID questionId, String role) {
+        Attempt attempt = own(identity.requireUser(bearer), attemptId);
+        if (attempt.status != AttemptStatus.IN_PROGRESS && attempt.status != AttemptStatus.GRADED) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        var key = new AttemptQuestionKey();
+        key.attemptId = attemptId;
+        key.questionId = questionId;
+        var question = questions.findById(key)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String reference = switch (role) {
+            case "audio" -> question.audioUrl;
+            case "image" -> question.imageUrl;
+            default -> null;
+        };
+        String fileName = AttemptMediaReference.fileName(reference);
+        if (fileName == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return fileName;
     }
 
     @Transactional
