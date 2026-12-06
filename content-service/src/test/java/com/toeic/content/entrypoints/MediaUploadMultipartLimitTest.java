@@ -4,6 +4,9 @@ import com.toeic.content.adapters.security.IdentityClient;
 import com.toeic.content.adapters.security.TokenService;
 import com.toeic.content.data.persistence.QuizQuestionRepo;
 import com.toeic.content.data.persistence.QuizRepo;
+import com.toeic.content.media.data.JdbcQuizMediaRepository;
+import com.toeic.content.media.service.QuizMediaLinks;
+import com.toeic.content.media.service.QuizMediaUpload;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -27,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -48,12 +55,17 @@ class MediaUploadMultipartLimitTest {
     void setUp() {
         json = new ObjectMapper();
         tokens = new TokenService(JWT_SECRET, json);
+        var registry = mock(JdbcQuizMediaRepository.class);
+        var transactionManager = mock(PlatformTransactionManager.class);
+        when(transactionManager.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
         controller = new QuizController(
                 mock(QuizRepo.class),
                 mock(QuizQuestionRepo.class),
                 new IdentityClient(tokens),
                 mock(com.toeic.content.data.persistence.QuizWriter.class),
                 mock(com.toeic.content.data.persistence.ContentProvenanceRepository.class),
+                mock(QuizMediaLinks.class),
+                new QuizMediaUpload(registry, transactionManager),
                 "wave8d-plus-internal-key",
                 tempDir.toString()
         );
