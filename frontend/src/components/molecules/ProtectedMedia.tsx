@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
 import { useProtectedMediaUrl } from '@/hooks/useProtectedMediaUrl';
+import { evictProtectedMediaEntry } from '@/lib/protected-media';
 import { useAuth } from '@/features/auth/AuthContext';
 
 function useSafeAuthUserKey(): string | null {
@@ -59,6 +60,12 @@ export function ProtectedAudio({
     errorMessage: 'Không tải được âm thanh.',
   });
 
+  const handleRetry = () => {
+    setElementError(false);
+    evictProtectedMediaEntry(effectiveUserKey, src);
+    media.retry();
+  };
+
   if (elementError || media.status === 'error') {
     return (
       <div className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-destructive/20 border border-border text-xs font-medium text-foreground">
@@ -67,7 +74,7 @@ export function ProtectedAudio({
           <span>{media.error || 'Không tải được âm thanh.'}</span>
         </span>
         {isProtected && (
-          <Button type="button" variant="outline" size="sm" onClick={media.retry}>
+          <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
             Thử lại
           </Button>
         )}
@@ -129,6 +136,12 @@ export function ProtectedImage({
     errorMessage: 'Không tải được hình ảnh.',
   });
 
+  const handleRetry = () => {
+    setElementError(false);
+    evictProtectedMediaEntry(effectiveUserKey, src);
+    media.retry();
+  };
+
   if (elementError || media.status === 'error') {
     return (
       <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-surface border border-dashed border-border text-xs font-medium text-ink-muted">
@@ -137,7 +150,7 @@ export function ProtectedImage({
           <span>{media.error || 'Không tải được hình ảnh.'}</span>
         </span>
         {isProtected && (
-          <Button type="button" variant="outline" size="sm" onClick={media.retry}>
+          <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
             Thử lại
           </Button>
         )}

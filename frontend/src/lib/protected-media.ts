@@ -104,6 +104,18 @@ export function clearProtectedMediaCache(): void {
   lruTotalBytes = 0;
 }
 
+export function evictProtectedMediaEntry(
+  userKey: string | null | undefined,
+  src: string
+): void {
+  const normalized = userKey ? String(userKey) : 'anonymous';
+  const cacheKey = makeCacheKey(normalized, src);
+  const existing = lruCache.get(cacheKey);
+  if (existing) {
+    evictEntry(existing);
+  }
+}
+
 export function syncProtectedMediaUserKey(userKey: string | null | undefined): string {
   const normalized = userKey ? String(userKey) : 'anonymous';
   if (activeUserKey !== null && activeUserKey !== normalized) {

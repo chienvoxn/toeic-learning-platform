@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -485,5 +485,36 @@ describe('EVO 1.10 — Protected Media (useProtectedMediaUrl & Components)', () 
       expect(audio?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears elementError, evicts cached Object URL, and refetches on Retry', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(new Blob(['retry-audio']), {
+        status: 200,
+        headers: { 'content-type': 'audio/mpeg' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ProtectedAudio src="/ms/v1/contents/media/uploads/media-retry" userKey="teacher-1" />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:http://localhost/mock-1');
+    });
+
+    const audioEl = container.querySelector('audio');
+    expect(audioEl).not.toBeNull();
+    fireEvent.error(audioEl!);
+
+    const retryBtn = await screen.findByRole('button', { name: 'Thử lại' });
+    fireEvent.click(retryBtn);
+
+    await waitFor(() => {
+      expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:http://localhost/mock-2');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(revokedUrls).toContain('blob:http://localhost/mock-1');
   });
 });

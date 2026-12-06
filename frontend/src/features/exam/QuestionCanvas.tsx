@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AttemptQuestion } from '@/types/attempt';
 import { useProtectedMediaUrl } from '@/hooks/useProtectedMediaUrl';
+import { evictProtectedMediaEntry } from '@/lib/protected-media';
 import { useAuth } from '@/features/auth/AuthContext';
 
 function useSafeAuthUserKey(): string | null {
@@ -219,7 +220,18 @@ export function QuestionCanvas({
                   <span>{audioMedia.error || 'Không thể tải tệp âm thanh cho câu hỏi này. Vui lòng kiểm tra kết nối mạng.'}</span>
                 </span>
                 {audioProtected && (
-                  <Button type="button" variant="outline" size="sm" onClick={audioMedia.retry}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAudioError(false);
+                      if (question.audioUrl) {
+                        evictProtectedMediaEntry(effectiveUserKey, question.audioUrl);
+                      }
+                      audioMedia.retry();
+                    }}
+                  >
                     Thử lại
                   </Button>
                 )}
@@ -256,7 +268,18 @@ export function QuestionCanvas({
                   <span>{imageMedia.error || 'Không thể tải hình ảnh minh họa cho câu hỏi này.'}</span>
                 </span>
                 {imageProtected && (
-                  <Button type="button" variant="outline" size="sm" onClick={imageMedia.retry}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setImageError(false);
+                      if (question.imageUrl) {
+                        evictProtectedMediaEntry(effectiveUserKey, question.imageUrl);
+                      }
+                      imageMedia.retry();
+                    }}
+                  >
                     Thử lại
                   </Button>
                 )}
