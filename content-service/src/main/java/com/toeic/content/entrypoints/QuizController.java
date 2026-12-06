@@ -9,6 +9,8 @@ import com.toeic.content.data.persistence.QuizWriter;
 import com.toeic.content.data.persistence.ContentProvenanceRepository;
 import com.toeic.content.data.persistence.ContentProvenanceRepository.QuizProvenanceRecord;
 import com.toeic.content.entrypoints.QuizConflictException.ConflictCode;
+import com.toeic.content.media.service.QuizMediaLinks;
+import com.toeic.content.media.service.QuizMediaUpload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.IOException;
@@ -17,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
@@ -54,10 +55,25 @@ public class QuizController {
     private final ContentProvenanceRepository provenance;
     private final byte[] internalKey;
     private final Path mediaStorageDir;
+    private final QuizMediaLinks mediaLinks;
+    private final QuizMediaUpload mediaUpload;
+
+    @ExceptionHandler(QuizMediaLinks.InvalidReference.class)
+    ResponseEntity<Map<String, String>> invalidMediaReference() {
+        return ResponseEntity.badRequest().body(Map.of(
+                "code", "MEDIA_REFERENCE_INVALID", "message", "Invalid media reference"));
+    }
+
+    @ExceptionHandler(QuizMediaUpload.InvalidMedia.class)
+    ResponseEntity<Map<String, String>> invalidMedia() {
+        return ResponseEntity.badRequest().body(Map.of(
+                "code", "MEDIA_INVALID", "message", "Invalid media content"));
+    }
 
     @Autowired
     public QuizController(QuizRepo quizzes, QuizQuestionRepo questions, IdentityClient identity,
                    QuizWriter quizWriter, ContentProvenanceRepository provenance,
+                   QuizMediaLinks mediaLinks, QuizMediaUpload mediaUpload,
                    @Value("${services.internal-key}") String internalKey,
                    @Value("${media.storage.dir:/var/toeic/media}") String mediaStoragePath) {
         this.quizzes = quizzes;
@@ -65,6 +81,8 @@ public class QuizController {
         this.identity = identity;
         this.quizWriter = quizWriter;
         this.provenance = provenance;
+        this.mediaLinks = mediaLinks;
+        this.mediaUpload = mediaUpload;
         this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
         this.mediaStorageDir = Paths.get(mediaStoragePath).toAbsolutePath().normalize();
         try {
@@ -156,7 +174,7 @@ public class QuizController {
     public record AdminQuizzes(List<AdminQuiz> quizzes, long total, int page, int size) {}
     public record AdminQuizDetail(AdminQuiz quiz, List<PublicQuestion> questions) {}
     public record VisibilityChange(@NotNull @PositiveOrZero Long version, @NotNull Boolean published) {}
-    public record MediaUploadResponse(String url, String mediaType, long size) {}
+    public record MediaUploadResponse(String url, String mediaType, long size, UUID mediaId) {}
 
     private void requireAdmin(String bearer) {
         if (!identity.actor(bearer).can("rbac:manage")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -175,43 +193,18 @@ public class QuizController {
             @RequestHeader(value = "Authorization", required = false) String bearer,
             @RequestParam("file") MultipartFile file
     ) {
-        author(bearer); // Require TEACHER / content:write
-
-        if (file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty");
+        UUID uploader = author(bearer);
         if (file.getSize() > 20 * 1024 * 1024) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File exceeds 20MB limit");
 
-        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase(Locale.ROOT) : "";
-        String ext = "";
-        String mimeType = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "";
-
-        if (originalName.endsWith(".mp3") || mimeType.contains("audio/mpeg") || mimeType.contains("audio/mp3")) {
-            ext = ".mp3";
-        } else if (originalName.endsWith(".wav") || mimeType.contains("audio/wav") || mimeType.contains("audio/x-wav") || mimeType.contains("audio/wave")) {
-            ext = ".wav";
-        } else if (originalName.endsWith(".jpg") || originalName.endsWith(".jpeg") || mimeType.contains("image/jpeg")) {
-            ext = ".jpg";
-        } else if (originalName.endsWith(".png") || mimeType.contains("image/png")) {
-            ext = ".png";
-        } else if (originalName.endsWith(".webp") || mimeType.contains("image/webp")) {
-            ext = ".webp";
-        } else {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported media format. Allowed: MP3, WAV, JPG, PNG, WEBP");
-        }
-
-        String mediaId = UUID.randomUUID().toString().replace("-", "") + ext;
-        Path target = mediaStorageDir.resolve(mediaId).normalize();
-        if (!target.startsWith(mediaStorageDir)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Path traversal attempt detected");
-        }
-
         try (InputStream in = file.getInputStream()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            var upload = mediaUpload.store(uploader, mediaStorageDir, file.getOriginalFilename(),
+                    file.getContentType(), in);
+            String name = upload.fileName();
+            return new MediaUploadResponse("/ms/v1/contents/media/" + name,
+                    name.substring(name.lastIndexOf('.') + 1), upload.sizeBytes(), upload.mediaId());
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store media file");
         }
-
-        String accessUrl = "/ms/v1/contents/media/" + mediaId;
-        return new MediaUploadResponse(accessUrl, ext.replace(".", ""), file.getSize());
     }
 
     @GetMapping("/media/{filename:.+}")
@@ -323,14 +316,18 @@ public class QuizController {
     @Transactional
     public ResponseEntity<DraftDetail> updateDraft(@RequestHeader(value = "Authorization", required = false) String bearer, @PathVariable UUID id,
                                                    @Valid @RequestBody DraftUpdate update) {
-        Quiz quiz = lockDraft(id, author(bearer), update.version());
+        UUID actor = author(bearer);
+        Quiz quiz = lockDraft(id, actor, update.version());
         QuizInput input = update.quiz();
+        var previous = questions.findInQuizOrder(id);
+        var replacements = questionRows(id, input.part(), input.questions());
+        mediaLinks.replace(actor, id, previous, replacements);
         quiz.title = input.title();
         quiz.part = input.part();
         quiz.premium = input.premium();
         quiz.version++;
         questions.deleteAllForQuiz(id);
-        saveQuestions(id, input.part(), input.questions());
+        questions.saveAll(replacements);
         var prov = provenance.findQuizProvenance(id).orElse(null);
         var body = draftView(quiz, questions.findInQuizOrder(id), prov);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
@@ -517,11 +514,9 @@ public class QuizController {
 
     private Quiz insert(UUID owner, QuizInput input, boolean published) {
         Quiz quiz = new Quiz(owner, input.title(), input.part(), input.premium(), published);
-        return quizWriter.insert(quiz, questionRows(quiz.quizId, input.part(), input.questions()));
-    }
-
-    private void saveQuestions(UUID quizId, int part, List<QuestionInput> inputs) {
-        questions.saveAll(questionRows(quizId, part, inputs));
+        var rows = questionRows(quiz.quizId, input.part(), input.questions());
+        mediaLinks.replace(owner, quiz.quizId, List.of(), rows);
+        return quizWriter.insert(quiz, rows);
     }
 
     private static List<QuizQuestion> questionRows(UUID quizId, int part, List<QuestionInput> inputs) {

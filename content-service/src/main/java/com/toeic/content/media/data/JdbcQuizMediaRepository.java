@@ -91,6 +91,46 @@ public class JdbcQuizMediaRepository implements QuizMediaRegistryPort {
                 """, (rs, rowNum) -> mapMediaRecord(rs), fileName).stream().findFirst();
     }
 
+    public void lockAgainstLegacyVerifier() {
+        jdbc.query("""
+                SELECT pg_advisory_xact_lock_shared(?, hashtext(COALESCE(current_schema(), 'public')))
+                """, rs -> {}, ADVISORY_LOCK_NAMESPACE);
+    }
+
+    public void insertUpload(QuizMediaRecord upload) {
+        jdbc.update("""
+                INSERT INTO quiz_media (media_id, file_name, uploader_user_id, kind, declared_mime,
+                                        verified_mime, sha256, size_bytes, status, legacy, verified_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'UNLINKED', false, ?)
+                """, upload.mediaId(), upload.fileName(), upload.uploaderUserId(), upload.kind().name(),
+                upload.declaredMime(), upload.verifiedMime(), upload.sha256(), upload.sizeBytes(),
+                upload.verifiedAt());
+    }
+
+    public Optional<QuizMediaRecord> lockByFileName(String fileName) {
+        return jdbc.query("""
+                SELECT media_id, file_name, uploader_user_id, kind, declared_mime, verified_mime,
+                       sha256, size_bytes, status, legacy, created_at, verified_at
+                FROM quiz_media WHERE file_name = ? FOR UPDATE
+                """, (rs, rowNum) -> mapMediaRecord(rs), fileName).stream().findFirst();
+    }
+
+    public void retireQuizLinks(UUID quizId) {
+        jdbc.update("""
+                UPDATE quiz_media_links SET removed_at = now()
+                WHERE quiz_id = ? AND removed_at IS NULL
+                """, quizId);
+    }
+
+    public void linkQuestion(UUID mediaId, UUID quizId, UUID questionId, QuizMediaKind role) {
+        jdbc.update("""
+                INSERT INTO quiz_media_links (link_id, media_id, quiz_id, question_id, role)
+                VALUES (?, ?, ?, ?, ?)
+                """, UUID.randomUUID(), mediaId, quizId, questionId, role.name());
+        jdbc.update("UPDATE quiz_media SET status = 'READY' WHERE media_id = ? AND status = 'UNLINKED'",
+                mediaId);
+    }
+
     @Override
     public Set<ActiveLinkKey> findAllActiveLinkKeys() {
         Set<ActiveLinkKey> keys = new HashSet<>();
