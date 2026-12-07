@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { UserView, Session, RbacAccess } from '@/types/auth';
 import { getAuthToken, setAuthToken, apiRequest } from '@/lib/api-client';
 import { clearPrivateQueryCache } from '@/lib/query-client';
+import { clearProtectedMediaCache } from '@/lib/protected-media';
 import { playbackRegistry } from '@/features/listening/playbackSession';
 
 const PLAYBACK_STOP_BOUND_MS = 2000;
@@ -83,6 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRoles([]);
       setPermissions([]);
       clearPrivateQueryCache();
+      clearProtectedMediaCache();
     } finally {
       if (isMountedRef.current && currentSeq === authReqSeqRef.current) {
         setIsLoading(false);
@@ -112,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     if (isSwitchingAccount) {
       clearPrivateQueryCache();
+      clearProtectedMediaCache();
     }
     setAuthToken(session.accessToken);
     setUser(session.user);
@@ -130,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setPermissions([]);
       setIsLoading(false);
       clearPrivateQueryCache();
+      clearProtectedMediaCache();
     };
 
     if (!playbackRegistry.hasActive()) {
@@ -182,4 +186,9 @@ export function useAuth(): AuthContextType {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
+}
+
+export function useOptionalAuthUserKey(): string | null {
+  const context = useContext(AuthContext);
+  return context?.user?.userId ?? null;
 }

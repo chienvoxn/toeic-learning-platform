@@ -13,6 +13,7 @@ import { Badge } from '@/components/atoms/Badge';
 import { Card } from '@/components/atoms/Card';
 import { SkeletonLoader } from '@/components/atoms/SkeletonLoader';
 import { Alert } from '@/components/molecules/Alert';
+import { ProtectedAudio, ProtectedImage } from '@/components/molecules/ProtectedMedia';
 import {
   ArrowLeft,
   BookOpen,
@@ -24,13 +25,14 @@ import {
   MessageSquare,
   ShieldCheck,
   Send,
+  Lock,
 } from 'lucide-react';
 
 export function QuizDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, hasPermission } = useAuth();
+  const { user, isAuthenticated, hasPermission } = useAuth();
 
   const [stars, setStars] = useState(5);
   const [comment, setComment] = useState('');
@@ -42,10 +44,12 @@ export function QuizDetailPage() {
     isLoading: isQuizLoading,
     isError: isQuizError,
     error: quizError,
+    refetch: refetchQuiz,
   } = useQuery<QuizDetail>({
-    queryKey: ['quiz-detail', id],
+    queryKey: ['quiz-detail', id, user?.userId ?? 'anon'],
     queryFn: () => apiRequest<QuizDetail>(`/ms/v1/contents/quizzes/${id}`),
     enabled: !!id,
+    staleTime: 0,
   });
 
   // 2. Fetch Quiz Reviews (Public endpoint)
@@ -127,21 +131,36 @@ export function QuizDetailPage() {
   }
 
   if (isQuizError || !detail) {
+    const isServiceUnavailable = quizError instanceof ApiError && quizError.status === 503;
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 space-y-4">
-        <Alert type="error" title="Không tìm thấy đề thi">
-          {(quizError as Error)?.message || 'Đề thi không tồn tại hoặc chưa được công khai.'}
+        <Alert
+          type={isServiceUnavailable ? 'warning' : 'error'}
+          title={isServiceUnavailable ? 'Tạm thời không kiểm tra được quyền' : 'Không tìm thấy đề thi'}
+        >
+          {isServiceUnavailable
+            ? 'Hệ thống tạm thời không kiểm tra được quyền truy cập đề thi. Vui lòng thử lại sau.'
+            : (quizError as Error)?.message || 'Đề thi không tồn tại hoặc chưa được công khai.'}
         </Alert>
-        <Link to="/quizzes">
-          <Button variant="outline" className="gap-2">
-            <ArrowLeft className="h-4 w-4" /> Quay lại danh mục đề
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {isServiceUnavailable && (
+            <Button variant="primary" onClick={() => void refetchQuiz()}>
+              Thử lại
+            </Button>
+          )}
+          <Link to="/quizzes">
+            <Button variant="outline" className="gap-2">
+              <ArrowLeft className="h-4 w-4" /> Quay lại danh mục đề
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const { quiz, questions } = detail;
+  const { quiz, questions = [] } = detail;
+  const isMetadataOnly = detail.access === 'METADATA_ONLY';
+  const questionCount = quiz.count ?? questions.length;
   const isListening = isListeningPart(quiz.part);
 
   const avgStars = reviews.length
@@ -217,14 +236,14 @@ export function QuizDetailPage() {
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <BookOpen className="h-3.5 w-3.5" /> Số lượng câu hỏi
               </div>
-              <p className="font-mono tabular-nums text-xl font-extrabold text-foreground">{questions.length} câu</p>
+              <p className="font-mono tabular-nums text-xl font-extrabold text-foreground">{questionCount} câu</p>
             </div>
             <div className="p-4 rounded-md bg-background border border-border space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Clock className="h-3.5 w-3.5" /> Thời lượng gợi ý
               </div>
               <p className="font-mono tabular-nums text-xl font-extrabold text-foreground">
-                ~{Math.round(questions.length * 1.2)} phút
+                ~{Math.round(questionCount * 1.2)} phút
               </p>
             </div>
             <div className="p-4 rounded-md bg-success/40 border border-border space-y-1">
@@ -255,47 +274,95 @@ export function QuizDetailPage() {
         </div>
       </Card>
 
-      {/* Question Previews */}
+      {/* Question Previews or Locked State */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/20 pb-3">
           <h2 className="text-xl font-extrabold text-foreground flex items-center gap-2">
-            <FileText className="h-5 w-5" /> Xem trước cấu trúc câu hỏi ({questions.length})
+            <FileText className="h-5 w-5" /> Xem trước cấu trúc câu hỏi ({questionCount})
           </h2>
           <span className="text-xs font-semibold text-ink-muted">
             Kết quả chấm và lời giải hiển thị sau khi hoàn thành bài thi
           </span>
         </div>
 
-        <div className="space-y-4">
-          {questions.slice(0, 5).map((q, index) => (
-            <Card key={q.id} variant="flat" className="p-5">
-              <div className="space-y-3">
-                <div className="flex items-start gap-3">
-                  <span className="font-mono h-6 w-7 rounded-sm bg-primary border border-border text-foreground font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <p className="text-sm font-bold text-foreground leading-relaxed">{q.prompt}</p>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-foreground sm:pl-10">
-                  {Object.entries(q.choices).map(([key, val]) => (
-                    <div
-                      key={key}
-                      className="p-2.5 rounded-sm bg-background border border-border/40 flex items-start gap-2"
-                    >
-                      <span className="font-mono font-bold text-foreground">{key}.</span>
-                      <span>{val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
-          ))}
-          {questions.length > 5 && (
-            <div className="p-4 rounded-md bg-muted border border-dashed border-border text-center font-mono text-xs font-bold text-foreground">
-              + Còn {questions.length - 5} câu hỏi nữa trong lượt làm bài đầy đủ.
+        {isMetadataOnly ? (
+          <Card variant="flat" className="p-6 sm:p-8 text-center space-y-4">
+            <div className="mx-auto h-12 w-12 rounded-full bg-warning/30 border border-border flex items-center justify-center">
+              <Lock className="h-6 w-6 text-foreground" aria-hidden="true" />
             </div>
-          )}
-        </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h3 className="text-base font-extrabold text-foreground">
+                {detail.accessReason === 'LOGIN_REQUIRED'
+                  ? 'Đăng nhập để xem nội dung đề thi PRO'
+                  : 'Nội dung đề thi dành cho hội viên PRO'}
+              </h3>
+              <p className="text-xs sm:text-sm text-ink-muted">
+                {detail.accessReason === 'LOGIN_REQUIRED'
+                  ? 'Vui lòng đăng nhập để kiểm tra quyền truy cập và xem trước câu hỏi của đề thi này.'
+                  : 'Nâng cấp lên gói hội viên PRO để mở khóa toàn bộ câu hỏi, âm thanh và hình ảnh của đề thi.'}
+              </p>
+            </div>
+            <div className="flex justify-center">
+              {detail.accessReason === 'LOGIN_REQUIRED' ? (
+                <Link to="/login">
+                  <Button variant="primary">Đăng nhập</Button>
+                </Link>
+              ) : (
+                <Link to="/pricing">
+                  <Button variant="primary">Xem gói PRO</Button>
+                </Link>
+              )}
+            </div>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {questions.slice(0, 5).map((q, index) => (
+              <Card key={q.id} variant="flat" className="p-5">
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <span className="font-mono h-6 w-7 rounded-sm bg-primary border border-border text-foreground font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <p className="text-sm font-bold text-foreground leading-relaxed">{q.prompt}</p>
+                  </div>
+                  {q.audioUrl && (
+                    <div className="sm:pl-10">
+                      <ProtectedAudio src={q.audioUrl} mediaAccess={q.mediaAccess} scopeKey={quiz.id} className="w-full h-9" lazy />
+                    </div>
+                  )}
+                  {q.imageUrl && (
+                    <div className="sm:pl-10 flex justify-start">
+                      <ProtectedImage
+                        src={q.imageUrl}
+                        alt={`Hình minh họa câu ${index + 1}`}
+                        mediaAccess={q.mediaAccess}
+                        scopeKey={quiz.id}
+                        className="max-h-48 object-contain rounded-sm border border-border/40"
+                        lazy
+                      />
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-foreground sm:pl-10">
+                    {Object.entries(q.choices).map(([key, val]) => (
+                      <div
+                        key={key}
+                        className="p-2.5 rounded-sm bg-background border border-border/40 flex items-start gap-2"
+                      >
+                        <span className="font-mono font-bold text-foreground">{key}.</span>
+                        <span>{val}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Card>
+            ))}
+            {questions.length > 5 && (
+              <div className="p-4 rounded-md bg-muted border border-dashed border-border text-center font-mono text-xs font-bold text-foreground">
+                + Còn {questions.length - 5} câu hỏi nữa trong lượt làm bài đầy đủ.
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Reviews Section */}

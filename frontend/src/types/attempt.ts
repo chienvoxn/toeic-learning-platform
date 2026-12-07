@@ -10,6 +10,7 @@ export interface AttemptQuestion {
   passageText?: string | null;
   audioUrl?: string | null;
   imageUrl?: string | null;
+  mediaAccess?: 'PUBLIC' | 'AUTH' | null;
   groupId?: string | null;
 }
 

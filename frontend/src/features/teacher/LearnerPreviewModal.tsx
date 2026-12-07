@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ProtectedAudio, ProtectedImage } from '@/components/molecules/ProtectedMedia';
 import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
 import {
@@ -179,13 +180,13 @@ export function LearnerPreviewModal({
                   <span className="text-xs font-extrabold text-foreground uppercase tracking-wider block">
                     Audio bài nghe TOEIC
                   </span>
-                  <audio controls src={currentQ.audioUrl} className="w-full h-9" />
+                  <ProtectedAudio src={currentQ.audioUrl} className="w-full h-9" />
                 </div>
               )}
 
               {currentQ.imageUrl && (
                 <div className="rounded-md overflow-hidden border-[1.5px] border-border max-h-72 flex justify-center bg-surface p-2">
-                  <img src={currentQ.imageUrl} alt={`Hình minh họa câu ${safeIdx + 1}`} className="max-h-64 object-contain" />
+                  <ProtectedImage src={currentQ.imageUrl} alt={`Hình minh họa câu ${safeIdx + 1}`} className="max-h-64 object-contain" />
                 </div>
               )}
 

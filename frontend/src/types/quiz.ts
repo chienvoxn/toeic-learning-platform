@@ -13,11 +13,17 @@ export interface PublicQuestion {
   passageText?: string | null;
   audioUrl?: string | null;
   imageUrl?: string | null;
+  mediaAccess?: 'PUBLIC' | 'AUTH' | null;
   groupId?: string | null;
 }
 
+export type QuizAccess = 'FULL' | 'METADATA_ONLY';
+export type QuizAccessReason = 'LOGIN_REQUIRED' | 'PREMIUM_REQUIRED' | null;
+
 export interface QuizDetail {
   quiz: QuizView;
+  access?: QuizAccess;
+  accessReason?: QuizAccessReason;
   questions: PublicQuestion[];
 }
 
