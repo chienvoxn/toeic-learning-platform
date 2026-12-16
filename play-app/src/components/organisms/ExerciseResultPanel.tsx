@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Button, Text } from '@/components/atoms';
+import { Badge, LipButton, LipSurface, Text } from '@/components/atoms';
 import { AnswerOption, ScoreSummary } from '@/components/molecules';
 import { colors, radii, spacing } from '@/theme';
 
@@ -50,7 +50,7 @@ export function ExerciseResultPanel({
       />
 
       {questions.map((q) => (
-        <View key={q.position} style={styles.questionCard}>
+        <LipSurface key={q.position} style={styles.questionCard}>
           <View style={styles.questionHeader}>
             <Text variant="label">Câu {q.position}</Text>
             <Badge
@@ -82,17 +82,31 @@ export function ExerciseResultPanel({
           </View>
           {q.explanation ? (
             <View style={styles.explanationBox}>
-              <Text variant="caption" style={{ color: colors.mutedForeground }}>
+              <Text variant="caption" style={{ color: colors.inkSecondary }}>
                 Giải thích: {q.explanation}
               </Text>
             </View>
           ) : null}
-        </View>
+        </LipSurface>
       ))}
 
       <View style={styles.actions}>
-        <Button label="Làm lại bài tập" onPress={onRetry} variant="primary" />
-        <Button label="Quay lại thư viện" onPress={onBackToLibrary} variant="outline" />
+        <LipButton accessibilityLabel="Làm lại bài tập" onPress={onRetry}>
+          <Text variant="label" style={{ color: colors.primaryForeground }}>
+            LÀM LẠI BÀI TẬP
+          </Text>
+        </LipButton>
+        <LipButton
+          accessibilityLabel="Quay lại thư viện"
+          onPress={onBackToLibrary}
+          fillColor={colors.surface}
+          lipColor={colors.borderLipNeutral}
+          borderColor={colors.borderNeutral}
+        >
+          <Text variant="label" style={{ color: colors.brandSecondary }}>
+            QUAY LẠI THƯ VIỆN
+          </Text>
+        </LipButton>
       </View>
     </View>
   );
@@ -103,10 +117,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   questionCard: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -119,9 +129,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   explanationBox: {
-    backgroundColor: colors.muted,
-    borderRadius: radii.sm,
-    padding: spacing.sm,
+    backgroundColor: colors.subtle,
+    borderRadius: radii.lg,
+    padding: spacing.md,
   },
   actions: {
     gap: spacing.sm,
