@@ -263,18 +263,31 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     expect(computeYoutubePlayerHeight(0)).toBe(0);
   });
 
-  it('renders sticky player outside ScrollView in VideoLessonTemplate', () => {
+  it('renders sticky player outside ScrollView with 48% maxHeight cap on 667pt screen while header, transcript, and exercises scroll', () => {
     const { VideoLessonTemplate } = require('@/components/templates');
-    const { Text: RNText } = require('react-native');
+    const RN = require('react-native');
     const { UNSAFE_getByType } = render(
       <VideoLessonTemplate
-        player={<RNText testID="sticky-player">StickyPlayer</RNText>}
-        exerciseSection={<RNText testID="exercise-body">Exercises</RNText>}
+        viewportHeight={667}
+        header={<RN.Text testID="study-header">Header</RN.Text>}
+        player={<RN.Text testID="sticky-player">StickyPlayer</RN.Text>}
+        transcriptSection={<RN.Text testID="transcript-body">Transcript</RN.Text>}
+        exerciseSection={<RN.Text testID="exercise-body">Exercises</RN.Text>}
       />
     );
 
-    const scrollView = UNSAFE_getByType(require('react-native').ScrollView);
+    const stickyBox = screen.getByTestId('sticky-video-container');
+    const flatStickyStyle = Array.isArray(stickyBox.props.style)
+      ? Object.assign({}, ...stickyBox.props.style)
+      : stickyBox.props.style;
+    expect(flatStickyStyle.maxHeight).toBe(Math.round(667 * 0.48));
+    expect(flatStickyStyle.overflow).toBe('hidden');
+    expect(667 - flatStickyStyle.maxHeight).toBeGreaterThan(0);
+
+    const scrollView = UNSAFE_getByType(RN.ScrollView);
     const serializedScroll = JSON.stringify(scrollView.props.children);
+    expect(serializedScroll).toContain('study-header');
+    expect(serializedScroll).toContain('transcript-body');
     expect(serializedScroll).toContain('exercise-body');
     expect(serializedScroll).not.toContain('sticky-player');
     expect(screen.getByTestId('sticky-player')).toBeTruthy();
