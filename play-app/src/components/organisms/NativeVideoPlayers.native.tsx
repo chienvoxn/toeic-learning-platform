@@ -1,25 +1,63 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import YoutubePlayer from 'react-native-youtube-iframe';
+import type { NativeMp4PlayerProps, NativeYoutubePlayerProps } from './NativeVideoPlayers';
 
-export function NativeYoutubePlayer({ videoId }: { videoId: string }) {
+export function NativeYoutubePlayer({ videoId }: NativeYoutubePlayerProps) {
   return <YoutubePlayer height={220} videoId={videoId} />;
 }
 
 export function NativeMp4Player({
   streamUrl,
   cookieHeader,
-}: {
-  streamUrl: string;
-  cookieHeader?: string;
-}) {
+  isPlaying = true,
+  playbackRate = 1,
+  seekRequest,
+  onTimeUpdate,
+  onPlayingChange,
+}: NativeMp4PlayerProps) {
   const source = cookieHeader
     ? { uri: streamUrl, headers: { Cookie: cookieHeader } }
     : { uri: streamUrl };
+
   const player = useVideoPlayer(source, (p) => {
     p.play();
   });
+
+  useEffect(() => {
+    player.playbackRate = playbackRate;
+  }, [player, playbackRate]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [player, isPlaying]);
+
+  useEffect(() => {
+    if (seekRequest) {
+      player.currentTime = Math.max(0, seekRequest.ms / 1000);
+    }
+  }, [player, seekRequest]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const currentMs = Math.round((player.currentTime ?? 0) * 1000);
+      const durationMs =
+        typeof player.duration === 'number' && player.duration > 0
+          ? Math.round(player.duration * 1000)
+          : undefined;
+      onTimeUpdate?.(currentMs, durationMs);
+      if (typeof player.playing === 'boolean') {
+        onPlayingChange?.(player.playing);
+      }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [player, onTimeUpdate, onPlayingChange]);
+
   return (
     <VideoView
       style={styles.videoFrame}
@@ -33,6 +71,6 @@ export function NativeMp4Player({
 const styles = StyleSheet.create({
   videoFrame: {
     width: '100%',
-    height: 220,
+    aspectRatio: 16 / 9,
   },
 });
