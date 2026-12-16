@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { GAME_ME_QUERY_KEY } from '@/features/game/useGameMe';
 import {
   ApiClientError,
   fetchGameMe,
@@ -87,7 +88,7 @@ export function useListeningLesson(lessonId: string) {
       for (let i = 0; i < 3; i += 1) {
         try {
           const latest = await fetchGameMe();
-          queryClient.setQueryData(['game-me'], latest);
+          queryClient.setQueryData(GAME_ME_QUERY_KEY, latest);
           if (latest.totalXp > prevXp) {
             setXpToast({
               xpDelta: latest.totalXp - prevXp,
@@ -113,7 +114,7 @@ export function useListeningLesson(lessonId: string) {
     setIsSubmitting(true);
     setExerciseError(null);
 
-    const prevGame = queryClient.getQueryData<GameMeResponse>(['game-me']);
+    const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
 
     try {
       const payload = {
