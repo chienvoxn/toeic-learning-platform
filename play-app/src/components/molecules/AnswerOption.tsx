@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Text } from '@/components/atoms';
-import { colors, radii, spacing } from '@/theme';
+import { borderWidths, colors, radii, spacing } from '@/theme';
 
 export type AnswerOptionState = 'default' | 'selected' | 'correct' | 'incorrect';
 
@@ -63,10 +63,20 @@ export function AnswerOption({
         {text}
       </Text>
       {state === 'correct' ? (
-        <Icon name="checkmark-circle" size={20} color={colors.success} />
+        <View style={styles.statusTag}>
+          <Icon name="checkmark-circle" size={18} color={colors.srsGood} />
+          <Text variant="caption" style={{ color: colors.srsGood }}>
+            Đúng
+          </Text>
+        </View>
       ) : null}
       {state === 'incorrect' ? (
-        <Icon name="close-circle" size={20} color={colors.destructive} />
+        <View style={styles.statusTag}>
+          <Icon name="close-circle" size={18} color={colors.srsAgain} />
+          <Text variant="caption" style={{ color: colors.srsAgain }}>
+            Sai
+          </Text>
+        </View>
       ) : null}
     </Pressable>
   );
@@ -79,22 +89,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.sm,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderWidth: borderWidths.thin,
+    borderColor: colors.inkPrimary,
+    backgroundColor: colors.surface,
     minHeight: 44,
   },
   selected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.accent,
+    borderColor: colors.accentPrimary,
+    backgroundColor: colors.primaryLight,
   },
   correct: {
-    borderColor: colors.success,
-    backgroundColor: colors.accent,
+    borderColor: colors.srsGood,
+    backgroundColor: colors.srsGoodTint,
   },
   incorrect: {
-    borderColor: colors.destructive,
-    backgroundColor: colors.muted,
+    borderColor: colors.srsAgain,
+    backgroundColor: colors.srsAgainTint,
   },
   pressed: {
     opacity: 0.85,
@@ -103,18 +113,23 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: radii.pill,
-    backgroundColor: colors.muted,
+    backgroundColor: colors.subtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   choiceSelected: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accentPrimary,
   },
   choiceCorrect: {
-    backgroundColor: colors.success,
+    backgroundColor: colors.srsGood,
   },
   choiceIncorrect: {
-    backgroundColor: colors.destructive,
+    backgroundColor: colors.srsAgain,
+  },
+  statusTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   label: {
     flex: 1,
