@@ -3,10 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Spinner, Text } from '@/components/atoms';
 import { XpGainToast } from '@/components/molecules';
+import { SubtitleMode } from '@/components/molecules';
 import {
   ExerciseQuestionCard,
   ExerciseResultPanel,
   StudyHeader,
+  SyncedTranscript,
   VideoPlayerPanel,
 } from '@/components/organisms';
 import { VideoLessonTemplate } from '@/components/templates';
@@ -23,6 +25,8 @@ export default function ListeningLessonScreen() {
   const { userEmail } = useAuth();
   const { data: gameMe } = useGameMe();
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>('EN');
+  const [seekTarget, setSeekTarget] = useState<{ ms: number; seq: number } | null>(null);
 
   const {
     lesson,
@@ -83,24 +87,45 @@ export default function ListeningLessonScreen() {
   );
 
   const player = (
+    <VideoPlayerPanel
+      sourceType={lesson.source.type}
+      title={lesson.title}
+      youtubeVideoId={lesson.source.youtubeVideoId}
+      streamUrl={playback?.stream?.url ?? null}
+      cookieHeader={playback?.cookieHeader}
+      playbackLoading={playbackLoading}
+      playbackError={playbackError}
+      onRetryPlayback={() => void refetchPlayback()}
+      transcriptSegments={transcriptSegments}
+      currentTimeMs={currentTimeMs}
+      onTimeUpdate={setCurrentTimeMs}
+      onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
+      reduceMotion={reduceMotion}
+      renderTranscript={false}
+      subtitleMode={subtitleMode}
+      onSubtitleModeChange={setSubtitleMode}
+      externalSeek={seekTarget}
+    />
+  );
+
+  const transcriptSection = (
     <View style={styles.playerSection}>
       <Text variant="h2" accessibilityRole="header">
         {lesson.title}
       </Text>
-      <VideoPlayerPanel
-        sourceType={lesson.source.type}
-        title={lesson.title}
-        youtubeVideoId={lesson.source.youtubeVideoId}
-        streamUrl={playback?.stream?.url ?? null}
-        cookieHeader={playback?.cookieHeader}
-        playbackLoading={playbackLoading}
-        playbackError={playbackError}
-        onRetryPlayback={() => void refetchPlayback()}
-        transcriptSegments={transcriptSegments}
+      <SyncedTranscript
+        segments={transcriptSegments}
         currentTimeMs={currentTimeMs}
-        onTimeUpdate={setCurrentTimeMs}
-        onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
+        subtitleMode={subtitleMode}
         reduceMotion={reduceMotion}
+        onSelectTime={
+          lesson.source.type === 'UPLOAD'
+            ? (ms) => {
+                setCurrentTimeMs(ms);
+                setSeekTarget((prev) => ({ ms, seq: (prev?.seq ?? 0) + 1 }));
+              }
+            : undefined
+        }
       />
     </View>
   );
@@ -177,6 +202,7 @@ export default function ListeningLessonScreen() {
     <VideoLessonTemplate
       header={header}
       player={player}
+      transcriptSection={transcriptSection}
       exerciseSection={renderExerciseSection()}
       toast={
         xpToast ? (
