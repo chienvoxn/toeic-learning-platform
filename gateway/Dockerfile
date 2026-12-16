@@ -12,7 +12,17 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Hardened Nginx Gateway
+# Stage 2: Build Expo Play App (Web export at /play/)
+FROM node:20-alpine AS play-app-builder
+WORKDIR /app
+
+COPY play-app/package.json play-app/package-lock.json ./
+RUN npm ci
+
+COPY play-app/ ./
+RUN npx expo export --platform web
+
+# Stage 3: Hardened Nginx Gateway
 FROM nginx:1.27-alpine
 WORKDIR /usr/share/nginx/html
 
@@ -21,6 +31,8 @@ RUN rm -rf ./*
 
 # Copy built frontend assets
 COPY --from=frontend-builder /app/dist ./
+# Copy built Expo web assets under /play/
+COPY --from=play-app-builder /app/dist ./play/
 
 # Copy gateway configuration
 COPY gateway/nginx.conf /etc/nginx/nginx.conf

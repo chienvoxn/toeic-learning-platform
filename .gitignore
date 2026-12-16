@@ -10,3 +10,8 @@
 .e2e-accounts.json
 e2e.env
 accounts.json
+
+# Expo Play App
+play-app/node_modules/
+play-app/dist/
+play-app/.expo/
