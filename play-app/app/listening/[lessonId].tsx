@@ -10,6 +10,7 @@ import {
   VideoPlayerPanel,
 } from '@/components/organisms';
 import { VideoLessonTemplate } from '@/components/templates';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useGameMe } from '@/features/game/useGameMe';
 import { useListeningLesson } from '@/features/listening/useListeningLesson';
 import { useReduceMotion } from '@/lib/reduceMotion';
@@ -19,6 +20,7 @@ export default function ListeningLessonScreen() {
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const router = useRouter();
   const reduceMotion = useReduceMotion();
+  const { userEmail } = useAuth();
   const { data: gameMe } = useGameMe();
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
 
@@ -67,9 +69,11 @@ export default function ListeningLessonScreen() {
     );
   }
 
+  const displayName = userEmail ? userEmail.split('@')[0] : 'Học viên';
+
   const header = (
     <StudyHeader
-      displayName={lesson.title}
+      displayName={displayName}
       level={gameMe?.level ?? 1}
       totalXp={gameMe?.totalXp ?? 0}
       xpIntoLevel={gameMe?.xpIntoLevel ?? 0}
@@ -79,19 +83,24 @@ export default function ListeningLessonScreen() {
   );
 
   const player = (
-    <VideoPlayerPanel
-      sourceType={lesson.source.type}
-      title={lesson.title}
-      youtubeVideoId={lesson.source.youtubeVideoId}
-      streamUrl={playback?.stream?.url ?? null}
-      cookieHeader={playback?.cookieHeader}
-      playbackLoading={playbackLoading}
-      playbackError={playbackError}
-      onRetryPlayback={() => void refetchPlayback()}
-      transcriptSegments={transcriptSegments}
-      currentTimeMs={currentTimeMs}
-      onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
-    />
+    <View style={styles.playerSection}>
+      <Text variant="h2" accessibilityRole="header">
+        {lesson.title}
+      </Text>
+      <VideoPlayerPanel
+        sourceType={lesson.source.type}
+        title={lesson.title}
+        youtubeVideoId={lesson.source.youtubeVideoId}
+        streamUrl={playback?.stream?.url ?? null}
+        cookieHeader={playback?.cookieHeader}
+        playbackLoading={playbackLoading}
+        playbackError={playbackError}
+        onRetryPlayback={() => void refetchPlayback()}
+        transcriptSegments={transcriptSegments}
+        currentTimeMs={currentTimeMs}
+        onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
+      />
+    </View>
   );
 
   const renderExerciseSection = () => {
@@ -191,5 +200,8 @@ const styles = StyleSheet.create({
   },
   exerciseBox: {
     gap: spacing.md,
+  },
+  playerSection: {
+    gap: spacing.sm,
   },
 });

@@ -46,6 +46,9 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ title: 'Đăng nhập', headerShown: false }} />
       <Stack.Screen name="preview" options={{ title: 'Design System Preview' }} />
+      <Stack.Screen name="study/[deckId]" options={{ title: 'Học từ' }} />
+      <Stack.Screen name="vocabulary/[deckId]" options={{ title: 'Bộ từ' }} />
+      <Stack.Screen name="listening/[lessonId]" options={{ title: 'Luyện nghe' }} />
     </Stack>
   );
 }
