@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.toeic.content.adapters.security.IdentityClient;
 import com.toeic.content.adapters.security.TokenService;
+import com.toeic.content.entrypoints.QuizControllerAdvice;
 import com.toeic.content.media.data.JdbcQuizMediaRepository;
 import com.toeic.content.media.core.MediaEntitlementPort;
 import com.toeic.content.media.entrypoints.QuizMediaConfiguration;
@@ -236,7 +237,9 @@ class QuizMediaReadDatabaseIT {
 
     private MockMvc mvc(MediaEntitlementPort port) {
         return MockMvcBuilders.standaloneSetup(new QuizMediaReadController(new QuizMediaRead(registry, port),
-                new IdentityClient(tokens), KEY, directory.toString())).build();
+                new IdentityClient(tokens), KEY, directory.toString()))
+                .setControllerAdvice(new QuizControllerAdvice())
+                .build();
     }
 
     private String context(Slot slot) {

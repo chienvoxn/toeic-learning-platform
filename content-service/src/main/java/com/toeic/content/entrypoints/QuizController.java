@@ -12,6 +12,7 @@ import com.toeic.content.data.persistence.QuizWriter;
 import com.toeic.content.data.persistence.ContentProvenanceRepository;
 import com.toeic.content.data.persistence.ContentProvenanceRepository.QuizProvenanceRecord;
 import com.toeic.content.entrypoints.QuizConflictException.ConflictCode;
+import com.toeic.content.media.core.EntitlementUnavailable;
 import com.toeic.content.media.service.QuizMediaLinks;
 import com.toeic.content.media.service.QuizMediaUpload;
 import jakarta.validation.Valid;
@@ -256,7 +257,7 @@ public class QuizController {
         }
         EntitlementStatus entitlement = membershipClient.checkEntitlement(actor.userId());
         if (entitlement == EntitlementStatus.UNAVAILABLE) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "ENTITLEMENT_UNAVAILABLE");
+            throw new EntitlementUnavailable();
         }
         if (entitlement == EntitlementStatus.NOT_PRO) {
             long count = readTx.execute(status -> questionCounts(List.of(quiz)).getOrDefault(quiz.quizId, 0L));
