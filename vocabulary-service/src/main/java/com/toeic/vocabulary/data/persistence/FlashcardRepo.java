@@ -17,11 +17,24 @@ public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
     @Query(value = """
             SELECT f.* FROM flashcards f
             JOIN decks d ON d.deck_id = f.deck_id
+            LEFT JOIN learner_saved_cards s ON s.card_id = f.card_id AND s.learner_id = :learnerId
             WHERE d.published = true AND lower(f.english_word) = :word
-            ORDER BY d.display_order, d.deck_id, f.position, f.card_id
+            ORDER BY (s.card_id IS NULL), d.display_order, d.deck_id, f.position, f.card_id
             LIMIT 1
             """, nativeQuery = true)
-    Optional<Flashcard> findPublishedByHeadword(@Param("word") String word);
+    Optional<Flashcard> findPublishedByHeadword(@Param("learnerId") UUID learnerId, @Param("word") String word);
+
+    @Query(value = """
+            SELECT f.* FROM learner_saved_cards s
+            JOIN flashcards f ON f.card_id = s.card_id
+            JOIN decks d ON d.deck_id = f.deck_id
+            WHERE s.learner_id = :learnerId AND d.published
+            ORDER BY s.saved_at, f.card_id
+            """, nativeQuery = true)
+    List<Flashcard> findPublishedSavedCards(@Param("learnerId") UUID learnerId);
+
+    @Query("SELECT f FROM Flashcard f JOIN Deck d ON f.deckId = d.deckId WHERE d.published = true AND f.cardId = :cardId")
+    Optional<Flashcard> findPublishedById(@Param("cardId") UUID cardId);
 
     @Query("SELECT COUNT(f) FROM Flashcard f JOIN Deck d ON f.deckId = d.deckId WHERE d.published = true")
     int countTotalPublished();
