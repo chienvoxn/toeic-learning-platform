@@ -221,7 +221,6 @@ export function VideoPlayerPanel({
           updateTime(ms);
           if (typeof dur === 'number') setDurationMs(dur);
         }}
-        onPlayingChange={setIsPlaying}
       />
     );
   };
