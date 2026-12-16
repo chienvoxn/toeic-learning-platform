@@ -80,7 +80,7 @@ class FlywayMigrationChainDatabaseIT {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).hasSize(4);
+        assertThat(history).hasSize(5);
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
         for (int i = 0; i < BASELINE_V1_V3.size(); i++) {
             BaselineEntry expected = BASELINE_V1_V3.get(i);
@@ -93,6 +93,11 @@ class FlywayMigrationChainDatabaseIT {
         }
         assertThat(history.get(3).get("version")).isEqualTo("4");
         assertThat(history.get(3).get("description")).isEqualTo("listening exercises");
+        assertThat(history.get(4).get("description")).isEqualTo("game");
+        assertThat(jdbc.queryForList("""
+                SELECT tablename FROM pg_tables WHERE schemaname = current_schema()
+                """, String.class)).contains("game_processed_events", "xp_ledger", "daily_xp",
+                "learner_active_day", "learner_game_state", "learner_badge", "daily_goal_award");
     }
 
     @Test
@@ -125,7 +130,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(4);
+        assertThat(afterHistory).hasSize(5);
         for (int i = 0; i < 3; i++) {
             assertThat(afterHistory.get(i)).isEqualTo(beforeHistory.get(i));
         }
@@ -138,6 +143,35 @@ class FlywayMigrationChainDatabaseIT {
                 Integer.class, noteId);
         assertThat(progressCount).isEqualTo(1);
         assertThat(noteCount).isEqualTo(1);
+    }
+
+    @Test
+    void upgradeFromV4PreservesDataAndChecksums() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("4").load().migrate();
+        JdbcTemplate jdbc = jdbcForSchema(schema);
+        UUID learnerId = UUID.randomUUID();
+        UUID lessonId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO listening_progress
+                    (user_id, lesson_id, last_position_ms, max_position_ms, completed, playback_rate, updated_at)
+                VALUES (?, ?, 1000, 2000, TRUE, 1.25, CURRENT_TIMESTAMP)
+                """, learnerId, lessonId);
+        String history = """
+                SELECT version, checksum FROM flyway_schema_history
+                WHERE version IS NOT NULL AND version <> '5' ORDER BY installed_rank
+                """;
+        var baseline = jdbc.queryForList(history);
+        assertThat(baseline).hasSize(4);
+
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        assertThat(jdbc.queryForList(history)).isEqualTo(baseline);
+        assertThat(jdbc.queryForObject("""
+                SELECT max_position_ms FROM listening_progress WHERE user_id = ? AND lesson_id = ?
+                """, Long.class, learnerId, lessonId)).isEqualTo(2000L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM xp_ledger", Long.class)).isZero();
     }
 
     @Test

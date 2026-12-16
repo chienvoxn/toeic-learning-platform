@@ -260,14 +260,15 @@ jobs:
           TOEIC_INTERACTION_TEST_DB_USER: test
           TOEIC_INTERACTION_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
+        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT,GamePostgresIT,GameRulesTest
 
       - name: Verify both Interaction Listening reports without failures or skips
         run: |
           verify_report() {
             local class="$1"
             local minimum="$2"
-            local report="target/surefire-reports/com.toeic.interaction.listening.$class.txt"
+            local package="${3:-listening}"
+            local report="target/surefire-reports/com.toeic.interaction.$package.$class.txt"
             test -f "$report"
             cat "$report"
             awk -v min="$minimum" '
@@ -278,9 +279,11 @@ jobs:
             ' "$report" || { echo "Expected at least $minimum tests in $class with 0 failures, errors, and skips."; exit 1; }
           }
           verify_report InteractionListeningDatabaseIntegrationTest 12
-          verify_report InteractionExerciseDatabaseIntegrationTest 28
+          verify_report InteractionExerciseDatabaseIntegrationTest 32
           verify_report InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest 6
-          verify_report FlywayMigrationChainDatabaseIT 4
+          verify_report FlywayMigrationChainDatabaseIT 5
+          verify_report GamePostgresIT 13 adapters.messaging
+          verify_report GameRulesTest 3 game.core
 
 
   vocabulary-database-integration:
@@ -611,7 +614,7 @@ jobs:
         run: |
           export F02_RETRY_QUEUE="f02.retry.$(openssl rand -hex 16)"
           mvn -B -f assessment-service/pom.xml '-Dtest=F02OutboxRetryIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
-          mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
+          mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity,GameRabbitIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
 
       - name: Upload F02 Surefire reports
         if: always()
@@ -643,6 +646,7 @@ jobs:
           verify_f02_report assessment-service/target/surefire-reports F02RabbitPublisherIT
           verify_f02_report assessment-service/target/surefire-reports F02OutboxRetryIT
           verify_f02_report interaction-service/target/surefire-reports F02InteractionPostgresIT
+          verify_f02_report interaction-service/target/surefire-reports GameRabbitIT
 
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
