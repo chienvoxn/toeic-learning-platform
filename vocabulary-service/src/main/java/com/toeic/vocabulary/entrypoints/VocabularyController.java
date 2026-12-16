@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +25,16 @@ public class VocabularyController {
     public VocabularyController(VocabularyApplicationService applicationService, IdentityClient identityClient) {
         this.applicationService = applicationService;
         this.identityClient = identityClient;
+    }
+
+    @GetMapping("/lookup")
+    public ResponseEntity<VocabularyViews.LookupCardView> lookup(
+            @RequestParam(value = "word", required = false) String word,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        identityClient.requireLearner(authHeader);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(applicationService.lookup(word));
     }
 
     @GetMapping("/decks")
