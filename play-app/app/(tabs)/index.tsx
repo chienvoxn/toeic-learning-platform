@@ -1,9 +1,9 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Spinner, Text } from '@/components/atoms';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Button, Icon, Spinner, Text } from '@/components/atoms';
 import {
   DailyGoalRing,
-  LessonCardPlaceholder,
   StatTile,
 } from '@/components/molecules';
 import { BadgeShelf, StudyHeader } from '@/components/organisms';
@@ -13,6 +13,7 @@ import { isGameUnavailableError, useGameMe } from '@/features/game/useGameMe';
 import { borderWidths, colors, radii, shadows, spacing } from '@/theme';
 
 export default function HomeDashboardScreen() {
+  const router = useRouter();
   const { isAuthenticated, userEmail } = useAuth();
   const { data, isLoading, isError, error, refetch } = useGameMe(isAuthenticated);
 
@@ -84,18 +85,48 @@ export default function HomeDashboardScreen() {
       badgesSection={<BadgeShelf badges={data.badges} />}
       actionsSection={
         <View style={styles.actions}>
-          <LessonCardPlaceholder
-            title="Ôn tập từ vựng (SM-2)"
-            description="Luyện flashcard thông minh theo lịch nhắc."
-            icon="albums"
-            badgeLabel="Sắp có (G4)"
-          />
-          <LessonCardPlaceholder
-            title="Luyện nghe TOEIC"
-            description="Xem video và làm bài tập nghe có chấm điểm."
-            icon="headset"
-            badgeLabel="Sắp có (G5)"
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ôn tập từ vựng"
+            onPress={() => router.push('/(tabs)/vocabulary')}
+            style={({ pressed }) => [
+              styles.actionCard,
+              shadows.brutal,
+              pressed && styles.actionCardPressed,
+            ]}
+          >
+            <View style={styles.actionIconWrap}>
+              <Icon name="albums" size={24} color={colors.foreground} />
+            </View>
+            <View style={styles.actionBody}>
+              <Text variant="h3">Ôn tập từ vựng</Text>
+              <Text variant="caption" tone="muted">
+                Luyện flashcard thông minh theo lịch nhắc.
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color={colors.mutedForeground} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Luyện nghe"
+            onPress={() => router.push('/(tabs)/listening')}
+            style={({ pressed }) => [
+              styles.actionCard,
+              shadows.brutal,
+              pressed && styles.actionCardPressed,
+            ]}
+          >
+            <View style={styles.actionIconWrap}>
+              <Icon name="headset" size={24} color={colors.foreground} />
+            </View>
+            <View style={styles.actionBody}>
+              <Text variant="h3">Luyện nghe</Text>
+              <Text variant="caption" tone="muted">
+                Xem video và làm bài tập nghe có chấm điểm.
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color={colors.mutedForeground} />
+          </Pressable>
         </View>
       }
     />
@@ -122,5 +153,31 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.md,
+  },
+  actionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 64,
+    backgroundColor: colors.card,
+    borderWidth: borderWidths.base,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  actionCardPressed: {
+    opacity: 0.85,
+  },
+  actionIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
+    backgroundColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBody: {
+    flex: 1,
+    gap: spacing.xs,
   },
 });
