@@ -31,10 +31,21 @@ public class VocabularyController {
     public ResponseEntity<VocabularyViews.LookupCardView> lookup(
             @RequestParam(value = "word", required = false) String word,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
-        identityClient.requireLearner(authHeader);
+        TokenService.Actor actor = identityClient.requireLearner(authHeader);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
-                .body(applicationService.lookup(word));
+                .body(applicationService.lookup(actor.userId(), word));
+    }
+
+    @PostMapping("/saved-cards")
+    public ResponseEntity<VocabularyViews.SavedCardView> saveCard(
+            @Valid @RequestBody VocabularyViews.SaveCardRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireLearner(authHeader);
+        var result = applicationService.saveCard(actor.userId(), request.cardId());
+        return ResponseEntity.status(result.created() ? 201 : 200)
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(result.card());
     }
 
     @GetMapping("/decks")
@@ -42,7 +53,7 @@ public class VocabularyController {
             @RequestParam(required = false) String category,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return applicationService.getDeckSummaries(actor.userId(), category);
+        return applicationService.getDeckSummaries(actor.hasRole("LEARNER"), actor.userId(), category);
     }
 
     @GetMapping("/decks/{deckId}")
@@ -50,7 +61,7 @@ public class VocabularyController {
             @PathVariable UUID deckId,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return applicationService.getDeckDetail(actor.userId(), deckId);
+        return applicationService.getDeckDetail(actor.hasRole("LEARNER"), actor.userId(), deckId);
     }
 
     @GetMapping("/reviews/queue")
@@ -60,7 +71,7 @@ public class VocabularyController {
             @Max(value = 50, message = "limit must be at most 50") int limit,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return applicationService.getStudyQueue(actor.userId(), deckId, limit);
+        return applicationService.getStudyQueue(actor.hasRole("LEARNER"), actor.userId(), deckId, limit);
     }
 
     @PostMapping("/reviews")
@@ -75,7 +86,7 @@ public class VocabularyController {
     public VocabularyViews.LearnerVocabularyProgressView getLearnerProgress(
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return applicationService.getLearnerProgress(actor.userId());
+        return applicationService.getLearnerProgress(actor.hasRole("LEARNER"), actor.userId());
     }
 
     @GetMapping("/reviews/history")
@@ -87,6 +98,6 @@ public class VocabularyController {
             @RequestParam(required = false) UUID deckId,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return applicationService.getReviewHistory(actor.userId(), deckId, page, size);
+        return applicationService.getReviewHistory(actor.hasRole("LEARNER"), actor.userId(), deckId, page, size);
     }
 }

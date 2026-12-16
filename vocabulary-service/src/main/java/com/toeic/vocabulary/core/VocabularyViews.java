@@ -12,6 +12,12 @@ public final class VocabularyViews {
 
     private VocabularyViews() {}
 
+    public record SaveCardRequest(@NotNull UUID cardId) {}
+
+    public record SavedCardView(UUID cardId, UUID savedDeckId, boolean saved) {}
+
+    public record SaveCardResult(SavedCardView card, boolean created) {}
+
     public record DeckSummaryView(
             UUID deckId,
             String slug,
@@ -26,7 +32,8 @@ public final class VocabularyViews {
             int learningCards,
             int reviewCards,
             int longTermCards,
-            int displayOrder
+            int displayOrder,
+            boolean isSystemGenerated
     ) {}
 
     public record DeckDetailView(
@@ -89,6 +96,7 @@ public final class VocabularyViews {
             int repetitions,
             BigDecimal easeFactor,
             Long version,
+            Instant dueAt,
             Map<ReviewRating, IntervalPreviewView> intervalPreviews
     ) {}
 

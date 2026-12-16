@@ -2,6 +2,7 @@ package com.toeic.vocabulary.entrypoints;
 
 import com.toeic.vocabulary.core.*;
 import jakarta.validation.ConstraintViolationException;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -45,6 +46,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<VocabularyViews.ErrorResponse> handleStaleVersion(StaleVersionException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new VocabularyViews.ErrorResponse("STALE_VERSION", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(SavedCardQuotaException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleSavedCardQuota(SavedCardQuotaException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new VocabularyViews.ErrorResponse("QUOTA_EXCEEDED", ex.getMessage(),
+                        Map.of("limit", ex.limit(), "current", ex.current())));
     }
 
     @ExceptionHandler(CardNotDueException.class)
