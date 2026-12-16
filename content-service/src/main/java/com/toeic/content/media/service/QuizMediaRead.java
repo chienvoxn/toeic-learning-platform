@@ -33,7 +33,7 @@ public class QuizMediaRead {
         if (adminRoute || (actor.can("content:write") && actor.userId().equals(context.ownerId()))) {
             return context.media();
         }
-        if (!context.published() || actor.hasRole("TEACHER")) throw notFound();
+        if (!context.published()) throw notFound();
         if (context.premium() && !entitled(actor.userId(), quiz)) throw new PremiumRequired();
         return context.media();
     }
