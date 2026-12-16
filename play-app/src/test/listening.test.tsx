@@ -27,6 +27,16 @@ jest.mock('@/lib/reduceMotion', () => ({
   useReduceMotion: () => true,
 }));
 
+jest.mock('@/features/auth/AuthContext', () => ({
+  useAuth: () => ({
+    isAuthenticated: true,
+    isHydrating: false,
+    userEmail: 'learner@example.com',
+    login: jest.fn(),
+    logout: jest.fn(),
+  }),
+}));
+
 function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -145,14 +155,15 @@ describe('VG-G5 Listening', () => {
     });
 
     const Wrapper = createWrapper();
-    const { getByText } = render(
+    const { getByRole, getByText } = render(
       <Wrapper>
         <ListeningLessonScreen />
       </Wrapper>
     );
 
     await waitFor(() => {
-      expect(getByText('YouTube Lesson')).toBeTruthy();
+      expect(getByText('learner')).toBeTruthy();
+      expect(getByRole('header', { name: 'YouTube Lesson' })).toBeTruthy();
       expect(getByText('Phát qua trình phát YouTube chính thức.')).toBeTruthy();
     });
 
