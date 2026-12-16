@@ -1,11 +1,29 @@
-import React, { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import YoutubePlayer from 'react-native-youtube-iframe';
 import type { NativeMp4PlayerProps, NativeYoutubePlayerProps } from './NativeVideoPlayers';
 
+export function computeYoutubePlayerHeight(width: number): number {
+  if (!Number.isFinite(width) || width <= 0) return 0;
+  return Math.round((width * 9) / 16);
+}
+
 export function NativeYoutubePlayer({ videoId }: NativeYoutubePlayerProps) {
-  return <YoutubePlayer height={220} videoId={videoId} />;
+  const [playerHeight, setPlayerHeight] = useState(0);
+  return (
+    <View
+      style={styles.youtubeWrap}
+      onLayout={(e) => {
+        const next = computeYoutubePlayerHeight(e.nativeEvent.layout.width);
+        if (next > 0 && next !== playerHeight) {
+          setPlayerHeight(next);
+        }
+      }}
+    >
+      {playerHeight > 0 ? <YoutubePlayer height={playerHeight} videoId={videoId} /> : null}
+    </View>
+  );
 }
 
 export function pollNativePlayerTime(
@@ -72,6 +90,10 @@ export function NativeMp4Player({
 }
 
 const styles = StyleSheet.create({
+  youtubeWrap: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+  },
   videoFrame: {
     width: '100%',
     aspectRatio: 16 / 9,
