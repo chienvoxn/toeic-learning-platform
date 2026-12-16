@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Spinner, Text } from '@/components/atoms';
+import { Button, LipButton, ProgressBar, Spinner, Text } from '@/components/atoms';
 import { XpGainToast } from '@/components/molecules';
 import { SubtitleMode } from '@/components/molecules';
 import {
@@ -146,9 +146,15 @@ export default function ListeningLessonScreen() {
     }
 
     if (attempt) {
+      const answeredCount = Object.keys(answers).length;
       return (
         <View style={styles.exerciseBox}>
           <Text variant="h2">Bài tập nghe</Text>
+          <ProgressBar
+            value={answeredCount}
+            max={attempt.totalQuestions}
+            accessibilityLabel={`Đã trả lời ${answeredCount}/${attempt.totalQuestions} câu`}
+          />
           {exerciseError ? (
             <Text variant="body" style={{ color: colors.destructive }}>
               {exerciseError}
@@ -166,11 +172,15 @@ export default function ListeningLessonScreen() {
               onSelectChoice={(choice) => selectAnswer(q.position, choice)}
             />
           ))}
-          <Button
-            label={isSubmitting ? 'Đang nộp bài...' : 'Nộp bài'}
+          <LipButton
+            accessibilityLabel={isSubmitting ? 'Đang nộp bài' : 'Nộp bài'}
             onPress={() => void submitExercise()}
             disabled={isSubmitting}
-          />
+          >
+            <Text variant="label" style={{ color: colors.primaryForeground }}>
+              {isSubmitting ? 'ĐANG NỘP BÀI...' : 'NỘP BÀI'}
+            </Text>
+          </LipButton>
         </View>
       );
     }
@@ -184,11 +194,15 @@ export default function ListeningLessonScreen() {
           </Text>
         ) : null}
         {lesson.exercises?.available ? (
-          <Button
-            label={exerciseLoading ? 'Đang tạo bài tập...' : 'Làm bài tập (+XP)'}
+          <LipButton
+            accessibilityLabel={exerciseLoading ? 'Đang tạo bài tập' : 'Làm bài tập'}
             onPress={() => void startExercise()}
             disabled={exerciseLoading}
-          />
+          >
+            <Text variant="label" style={{ color: colors.primaryForeground }}>
+              {exerciseLoading ? 'ĐANG TẠO BÀI TẬP...' : 'LÀM BÀI TẬP (+XP)'}
+            </Text>
+          </LipButton>
         ) : (
           <Text variant="caption" style={{ color: colors.mutedForeground }}>
             Bài nghe này chưa có bài tập trắc nghiệm. Chép chính tả (Dictation): Sắp có (0 XP).
