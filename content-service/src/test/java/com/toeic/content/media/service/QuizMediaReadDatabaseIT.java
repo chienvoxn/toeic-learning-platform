@@ -12,9 +12,13 @@ import com.toeic.content.media.data.JdbcQuizMediaRepository;
 import com.toeic.content.media.core.MediaEntitlementPort;
 import com.toeic.content.media.entrypoints.QuizMediaConfiguration;
 import com.toeic.content.media.entrypoints.QuizMediaReadController;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +35,11 @@ class QuizMediaReadDatabaseIT {
     private static final String BASE = "/ms/v1/contents";
     private static final String FILE = "legacy.jpg";
     private static final String KEY = "fixture-service-key";
+    private static final String JWT_SECRET = "quiz-media-read-fixture-jwt-secret-0123456789";
     private final UUID owner = UUID.randomUUID();
     private final UUID media = UUID.randomUUID();
-    private final TokenService tokens = new TokenService("quiz-media-read-fixture-jwt-secret-0123456789", new ObjectMapper());
+    private final ObjectMapper json = new ObjectMapper();
+    private final TokenService tokens = new TokenService(JWT_SECRET, json);
     @TempDir Path directory;
     private JdbcTemplate root;
     private JdbcTemplate jdbc;
@@ -118,7 +124,7 @@ class QuizMediaReadDatabaseIT {
         mvc.perform(get(draft).header("Authorization", teacher)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "private, no-store"));
         mvc.perform(get(context(free)).header("Authorization", learner)).andExpect(status().isOk());
-        mvc.perform(get(context(free)).header("Authorization", otherTeacher)).andExpect(status().isNotFound());
+        mvc.perform(get(context(free)).header("Authorization", otherTeacher)).andExpect(status().isOk());
         mvc.perform(get(context(new Slot(free.quiz(), unpublished.question()))).header("Authorization", teacher))
                 .andExpect(status().isNotFound());
         mvc.perform(get(context(free).replace("/image", "/audio")).header("Authorization", teacher))
@@ -127,6 +133,53 @@ class QuizMediaReadDatabaseIT {
                 .andExpect(status().isNotFound());
         jdbc.update("UPDATE quiz_media_links SET removed_at=now() WHERE quiz_id=?", unpublished.quiz());
         mvc.perform(get(draft).header("Authorization", teacher)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void entitledDualRoleNonOwnerCanGetHeadAndRangePublishedPremiumMedia() throws Exception {
+        Slot premium = link(true, true);
+        UUID reader = UUID.randomUUID();
+        String token = dualRoleBearer(reader);
+        String path = context(premium);
+        MockMvc entitled = mvc((user, quiz) -> reader.equals(user) && premium.quiz().equals(quiz));
+        entitled.perform(get(path).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "private, no-store"))
+                .andExpect(content().bytes(new byte[]{1, 2, 3, 4}));
+        entitled.perform(head(path).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Length", "4")).andExpect(content().bytes(new byte[0]));
+        entitled.perform(get(path).header("Authorization", token).header("Range", "bytes=1-2"))
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string("Content-Range", "bytes 1-2/4"))
+                .andExpect(content().bytes(new byte[]{2, 3}));
+    }
+
+    @Test
+    void dualRoleNonOwnerMustPassPublicationAndEntitlementChecks() throws Exception {
+        String token = dualRoleBearer(UUID.randomUUID());
+        String premium = context(link(true, true));
+        mvc.perform(get(premium).header("Authorization", token)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PREMIUM_REQUIRED"));
+        MockMvc unavailable = mvc((user, quiz) -> { throw new IllegalStateException("Fixture unavailable"); });
+        unavailable.perform(get(context(link(false, true))).header("Authorization", token))
+                .andExpect(status().isOk());
+        unavailable.perform(get(context(link(true, false))).header("Authorization", token))
+                .andExpect(status().isNotFound());
+        unavailable.perform(get(premium).header("Authorization", token))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("ENTITLEMENT_UNAVAILABLE"));
+    }
+
+    @Test
+    void dualRoleNonOwnerCannotReadUnservableMedia() throws Exception {
+        String token = dualRoleBearer(UUID.randomUUID());
+        String path = context(link(false, true));
+        for (String state : new String[]{"UNLINKED", "QUARANTINED", "REJECTED"}) {
+            jdbc.update("UPDATE quiz_media SET status=? WHERE media_id=?", state, media);
+            mvc.perform(get(path).header("Authorization", token)).andExpect(status().isNotFound());
+        }
+        jdbc.update("DELETE FROM quiz_media_links WHERE media_id=?", media);
+        jdbc.update("DELETE FROM quiz_media WHERE media_id=?", media);
+        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -139,6 +192,8 @@ class QuizMediaReadDatabaseIT {
                 .andExpect(header().string("Cache-Control", "private, no-store"));
         mvc.perform(get(management).header("Authorization", bearer(owner, "TEACHER")))
                 .andExpect(status().isNotFound());
+        mvc.perform(get(context(link(true, true))).header("Authorization", admin))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PREMIUM_REQUIRED"));
     }
 
     @Test
@@ -148,6 +203,8 @@ class QuizMediaReadDatabaseIT {
         mvc.perform(get(premium).header("Authorization", learner).header("Range", "bytes=0-0"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PREMIUM_REQUIRED"));
         mvc.perform(head(premium).header("Authorization", learner)).andExpect(status().isForbidden());
+        mvc((user, quiz) -> true).perform(get(premium).header("Authorization", learner))
+                .andExpect(status().isOk());
         mvc.perform(get(premium).header("Authorization", bearer(owner, "TEACHER"))).andExpect(status().isOk());
         mvc((user, quiz) -> { throw new IllegalStateException("Fixture unavailable"); })
                 .perform(get(premium).header("Authorization", learner)).andExpect(status().isServiceUnavailable());
@@ -262,6 +319,17 @@ class QuizMediaReadDatabaseIT {
 
     private String bearer(UUID user, String role) {
         return "Bearer " + tokens.issue(user, role);
+    }
+
+    private String dualRoleBearer(UUID user) throws Exception {
+        String[] jwt = tokens.issue(user, "TEACHER").split("\\.");
+        var claims = json.readTree(Base64.getUrlDecoder().decode(jwt[1]));
+        ((tools.jackson.databind.node.ArrayNode) claims.path("roles")).add("LEARNER");
+        var encoder = Base64.getUrlEncoder().withoutPadding();
+        String payload = jwt[0] + "." + encoder.encodeToString(json.writeValueAsBytes(claims));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(JWT_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return "Bearer " + payload + "." + encoder.encodeToString(mac.doFinal(payload.getBytes(StandardCharsets.US_ASCII)));
     }
 
     private record Slot(UUID quiz, UUID question) {}
