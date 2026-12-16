@@ -71,7 +71,7 @@ export function VideoPlayerPanel({
   const [internalSubtitleMode, setInternalSubtitleMode] = useState<SubtitleMode>('EN');
   const [seekRequest, setSeekRequest] = useState<{ ms: number; seq: number } | null>(null);
   const webVideoRef = useRef<HTMLVideoElement | null>(null);
-  const lastExternalSeekSeqRef = useRef<number | null>(null);
+  const lastExternalSeekSeqRef = useRef<number | null>(externalSeek?.seq ?? null);
 
   const subtitleMode = controlledSubtitleMode ?? internalSubtitleMode;
   const setSubtitleMode = useCallback(
@@ -181,7 +181,7 @@ export function VideoPlayerPanel({
         });
       }
 
-      return <NativeYoutubePlayer videoId={youtubeVideoId} />;
+      return <NativeYoutubePlayer videoId={youtubeVideoId} maxHeight={videoFrameMaxHeight} />;
     }
 
     if (playbackLoading) {
@@ -251,6 +251,7 @@ export function VideoPlayerPanel({
         isPlaying={isPlaying}
         playbackRate={speed}
         seekRequest={seekRequest}
+        maxHeight={videoFrameMaxHeight}
         onTimeUpdate={(ms, dur) => {
           updateTime(ms);
           if (typeof dur === 'number') setDurationMs(dur);
