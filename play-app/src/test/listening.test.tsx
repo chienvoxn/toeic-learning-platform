@@ -1,6 +1,11 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import {
+  extractCookieHeader,
+  resolveStreamUrl,
+  startLessonPlayback,
+} from '@/api/listeningApi';
 import { ScoreSummary } from '@/components/molecules';
 import { LessonList, VideoPlayerPanel } from '@/components/organisms';
 import ListeningLessonScreen from '../../app/listening/[lessonId]';
@@ -338,5 +343,48 @@ describe('VG-G5 Listening', () => {
       />
     );
     expect(getByText('Không tìm thấy mã video YouTube.')).toBeTruthy();
+  });
+
+  it('resolves relative stream.url against baseUrl, keeps absolute URLs, and extracts name=value cookies', async () => {
+    expect(
+      resolveStreamUrl('/ms/v1/contents/listening/media/m1/stream', 'https://api.example.com')
+    ).toBe('https://api.example.com/ms/v1/contents/listening/media/m1/stream');
+    expect(
+      resolveStreamUrl('/ms/v1/contents/listening/media/m1/stream', '')
+    ).toBe('/ms/v1/contents/listening/media/m1/stream');
+    expect(
+      resolveStreamUrl('https://cdn.example.com/video.mp4', 'https://api.example.com')
+    ).toBe('https://cdn.example.com/video.mp4');
+
+    expect(
+      extractCookieHeader(
+        'media_token=abc123; Path=/; HttpOnly; SameSite=Lax, sid=xyz789; Max-Age=3600'
+      )
+    ).toBe('media_token=abc123; sid=xyz789');
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === 'set-cookie'
+            ? 'media_token=abc123; Path=/; HttpOnly; SameSite=Lax, sid=xyz789; Max-Age=3600'
+            : null,
+      },
+      json: async () => ({
+        sourceType: 'UPLOAD',
+        stream: {
+          url: '/ms/v1/contents/listening/media/m1/stream',
+          credential: 'COOKIE',
+          expiresAt: '2026-12-16T23:59:59Z',
+          renewAfter: '2026-12-16T23:30:00Z',
+        },
+      }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await startLessonPlayback('lesson-mp4');
+    expect(res.stream.url).toBe('/ms/v1/contents/listening/media/m1/stream');
+    expect(res.cookieHeader).toBe('media_token=abc123; sid=xyz789');
   });
 });
