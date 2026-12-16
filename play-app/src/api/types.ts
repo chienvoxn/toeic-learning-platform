@@ -157,3 +157,142 @@ export interface SubmitReviewResponse {
   version: number;
   idempotentReplay: boolean;
 }
+
+export type LessonSourceType = 'UPLOAD' | 'YOUTUBE';
+export type LessonLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface CatalogEntry {
+  id: string;
+  title: string;
+  description: string | null;
+  topic: string | null;
+  level: LessonLevel | string | null;
+  source: { type: LessonSourceType };
+  publishedAt: string;
+  hasTranscript: boolean;
+  hasLinkedQuiz: boolean;
+  hasExercises?: boolean;
+}
+
+export interface LessonSourceView {
+  type: LessonSourceType;
+  youtubeVideoId?: string | null;
+  embed?: boolean | null;
+  reason?: string | null;
+}
+
+export interface LessonDetail {
+  id: string;
+  status: string;
+  title: string;
+  description: string | null;
+  topic: string | null;
+  level: LessonLevel | string | null;
+  source: LessonSourceView;
+  transcript: {
+    available: boolean;
+    segmentCount: number;
+  };
+  exercises?: {
+    available: boolean;
+    questionCount: number;
+  };
+  publishedAt: string | null;
+}
+
+export interface TranscriptSegment {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface LessonTranscript {
+  version: number;
+  segments: TranscriptSegment[];
+}
+
+export interface PlaybackStream {
+  url: string;
+  credential: string;
+  expiresAt: string;
+  renewAfter: string;
+}
+
+export interface UploadPlaybackResponse {
+  sourceType: 'UPLOAD';
+  stream: PlaybackStream;
+  cookieHeader?: string;
+}
+
+export type ExerciseChoice = 'A' | 'B' | 'C' | 'D';
+
+export type ExerciseOptions = Record<Exclude<ExerciseChoice, 'D'>, string> & {
+  D?: string;
+};
+
+export interface ExercisePromptQuestion {
+  position: number;
+  prompt: string;
+  options: ExerciseOptions;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface ExerciseInProgressAttempt {
+  attemptId: string;
+  status: 'IN_PROGRESS';
+  expiresAt: string;
+  totalQuestions: number;
+  questions: ExercisePromptQuestion[];
+}
+
+export interface ExerciseGradeItem {
+  position: number;
+  prompt: string;
+  options: ExerciseOptions;
+  startMs: number | null;
+  endMs: number | null;
+  chosen: ExerciseChoice | null;
+  correctChoice: ExerciseChoice;
+  isCorrect: boolean;
+  explanation: string | null;
+}
+
+export interface ExerciseSubmittedAttempt {
+  attemptId: string;
+  status: 'SUBMITTED';
+  lessonId: string;
+  lessonTitle: string;
+  startedAt: string;
+  submittedAt: string;
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  questions: ExerciseGradeItem[];
+}
+
+export interface ExerciseSubmitSelection {
+  position: number;
+  choice: ExerciseChoice | null;
+}
+
+export interface ExerciseSubmitRequest {
+  answers: ExerciseSubmitSelection[];
+}
+
+export interface ExerciseAttemptSummary {
+  attemptId: string;
+  status: 'SUBMITTED';
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  submittedAt: string;
+}
