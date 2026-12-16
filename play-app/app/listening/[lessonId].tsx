@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Button, Spinner, Text } from '@/components/atoms';
+import { XpGainToast } from '@/components/molecules';
+import {
+  ExerciseQuestionCard,
+  ExerciseResultPanel,
+  StudyHeader,
+  VideoPlayerPanel,
+} from '@/components/organisms';
+import { VideoLessonTemplate } from '@/components/templates';
+import { useGameMe } from '@/features/game/useGameMe';
+import { useListeningLesson } from '@/features/listening/useListeningLesson';
+import { useReduceMotion } from '@/lib/reduceMotion';
+import { colors, spacing } from '@/theme';
+
+export default function ListeningLessonScreen() {
+  const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
+  const router = useRouter();
+  const reduceMotion = useReduceMotion();
+  const { data: gameMe } = useGameMe();
+  const [currentTimeMs, setCurrentTimeMs] = useState(0);
+
+  const {
+    lesson,
+    isLoading,
+    errorMessage,
+    refetchLesson,
+    playback,
+    playbackLoading,
+    playbackError,
+    refetchPlayback,
+    transcriptSegments,
+    attempt,
+    gradedResult,
+    answers,
+    exerciseLoading,
+    isSubmitting,
+    exerciseError,
+    xpToast,
+    startExercise,
+    selectAnswer,
+    submitExercise,
+  } = useListeningLesson(lessonId ?? '');
+
+  if (isLoading) {
+    return (
+      <View style={styles.centered}>
+        <Spinner size="large" />
+        <Text variant="caption" style={{ color: colors.mutedForeground }}>
+          Đang tải bài nghe...
+        </Text>
+      </View>
+    );
+  }
+
+  if (errorMessage || !lesson) {
+    return (
+      <View style={styles.centered}>
+        <Text variant="body" style={{ color: colors.destructive }}>
+          {errorMessage ?? 'Không tìm thấy bài nghe.'}
+        </Text>
+        <Button label="Thử lại" onPress={() => void refetchLesson()} variant="outline" />
+        <Button label="Quay lại" onPress={() => router.back()} variant="outline" />
+      </View>
+    );
+  }
+
+  const header = (
+    <StudyHeader
+      displayName={lesson.title}
+      level={gameMe?.level ?? 1}
+      totalXp={gameMe?.totalXp ?? 0}
+      xpIntoLevel={gameMe?.xpIntoLevel ?? 0}
+      xpForNextLevel={gameMe?.xpForNextLevel ?? 100}
+      currentStreak={gameMe?.currentStreak ?? 0}
+    />
+  );
+
+  const player = (
+    <VideoPlayerPanel
+      sourceType={lesson.source.type}
+      title={lesson.title}
+      youtubeVideoId={lesson.source.youtubeVideoId}
+      streamUrl={playback?.stream?.url ?? null}
+      cookieHeader={playback?.cookieHeader}
+      playbackLoading={playbackLoading}
+      playbackError={playbackError}
+      onRetryPlayback={() => void refetchPlayback()}
+      transcriptSegments={transcriptSegments}
+      currentTimeMs={currentTimeMs}
+      onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
+    />
+  );
+
+  const renderExerciseSection = () => {
+    if (gradedResult) {
+      return (
+        <ExerciseResultPanel
+          correctCount={gradedResult.correctCount}
+          totalQuestions={gradedResult.totalQuestions}
+          scorePercent={gradedResult.scorePercent}
+          questions={gradedResult.questions}
+          reduceMotion={reduceMotion}
+          onRetry={() => void startExercise()}
+          onBackToLibrary={() => router.back()}
+        />
+      );
+    }
+
+    if (attempt) {
+      return (
+        <View style={styles.exerciseBox}>
+          <Text variant="h2">Bài tập nghe</Text>
+          {exerciseError ? (
+            <Text variant="body" style={{ color: colors.destructive }}>
+              {exerciseError}
+            </Text>
+          ) : null}
+          {attempt.questions.map((q) => (
+            <ExerciseQuestionCard
+              key={q.position}
+              position={q.position}
+              totalQuestions={attempt.totalQuestions}
+              prompt={q.prompt}
+              options={q.options}
+              selectedChoice={answers[q.position] ?? null}
+              disabled={isSubmitting}
+              onSelectChoice={(choice) => selectAnswer(q.position, choice)}
+            />
+          ))}
+          <Button
+            label={isSubmitting ? 'Đang nộp bài...' : 'Nộp bài'}
+            onPress={() => void submitExercise()}
+            disabled={isSubmitting}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.exerciseBox}>
+        <Text variant="h2">Bài tập nghe</Text>
+        {exerciseError ? (
+          <Text variant="body" style={{ color: colors.destructive }}>
+            {exerciseError}
+          </Text>
+        ) : null}
+        {lesson.exercises?.available ? (
+          <Button
+            label={exerciseLoading ? 'Đang tạo bài tập...' : 'Làm bài tập (+XP)'}
+            onPress={() => void startExercise()}
+            disabled={exerciseLoading}
+          />
+        ) : (
+          <Text variant="caption" style={{ color: colors.mutedForeground }}>
+            Bài nghe này chưa có bài tập trắc nghiệm. Chép chính tả (Dictation): Sắp có (0 XP).
+          </Text>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <VideoLessonTemplate
+      header={header}
+      player={player}
+      exerciseSection={renderExerciseSection()}
+      toast={
+        xpToast ? (
+          <XpGainToast
+            xpDelta={xpToast.xpDelta}
+            leveledUpTo={xpToast.leveledUp ? (gameMe?.level ?? null) : null}
+            reduceMotion={reduceMotion}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    gap: spacing.md,
+    backgroundColor: colors.background,
+  },
+  exerciseBox: {
+    gap: spacing.md,
+  },
+});

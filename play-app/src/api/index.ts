@@ -26,3 +26,33 @@ export {
   type SubmitReviewRequest,
   type SubmitReviewResponse,
 } from './types';
+export {
+  getExerciseAttempt,
+  getListeningLesson,
+  getListeningTranscript,
+  listListeningCatalog,
+  mapListeningError,
+  startExerciseAttempt,
+  startLessonPlayback,
+  submitExerciseAttempt,
+  type ListCatalogParams,
+} from './listeningApi';
+export type {
+  CatalogEntry,
+  ExerciseAttemptSummary,
+  ExerciseChoice,
+  ExerciseGradeItem,
+  ExerciseInProgressAttempt,
+  ExerciseOptions,
+  ExercisePromptQuestion,
+  ExerciseSubmitRequest,
+  ExerciseSubmitSelection,
+  ExerciseSubmittedAttempt,
+  LessonDetail,
+  LessonLevel,
+  LessonSourceType,
+  LessonTranscript,
+  PageResult,
+  TranscriptSegment,
+  UploadPlaybackResponse,
+} from './types';
