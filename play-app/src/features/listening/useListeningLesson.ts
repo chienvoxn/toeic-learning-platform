@@ -24,6 +24,7 @@ function delay(ms: number): Promise<void> {
 export function useListeningLesson(lessonId: string) {
   const queryClient = useQueryClient();
   const submittingRef = useRef(false);
+  const submittedAttemptIdRef = useRef<string | null>(null);
 
   const [attempt, setAttempt] = useState<ExerciseInProgressAttempt | null>(null);
   const [gradedResult, setGradedResult] = useState<ExerciseSubmittedAttempt | null>(null);
@@ -66,6 +67,7 @@ export function useListeningLesson(lessonId: string) {
     setGradedResult(null);
     setAnswers({});
     setXpToast(null);
+    submittedAttemptIdRef.current = null;
     try {
       const started = await startExerciseAttempt(lessonId);
       setAttempt(started);
@@ -117,16 +119,37 @@ export function useListeningLesson(lessonId: string) {
     const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
 
     try {
-      const payload = {
-        answers: attempt.questions.map((q) => ({
-          position: q.position,
-          choice: answers[q.position] ?? null,
-        })),
-      };
-      await submitExerciseAttempt(attempt.attemptId, payload);
-      const graded = await getExerciseAttempt(attempt.attemptId);
+      if (submittedAttemptIdRef.current !== attempt.attemptId) {
+        const payload = {
+          answers: attempt.questions.map((q) => ({
+            position: q.position,
+            choice: answers[q.position] ?? null,
+          })),
+        };
+        await submitExerciseAttempt(attempt.attemptId, payload);
+        submittedAttemptIdRef.current = attempt.attemptId;
+      }
+
+      let graded: ExerciseSubmittedAttempt | null = null;
+      let lastGetError: unknown = null;
+      for (let i = 0; i < 3; i += 1) {
+        try {
+          graded = await getExerciseAttempt(attempt.attemptId);
+          break;
+        } catch (err) {
+          lastGetError = err;
+          if (i < 2) {
+            await delay(300);
+          }
+        }
+      }
+      if (!graded) {
+        throw lastGetError;
+      }
+
       setGradedResult(graded);
       setAttempt(null);
+      submittedAttemptIdRef.current = null;
       await refreshGameMeWithRetry(prevGame);
     } catch (err) {
       setExerciseError(mapListeningError(err));
