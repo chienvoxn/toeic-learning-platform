@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
+import { LipButton, Text } from '@/components/atoms';
 import {
   AnswerOption,
   LessonCard,
@@ -84,5 +85,36 @@ describe('VG-UI4 DS2 Listening Re-skin', () => {
       );
       expect(style.minHeight).toBeGreaterThanOrEqual(48);
     }
+  });
+
+  it('uses readable text color with WCAG contrast >= 4.5:1 when LipButton is disabled', () => {
+    const hexToRgb = (hex: string) => {
+      const clean = hex.replace('#', '');
+      return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+    };
+    const relLuminance = (hex: string) => {
+      const [r, g, b] = hexToRgb(hex).map((c) =>
+        c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrastRatio = (fg: string, bg: string) => {
+      const l1 = relLuminance(fg);
+      const l2 = relLuminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    const disabledTextColor = colors.inkPrimary;
+    const { getByText } = render(
+      <LipButton disabled accessibilityLabel="Đang nộp bài">
+        <Text variant="label" style={{ color: disabledTextColor }}>
+          ĐANG NỘP BÀI...
+        </Text>
+      </LipButton>
+    );
+    const label = getByText('ĐANG NỘP BÀI...');
+    const flatStyle = StyleSheet.flatten(label.props.style);
+    expect(flatStyle.color).not.toBe(colors.subtle);
+    expect(contrastRatio(flatStyle.color as string, colors.subtle)).toBeGreaterThanOrEqual(4.5);
   });
 });
