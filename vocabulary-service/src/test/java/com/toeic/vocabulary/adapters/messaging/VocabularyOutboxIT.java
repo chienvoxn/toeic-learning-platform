@@ -12,6 +12,8 @@ import com.toeic.vocabulary.core.VocabularyViews.SubmitReviewRequest;
 import com.toeic.vocabulary.data.persistence.JdbcReviewOutbox;
 import jakarta.persistence.EntityManager;
 import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +36,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.context.DynamicPropertySource;
@@ -82,7 +86,7 @@ class VocabularyOutboxIT {
         properties.add("spring.flyway.schemas", () -> schema);
         properties.add("spring.jpa.properties.hibernate.default_schema", () -> schema);
         properties.add("spring.rabbitmq.port", () -> System.getenv().getOrDefault("VG_G2_RABBIT_PORT", "55672"));
-        properties.add("spring.rabbitmq.host", () -> "127.0.0.1");
+        properties.add("spring.rabbitmq.host", () -> System.getenv().getOrDefault("VG_G2_RABBIT_HOST", "127.0.0.1"));
         properties.add("spring.rabbitmq.virtual-host", () -> "f02_it");
         properties.add("spring.rabbitmq.username", () -> "f02_it");
         properties.add("spring.rabbitmq.password", () -> requiredEnv("F02_RABBIT_PASSWORD"));
@@ -174,7 +178,7 @@ class VocabularyOutboxIT {
         assertThat(event.size()).isEqualTo(7);
         assertThat(event.path("eventId").asText()).isEqualTo("063aaba3-3480-5874-92c7-28bbff527de0");
         assertThat(event.path("activityKey").asText()).isEqualTo("vocab.review:" + LEARNER + ":" + CARD + ":1");
-        assertThat(event.path("type").asText()).isEqualTo("vocab.review.completed");
+        assertThat(event.path("type").asText()).isEqualTo("vocab.review.completed.v1");
         assertThat(event.path("schemaVersion").asInt()).isEqualTo(1);
         assertThat(event.path("learnerId").asText()).isEqualTo(LEARNER.toString());
         assertThat(Instant.parse(event.path("occurredAt").asText())).isEqualTo(NOW);
@@ -279,7 +283,7 @@ class VocabularyOutboxIT {
             Thread.sleep(1100);
             assertThat(outbox.backlog().oldestSeconds()).isPositive();
         } finally {
-            rabbitConnection.setAddresses("127.0.0.1:" + originalPort);
+            rabbitConnection.setAddresses(rabbitConnection.getHost() + ":" + originalPort);
             rabbitConnection.resetConnection();
         }
         try (var scheduler = Executors.newSingleThreadScheduledExecutor()) {
@@ -295,6 +299,91 @@ class VocabularyOutboxIT {
                 polls.cancel(false);
             }
         }
+    }
+
+    @Test
+    void interactionConsumerAwardsXpFromRelayEnvelopeWithoutDeadLettering() throws Exception {
+        Path jar = Path.of(requiredEnv("VG_G2_INTERACTION_JAR")).toAbsolutePath();
+        assertThat(jar).isRegularFile();
+        String dbUrl = requiredEnv("TOEIC_VOCAB_TEST_DB_URL");
+        String dbUser = requiredEnv("TOEIC_VOCAB_TEST_DB_USER");
+        String dbPassword = requiredEnv("TOEIC_VOCAB_TEST_DB_PASSWORD");
+        String interactionDb = "vg_g2_interaction_" + UUID.randomUUID().toString().replace("-", "");
+        String interactionUrl = dbUrl.replaceFirst("/[^/?]+(?=\\?|$)", "/" + interactionDb);
+        assertThat(interactionUrl).isNotEqualTo(dbUrl);
+        var databaseAdmin = new JdbcTemplate(new DriverManagerDataSource(dbUrl, dbUser, dbPassword));
+        var ledger = new JdbcTemplate(new DriverManagerDataSource(interactionUrl, dbUser, dbPassword));
+        var broker = new RabbitAdmin(rabbit);
+        String queueName = "interaction.game-events";
+        String deadLetters = queueName + ".dlq";
+        assertThat(broker.getQueueInfo(queueName)).isNull();
+        Path log = Files.createTempFile("vg-g2-interaction-", ".log");
+        databaseAdmin.execute("CREATE DATABASE " + interactionDb);
+        Process interaction = null;
+        try {
+            var command = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),
+                    "-Xmx256m", "-jar", jar.toString(), "--server.port=0");
+            var env = command.environment();
+            env.put("DB_URL", interactionUrl);
+            env.put("DB_USER", dbUser);
+            env.put("DB_PASSWORD", dbPassword);
+            env.put("JWT_SECRET", "vg-g2-isolated-interaction-fixture-key");
+            env.put("INTERNAL_SERVICE_KEY", "vg-g2-isolated-internal-key");
+            env.put("RABBIT_HOST", rabbitConnection.getHost());
+            env.put("RABBIT_USER", "f02_it");
+            env.put("RABBIT_PASSWORD", requiredEnv("F02_RABBIT_PASSWORD"));
+            env.put("SPRING_RABBITMQ_PORT", Integer.toString(rabbitConnection.getPort()));
+            env.put("SPRING_RABBITMQ_VIRTUAL_HOST", "f02_it");
+            interaction = command.redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            Process running = interaction;
+            awaitCondition(() -> {
+                assertThat(running.isAlive()).as("Interaction startup log at %s", log).isTrue();
+                var info = broker.getQueueInfo(queueName);
+                return info != null && info.getConsumerCount() == 1;
+            }, 60, "Interaction GameEventConsumer listening on " + queueName + ", log at " + log);
+
+            UUID learner = UUID.randomUUID();
+            service.submitReview(learner, request(0));
+            UUID eventId = UUID.fromString(onlyEnvelope().path("eventId").asText());
+            relay(rabbit, 3000).forward();
+            assertThat(published()).isTrue();
+            awaitCondition(() -> ledger.queryForObject(
+                    "SELECT count(*) FROM xp_ledger WHERE event_id = ?", Integer.class, eventId) == 1,
+                    10, "Interaction ledger entry for " + eventId);
+
+            assertThat(ledger.queryForMap("""
+                    SELECT learner_id, activity_key, source, xp_awarded FROM xp_ledger WHERE event_id = ?
+                    """, eventId)).containsEntry("learner_id", learner)
+                    .containsEntry("activity_key", "vocab.review:" + learner + ":" + CARD + ":1")
+                    .containsEntry("source", "FLASHCARD")
+                    .containsEntry("xp_awarded", 8);
+            assertThat(broker.getQueueInfo(deadLetters)).isNotNull();
+            assertThat(rabbit.receive(deadLetters, 500)).isNull();
+        } finally {
+            if (interaction != null) {
+                interaction.destroy();
+                if (!interaction.waitFor(10, TimeUnit.SECONDS)) {
+                    interaction.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+                }
+            }
+            broker.deleteQueue(queueName);
+            broker.deleteQueue(deadLetters);
+            broker.deleteExchange(queueName + ".dlx");
+            databaseAdmin.execute("DROP DATABASE " + interactionDb);
+        }
+        Files.deleteIfExists(log);
+    }
+
+    private static void awaitCondition(BooleanSupplier condition, int seconds, String expectation)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        do {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(100);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Timed out waiting for " + expectation);
     }
 
     private void declareExchange() {
