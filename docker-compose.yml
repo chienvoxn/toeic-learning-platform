@@ -177,7 +177,12 @@ services:
     environment:
       <<: *app
       DB_URL: jdbc:postgresql://vocabulary-db:5432/vocabulary_db
-    depends_on: { vocabulary-db: { condition: service_healthy } }
+      RABBIT_HOST: rabbitmq
+      RABBIT_USER: ${RABBIT_USER:-toeic}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+    depends_on:
+      vocabulary-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
 volumes:
   identity_data:
   content_data:
