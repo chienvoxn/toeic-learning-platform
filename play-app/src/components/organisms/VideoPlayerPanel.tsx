@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 9,
     backgroundColor: colors.media,
-    borderRadius: radii.sm,
+    borderRadius: radii.lg,
     overflow: 'hidden',
   },
   fallbackBox: {
