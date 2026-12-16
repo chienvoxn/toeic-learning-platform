@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ApiClientError,
+  fetchGameMe,
+  fetchStudyQueue,
+  GameMeResponse,
+  ReviewRating,
+  StudyCardView,
+  StudyQueueView,
+  submitReview,
+} from '@/api';
+import { GAME_ME_QUERY_KEY } from '@/features/game/useGameMe';
+import { generateUuidV4 } from '@/lib/uuid';
+import { shouldRetryVocabularyError } from './useVocabularyDecks';
+
+export interface XpGainState {
+  xpDelta: number;
+  leveledUpTo: number | null;
+}
+
+const GAME_POLL_MAX_ATTEMPTS = 3;
+const GAME_POLL_INTERVAL_MS = 1500;
+const SUBMIT_503_MAX_RETRIES = 2;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function useFlashcardStudy(deckId?: string) {
+  const queryClient = useQueryClient();
+
+  const queueQuery = useQuery<StudyQueueView>({
+    queryKey: ['vocabulary', 'queue', deckId ?? 'all'],
+    queryFn: () => fetchStudyQueue(deckId, 20),
+    retry: shouldRetryVocabularyError,
+  });
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reviewedCount, setReviewedCount] = useState(0);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [deckUnavailable, setDeckUnavailable] = useState(false);
+  const [xpGain, setXpGain] = useState<XpGainState | null>(null);
+
+  const currentRequestIdRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const cards = queueQuery.data?.cards ?? [];
+  const currentCard: StudyCardView | null =
+    currentIndex < cards.length ? cards[currentIndex] : null;
+  const isCompleted =
+    !queueQuery.isLoading && !queueQuery.isError && cards.length > 0 && currentCard === null;
+  const isEmptyQueue =
+    !queueQuery.isLoading && !queueQuery.isError && cards.length === 0;
+
+  // Ensure each active card has a fresh UUID v4 requestId; preserved on network retry
+  useEffect(() => {
+    if (currentCard && !currentRequestIdRef.current) {
+      currentRequestIdRef.current = generateUuidV4();
+    }
+  }, [currentCard]);
+
+  const refreshGameWithRetry = useCallback(
+    async (prevGame: GameMeResponse | undefined) => {
+      await queryClient.invalidateQueries({ queryKey: GAME_ME_QUERY_KEY });
+
+      for (let attempt = 0; attempt < GAME_POLL_MAX_ATTEMPTS; attempt += 1) {
+        if (!isMountedRef.current) return;
+        try {
+          const latest = await queryClient.fetchQuery<GameMeResponse>({
+            queryKey: GAME_ME_QUERY_KEY,
+            queryFn: fetchGameMe,
+            staleTime: 0,
+          });
+          if (!isMountedRef.current) return;
+
+          if (prevGame) {
+            const xpDelta = latest.totalXp - prevGame.totalXp;
+            const leveledUp = latest.level > prevGame.level;
+            if (xpDelta > 0 || leveledUp) {
+              setXpGain({
+                xpDelta: Math.max(0, xpDelta),
+                leveledUpTo: leveledUp ? latest.level : null,
+              });
+              return;
+            }
+          } else {
+            return;
+          }
+        } catch {
+          // Game API unavailable (404/501/network) — study continues normally
+          return;
+        }
+
+        if (attempt < GAME_POLL_MAX_ATTEMPTS - 1) {
+          await delay(GAME_POLL_INTERVAL_MS);
+        }
+      }
+    },
+    [queryClient]
+  );
+
+  const flip = useCallback(() => {
+    setIsFlipped((prev) => !prev);
+  }, []);
+
+  const rate = useCallback(
+    async (rating: ReviewRating) => {
+      if (!currentCard || isSubmitting) return;
+
+      if (!currentRequestIdRef.current) {
+        currentRequestIdRef.current = generateUuidV4();
+      }
+      const requestId = currentRequestIdRef.current;
+
+      setIsSubmitting(true);
+      setStatusMessage(null);
+
+      const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
+
+      let attempt = 0;
+      while (attempt <= SUBMIT_503_MAX_RETRIES) {
+        try {
+          await submitReview({
+            requestId,
+            cardId: currentCard.cardId,
+            rating,
+            expectedVersion: currentCard.version,
+          });
+
+          if (!isMountedRef.current) return;
+
+          // Advance to next card and reset requestId for the next card
+          currentRequestIdRef.current = null;
+          setReviewedCount((prev) => prev + 1);
+          setCurrentIndex((prev) => prev + 1);
+          setIsFlipped(false);
+          setIsSubmitting(false);
+
+          // Invalidate & poll server XP/level (never computed on client)
+          void refreshGameWithRetry(prevGame);
+          return;
+        } catch (err) {
+          if (!isMountedRef.current) return;
+
+          if (err instanceof ApiClientError) {
+            if (err.status === 503 && attempt < SUBMIT_503_MAX_RETRIES) {
+              attempt += 1;
+              continue;
+            }
+
+            if (err.status === 404 || err.code === 'DECK_UNAVAILABLE') {
+              setDeckUnavailable(true);
+              setStatusMessage('Bộ từ vựng không còn khả dụng.');
+              setIsSubmitting(false);
+              return;
+            }
+
+            if (
+              err.status === 409 &&
+              (err.code === 'STALE_VERSION' || err.code === 'CARD_NOT_DUE')
+            ) {
+              currentRequestIdRef.current = null;
+              setStatusMessage('Thẻ đã được cập nhật, đang tải lại hàng đợi.');
+              setCurrentIndex(0);
+              setIsFlipped(false);
+              setIsSubmitting(false);
+              void queueQuery.refetch();
+              return;
+            }
+
+            if (err.status === 503) {
+              setStatusMessage(
+                'Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau.'
+              );
+              setIsSubmitting(false);
+              return;
+            }
+
+            if (err.status === 0) {
+              // Network error: keep current card AND keep same requestId for retry
+              setStatusMessage(
+                'Lỗi kết nối mạng. Nhấn lại để thử gửi với cùng yêu cầu.'
+              );
+              setIsSubmitting(false);
+              return;
+            }
+
+            setStatusMessage('Không thể ghi nhận đánh giá. Vui lòng thử lại.');
+            setIsSubmitting(false);
+            return;
+          }
+
+          setStatusMessage('Không thể ghi nhận đánh giá. Vui lòng thử lại.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+    },
+    [currentCard, isSubmitting, queryClient, queueQuery, refreshGameWithRetry]
+  );
+
+  return {
+    queueQuery,
+    cards,
+    currentCard,
+    currentIndex,
+    isFlipped,
+    isSubmitting,
+    reviewedCount,
+    isCompleted,
+    isEmptyQueue,
+    statusMessage,
+    deckUnavailable,
+    xpGain,
+    flip,
+    rate,
+  };
+}

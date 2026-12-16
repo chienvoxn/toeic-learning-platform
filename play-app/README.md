@@ -17,11 +17,12 @@ npx expo export --platform web
 
 - `src/theme/`: Token thiết kế trích từ `frontend/src/index.css` (HSL → hex) kèm token gamified (`reward`, `streak`, `levelUp`).
 - `src/components/atoms/`: `Button`, `Text`, `Icon`, `Badge`, `ProgressBar`, `Avatar`, `TextInput`, `Chip`, `Spinner`.
-- `src/components/molecules/`: `XpChip`, `StreakCounter`, `DailyGoalRing`, `StatTile`, `LessonCardPlaceholder`.
-- `src/components/organisms/`: `StudyHeader`, `BadgeShelf`.
-- `src/components/templates/`: `DashboardTemplate`.
-- `src/features/`: Container & React Query hooks (`auth/`, `game/`).
-- `src/api/`: HTTP client, DTOs, token storage.
+- `src/components/molecules/`: `XpChip`, `StreakCounter`, `DailyGoalRing`, `StatTile`, `LessonCardPlaceholder`, `FlashcardFace`, `RatingButtons`, `DeckSummaryCard`, `XpGainToast`.
+- `src/components/organisms/`: `StudyHeader`, `BadgeShelf`, `FlashcardDeck`, `DeckList`.
+- `src/components/templates/`: `DashboardTemplate`, `StudyTemplate`.
+- `src/features/`: Container & React Query hooks (`auth/`, `game/`, `vocabulary/`).
+- `src/api/`: HTTP client, DTOs, token storage, `vocabularyApi`.
+- `src/lib/`: Tiện ích thuần (`reduceMotion`, `uuid` dùng `expo-crypto`).
 
 ### Quy tắc phụ thuộc
 
