@@ -58,6 +58,19 @@ public final class VocabularyViews {
             long intervalDurationSeconds
     ) {}
 
+    public record LookupCardView(
+            UUID cardId,
+            UUID deckId,
+            String englishWord,
+            String ipa,
+            String partOfSpeech,
+            String vietnameseMeaning,
+            String exampleSentenceEn,
+            String exampleSentenceVi,
+            String toeicTip,
+            boolean saved
+    ) {}
+
     public record StudyCardView(
             UUID cardId,
             UUID deckId,
