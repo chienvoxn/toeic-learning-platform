@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { HardShadow, PressableBrutal, Text } from '@/components/atoms';
+import { Button, HardShadow, PressableBrutal, Text, TextInput } from '@/components/atoms';
 import { FlashcardFace, RatingButtons, XpGainToast } from '@/components/molecules';
 import { FlashcardDeck } from '@/components/organisms';
 import { BADGE_NAMES, getBadgeDisplayName } from '@/lib/badgeNames';
@@ -184,5 +184,35 @@ describe('VG-UI1 Neo-Brutalism Design System', () => {
     rerender(<XpGainToast xpDelta={8} leveledUpTo={3} />);
     expect(queryByText('+8 XP')).toBeTruthy();
     expect(queryByText(/Lên cấp/)).toBeNull();
+  });
+
+  it('keeps TextInput mounted across focus, blur, and error changes while updating focus border', () => {
+    const { getByTestId, rerender } = render(
+      <TextInput label="Email" testID="stable-input" />,
+    );
+
+    const initialNode = getByTestId('stable-input');
+    fireEvent(initialNode, 'focus');
+    const focusedNode = getByTestId('stable-input');
+    expect(focusedNode).toBe(initialNode);
+    expect(focusedNode.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ borderColor: colors.accentPrimary })]),
+    );
+
+    fireEvent(focusedNode, 'blur');
+    expect(getByTestId('stable-input')).toBe(initialNode);
+
+    rerender(<TextInput label="Email" testID="stable-input" error="Lỗi" />);
+    expect(getByTestId('stable-input')).toBe(initialNode);
+  });
+
+  it('reports accessibilityState.busy on Button when loading is true', () => {
+    const { getByTestId } = render(
+      <Button label="Đăng nhập" onPress={() => {}} loading testID="loading-btn" />,
+    );
+    expect(getByTestId('loading-btn').props.accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    });
   });
 });

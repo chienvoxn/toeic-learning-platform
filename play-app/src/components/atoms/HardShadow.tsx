@@ -84,7 +84,7 @@ export interface PressableBrutalProps {
   contentStyle?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link' | 'none';
-  accessibilityState?: { disabled?: boolean; selected?: boolean };
+  accessibilityState?: { disabled?: boolean; selected?: boolean; busy?: boolean };
   testID?: string;
 }
 

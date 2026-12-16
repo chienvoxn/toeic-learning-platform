@@ -77,7 +77,7 @@ export function Button({
       borderRadius={radii.button}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       testID={testID}
       style={style}
       contentStyle={[
