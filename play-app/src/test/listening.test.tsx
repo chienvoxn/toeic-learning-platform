@@ -387,4 +387,112 @@ describe('VG-G5 Listening', () => {
     expect(res.stream.url).toBe('/ms/v1/contents/listening/media/m1/stream');
     expect(res.cookieHeader).toBe('media_token=abc123; sid=xyz789');
   });
+
+  it('retries getExerciseAttempt on transient failure without re-submitting', async () => {
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    let submitCalls = 0;
+    let getAttemptCalls = 0;
+
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return jsonResponse({ totalXp: 100, level: 2, currentStreak: 2 });
+      }
+      if (url.endsWith('/ms/v1/contents/listening/lessons/lesson-1')) {
+        return jsonResponse({
+          id: 'lesson-1',
+          status: 'PUBLISHED',
+          title: 'Retry Get Lesson',
+          description: null,
+          topic: 'OFFICE',
+          level: 'BEGINNER',
+          source: { type: 'YOUTUBE', youtubeVideoId: 'abc123' },
+          transcript: { available: false, segmentCount: 0 },
+          exercises: { available: true, questionCount: 1 },
+          publishedAt: '2026-12-16T00:00:00Z',
+        });
+      }
+      if (url.endsWith('/exercises/lessons/lesson-1/attempts')) {
+        return jsonResponse(
+          {
+            attemptId: 'att-retry',
+            status: 'IN_PROGRESS',
+            expiresAt: '2026-12-16T23:59:59Z',
+            totalQuestions: 1,
+            questions: [
+              {
+                position: 1,
+                prompt: 'Question 1?',
+                options: { A: 'Opt A', B: 'Opt B', C: 'Opt C' },
+                startMs: null,
+                endMs: null,
+              },
+            ],
+          },
+          201
+        );
+      }
+      if (url.endsWith('/exercises/attempts/att-retry/submit')) {
+        submitCalls += 1;
+        return jsonResponse({
+          attemptId: 'att-retry',
+          status: 'SUBMITTED',
+          correctCount: 1,
+          totalQuestions: 1,
+          scorePercent: 100,
+          submittedAt: '2026-12-16T10:00:00Z',
+        });
+      }
+      if (url.endsWith('/exercises/attempts/att-retry')) {
+        getAttemptCalls += 1;
+        if (getAttemptCalls === 1) {
+          return jsonResponse({ code: 'DEPENDENCY_UNAVAILABLE', message: 'Temporary' }, 503);
+        }
+        return jsonResponse({
+          attemptId: 'att-retry',
+          status: 'SUBMITTED',
+          lessonId: 'lesson-1',
+          lessonTitle: 'Retry Get Lesson',
+          startedAt: '2026-12-16T09:55:00Z',
+          submittedAt: '2026-12-16T10:00:00Z',
+          correctCount: 1,
+          totalQuestions: 1,
+          scorePercent: 100,
+          questions: [
+            {
+              position: 1,
+              prompt: 'Question 1?',
+              options: { A: 'Opt A', B: 'Opt B', C: 'Opt C' },
+              startMs: null,
+              endMs: null,
+              chosen: 'A',
+              correctChoice: 'A',
+              isCorrect: true,
+              explanation: 'Correct.',
+            },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const Wrapper = createWrapper();
+    const { getByText } = render(
+      <Wrapper>
+        <ListeningLessonScreen />
+      </Wrapper>
+    );
+
+    await waitFor(() => expect(getByText('Làm bài tập (+XP)')).toBeTruthy());
+    fireEvent.press(getByText('Làm bài tập (+XP)'));
+    await waitFor(() => expect(getByText('Question 1?')).toBeTruthy());
+    fireEvent.press(getByText('Opt A'));
+    fireEvent.press(getByText('Nộp bài'));
+
+    await waitFor(() => {
+      expect(getByText('100%')).toBeTruthy();
+    });
+    expect(submitCalls).toBe(1);
+    expect(getAttemptCalls).toBe(2);
+  });
 });
