@@ -222,6 +222,16 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
       // Pressing +5s should seek to 5500 + 5000 = 10500ms (not 0 + 5000)
       fireEvent.press(screen.getByRole('button', { name: 'Tua tới 5 giây' }));
       expect(onSelectTranscriptTime).toHaveBeenCalledWith(10500);
+
+      // Advance playback to 60s (60000ms) -> +5s must seek to 65000ms (65s)
+      fireEvent(videoEl, 'timeUpdate', { currentTarget: { currentTime: 60 } });
+      fireEvent.press(screen.getByRole('button', { name: 'Tua tới 5 giây' }));
+      expect(onSelectTranscriptTime).toHaveBeenLastCalledWith(65000);
+
+      // At 0s, -5s clamps to 0ms
+      fireEvent(videoEl, 'timeUpdate', { currentTarget: { currentTime: 0 } });
+      fireEvent.press(screen.getByRole('button', { name: 'Tua lùi 5 giây' }));
+      expect(onSelectTranscriptTime).toHaveBeenLastCalledWith(0);
     } finally {
       Platform.OS = prevOs;
     }
