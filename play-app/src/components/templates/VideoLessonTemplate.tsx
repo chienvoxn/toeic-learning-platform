@@ -19,12 +19,14 @@ export function VideoLessonTemplate({
   return (
     <SafeAreaView style={styles.safeArea}>
       {toast ? <View style={styles.toastWrap}>{toast}</View> : null}
+      <View style={styles.stickyTop}>
+        {header}
+        {player}
+      </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {header}
-        {player}
         {exerciseSection}
       </ScrollView>
     </SafeAreaView>
@@ -34,11 +36,16 @@ export function VideoLessonTemplate({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   toastWrap: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
+  },
+  stickyTop: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
   scrollContent: {
     padding: spacing.md,
