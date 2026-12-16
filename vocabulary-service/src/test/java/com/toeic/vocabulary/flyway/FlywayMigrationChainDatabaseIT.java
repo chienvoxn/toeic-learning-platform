@@ -71,8 +71,8 @@ class FlywayMigrationChainDatabaseIT {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).hasSize(BASELINE.size() + 2);
-        assertThat(history.getLast().get("version")).isEqualTo("4");
+        assertThat(history).hasSize(BASELINE.size() + 3);
+        assertThat(history.getLast().get("version")).isEqualTo("5");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
         for (int i = 0; i < BASELINE.size(); i++) {
             BaselineEntry expected = BASELINE.get(i);
@@ -84,9 +84,9 @@ class FlywayMigrationChainDatabaseIT {
     }
 
     @Test
-    void v3UpgradeKeepsSeedLearnerProgressAndOutbox() {
+    void v4UpgradeKeepsSeedLearnerProgressAndOutbox() {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).target("3").load().migrate();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("4").load().migrate();
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         var decks = jdbc.queryForList("SELECT * FROM decks ORDER BY deck_id");
@@ -112,6 +112,14 @@ class FlywayMigrationChainDatabaseIT {
         assertThat(jdbc.queryForList("SELECT * FROM flashcards ORDER BY card_id")).isEqualTo(cards);
         assertThat(jdbc.queryForList("SELECT * FROM learner_card_progress")).isEqualTo(progress);
         assertThat(jdbc.queryForList("SELECT * FROM outbox_events")).isEqualTo(outbox);
+        UUID learner = UUID.randomUUID();
+        UUID savedDeck = UUID.randomUUID();
+        Object card = cards.getFirst().get("card_id");
+        jdbc.update("INSERT INTO learner_saved_decks (learner_id, deck_id) VALUES (?, ?)", learner, savedDeck);
+        jdbc.update("INSERT INTO learner_saved_cards (learner_id, card_id, saved_at) VALUES (?, ?, now())", learner, card);
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM flashcards WHERE card_id = ?", card))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForList("SELECT card_id FROM learner_saved_cards")).hasSize(1);
     }
 
     @Test
