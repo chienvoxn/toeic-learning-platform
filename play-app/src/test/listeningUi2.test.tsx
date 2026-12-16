@@ -253,4 +253,51 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     expect(onTimeUpdate).toHaveBeenCalledWith(2500, 10000);
     expect(mockPlayer.pause).not.toHaveBeenCalled();
   });
+
+  it('computes 16:9 YouTube player height from container width instead of fixed 220', () => {
+    const {
+      computeYoutubePlayerHeight,
+    } = require('@/components/organisms/NativeVideoPlayers.native');
+    expect(computeYoutubePlayerHeight(350)).toBe(197);
+    expect(computeYoutubePlayerHeight(390)).toBe(219);
+    expect(computeYoutubePlayerHeight(0)).toBe(0);
+  });
+
+  it('renders sticky player outside ScrollView in VideoLessonTemplate', () => {
+    const { VideoLessonTemplate } = require('@/components/templates');
+    const { Text: RNText } = require('react-native');
+    const { UNSAFE_getByType } = render(
+      <VideoLessonTemplate
+        player={<RNText testID="sticky-player">StickyPlayer</RNText>}
+        exerciseSection={<RNText testID="exercise-body">Exercises</RNText>}
+      />
+    );
+
+    const scrollView = UNSAFE_getByType(require('react-native').ScrollView);
+    const serializedScroll = JSON.stringify(scrollView.props.children);
+    expect(serializedScroll).toContain('exercise-body');
+    expect(serializedScroll).not.toContain('sticky-player');
+    expect(screen.getByTestId('sticky-player')).toBeTruthy();
+  });
+
+  it('renders YouTube transcript lines as non-interactive text without seek', () => {
+    render(
+      <VideoPlayerPanel
+        sourceType="YOUTUBE"
+        title="YouTube Transcript"
+        youtubeVideoId="dQw4w9WgXcQ"
+        transcriptSegments={SAMPLE_SEGMENTS}
+      />
+    );
+
+    const line = screen.getByRole('text', {
+      name: /Mốc 0:00: Welcome to the listening lesson\./i,
+    });
+    expect(line).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: /Mốc 0:00: Welcome to the listening lesson\./i,
+      })
+    ).toBeNull();
+  });
 });
