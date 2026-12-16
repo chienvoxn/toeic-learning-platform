@@ -217,7 +217,7 @@ jobs:
           verify_report ExamImportServiceIT 13
           verify_report LegacyMediaVerifierDatabaseIT 14
           verify_report QuizMediaWriteDatabaseIT 8
-          verify_report QuizMediaReadDatabaseIT 9
+          verify_report QuizMediaReadDatabaseIT 12
           verify_report MembershipClientTest 6
           verify_report ProContentProtectionDatabaseIT 14
 
