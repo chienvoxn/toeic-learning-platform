@@ -163,7 +163,8 @@ export function useFlashcardStudy(deckId?: string) {
 
       isSubmittingRef.current = true;
 
-      const pending = pendingRequestRef.current;
+      try {
+        const pending = pendingRequestRef.current;
       const isSamePendingAttempt =
         pending !== null &&
         pending.cardId === currentCard.cardId &&
@@ -188,8 +189,7 @@ export function useFlashcardStudy(deckId?: string) {
       const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
 
       let attempt = 0;
-      try {
-        while (attempt <= SUBMIT_503_MAX_RETRIES) {
+      while (attempt <= SUBMIT_503_MAX_RETRIES) {
         try {
           await submitReview({
             requestId,
