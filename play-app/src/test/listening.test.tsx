@@ -100,7 +100,7 @@ describe('VG-G5 Listening', () => {
         onSelectLesson={onSelect}
       />
     );
-    expect(getByText('Chưa có bài nghe công khai nào.')).toBeTruthy();
+    expect(getByText('Chưa có bài nghe phù hợp. Thử đổi bộ lọc nhé!')).toBeTruthy();
 
     rerender(
       <LessonList
@@ -314,13 +314,13 @@ describe('VG-G5 Listening', () => {
       </Wrapper>
     );
 
-    await waitFor(() => expect(getByText('Làm bài tập (+XP)')).toBeTruthy());
-    fireEvent.press(getByText('Làm bài tập (+XP)'));
+    await waitFor(() => expect(getByText('LÀM BÀI TẬP (+XP)')).toBeTruthy());
+    fireEvent.press(getByText('LÀM BÀI TẬP (+XP)'));
 
     await waitFor(() => expect(getByText('Where is the meeting?')).toBeTruthy());
     fireEvent.press(getByText('Room A'));
 
-    const submitBtn = getByText('Nộp bài');
+    const submitBtn = getByText('NỘP BÀI');
     fireEvent.press(submitBtn);
     fireEvent.press(submitBtn);
 
@@ -494,11 +494,11 @@ describe('VG-G5 Listening', () => {
       </Wrapper>
     );
 
-    await waitFor(() => expect(getByText('Làm bài tập (+XP)')).toBeTruthy());
-    fireEvent.press(getByText('Làm bài tập (+XP)'));
+    await waitFor(() => expect(getByText('LÀM BÀI TẬP (+XP)')).toBeTruthy());
+    fireEvent.press(getByText('LÀM BÀI TẬP (+XP)'));
     await waitFor(() => expect(getByText('Question 1?')).toBeTruthy());
     fireEvent.press(getByText('Opt A'));
-    fireEvent.press(getByText('Nộp bài'));
+    fireEvent.press(getByText('NỘP BÀI'));
 
     await waitFor(() => {
       expect(getByText('100%')).toBeTruthy();
