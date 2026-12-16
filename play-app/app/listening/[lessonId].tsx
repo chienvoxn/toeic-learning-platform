@@ -98,6 +98,7 @@ export default function ListeningLessonScreen() {
         onRetryPlayback={() => void refetchPlayback()}
         transcriptSegments={transcriptSegments}
         currentTimeMs={currentTimeMs}
+        onTimeUpdate={setCurrentTimeMs}
         onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
         reduceMotion={reduceMotion}
       />
