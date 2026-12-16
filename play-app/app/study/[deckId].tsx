@@ -175,7 +175,7 @@ export default function FlashcardStudyScreen() {
             onFlip={study.flip}
             ratingOptions={ratingOptions}
             onRate={(r) => void study.rate(r)}
-            isSubmitting={study.isSubmitting}
+            isSubmitting={study.isSubmitting || study.queueQuery.isFetching}
             reduceMotion={reduceMotion}
           />
         </View>

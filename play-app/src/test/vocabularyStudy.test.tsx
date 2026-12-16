@@ -888,4 +888,162 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     expect(await screen.findByText('invoice')).toBeTruthy();
     expect(screen.queryByText('Hoàn thành phiên học!')).toBeNull();
   });
+
+  it('generates a new requestId when changing rating after a network error', async () => {
+    const submitted: { requestId: string; rating: string }[] = [];
+    let failFirst = true;
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        const body = JSON.parse(init.body as string);
+        submitted.push({ requestId: body.requestId, rating: body.rating });
+        if (failFirst) {
+          failFirst = false;
+          throw new TypeError('Network request failed');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-change',
+            requestId: body.requestId,
+            cardId: body.cardId,
+            rating: body.rating,
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Học lại'));
+    });
+
+    expect(
+      await screen.findByText('Lỗi kết nối mạng. Nhấn lại để thử gửi với cùng yêu cầu.')
+    ).toBeTruthy();
+
+    // Change rating to GOOD -> must use a NEW requestId
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    expect(await screen.findByText('Hoàn thành phiên học!')).toBeTruthy();
+    expect(submitted).toHaveLength(2);
+    expect(submitted[0].rating).toBe('AGAIN');
+    expect(submitted[1].rating).toBe('GOOD');
+    expect(submitted[0].requestId).not.toBe(submitted[1].requestId);
+  });
+
+  it('recovers from 409 REQUEST_ID_PAYLOAD_MISMATCH by resetting requestId and reloading queue', async () => {
+    let queueCalls = 0;
+    const submittedIds: string[] = [];
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueCalls += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        const body = JSON.parse(init.body as string);
+        submittedIds.push(body.requestId);
+        if (submittedIds.length === 1) {
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({
+              code: 'REQUEST_ID_PAYLOAD_MISMATCH',
+              message: 'Payload mismatch',
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-rec',
+            requestId: body.requestId,
+            cardId: body.cardId,
+            rating: body.rating,
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    expect(
+      await screen.findByText('Thẻ đã được cập nhật, đang tải lại hàng đợi.')
+    ).toBeTruthy();
+    await waitFor(() => expect(queueCalls).toBe(2));
+
+    // Retry succeeds with a fresh requestId
+    fireEvent.press(screen.getByText('Lật thẻ'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+    expect(await screen.findByText('Hoàn thành phiên học!')).toBeTruthy();
+    expect(submittedIds).toHaveLength(2);
+    expect(submittedIds[0]).not.toBe(submittedIds[1]);
+  });
 });

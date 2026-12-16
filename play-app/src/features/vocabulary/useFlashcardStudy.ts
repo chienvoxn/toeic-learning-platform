@@ -49,7 +49,12 @@ export function useFlashcardStudy(deckId?: string) {
   const [deckUnavailable, setDeckUnavailable] = useState(false);
   const [xpGain, setXpGain] = useState<XpGainState | null>(null);
 
-  const currentRequestIdRef = useRef<string | null>(null);
+  const pendingRequestRef = useRef<{
+    requestId: string;
+    cardId: string;
+    rating: ReviewRating;
+    expectedVersion: number;
+  } | null>(null);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -90,10 +95,13 @@ export function useFlashcardStudy(deckId?: string) {
     }
   }, [isCompleted, queryClient]);
 
-  // Ensure each active card has a fresh UUID v4 requestId; preserved on network retry
+  // Reset pending request when active card changes
   useEffect(() => {
-    if (currentCard && !currentRequestIdRef.current) {
-      currentRequestIdRef.current = generateUuidV4();
+    if (
+      pendingRequestRef.current &&
+      (!currentCard || pendingRequestRef.current.cardId !== currentCard.cardId)
+    ) {
+      pendingRequestRef.current = null;
     }
   }, [currentCard]);
 
@@ -145,10 +153,23 @@ export function useFlashcardStudy(deckId?: string) {
     async (rating: ReviewRating) => {
       if (!currentCard || isSubmitting) return;
 
-      if (!currentRequestIdRef.current) {
-        currentRequestIdRef.current = generateUuidV4();
-      }
-      const requestId = currentRequestIdRef.current;
+      const pending = pendingRequestRef.current;
+      const isSamePendingAttempt =
+        pending !== null &&
+        pending.cardId === currentCard.cardId &&
+        pending.rating === rating &&
+        pending.expectedVersion === currentCard.version;
+
+      const requestId = isSamePendingAttempt
+        ? pending.requestId
+        : generateUuidV4();
+
+      pendingRequestRef.current = {
+        requestId,
+        cardId: currentCard.cardId,
+        rating,
+        expectedVersion: currentCard.version,
+      };
 
       setIsSubmitting(true);
       setStatusMessage(null);
@@ -168,8 +189,8 @@ export function useFlashcardStudy(deckId?: string) {
 
           if (!isMountedRef.current) return;
 
-          // Advance to next card and reset requestId for the next card
-          currentRequestIdRef.current = null;
+          // Advance to next card and clear pending requestId
+          pendingRequestRef.current = null;
           setReviewedCount((prev) => prev + 1);
           setCurrentIndex((prev) => prev + 1);
           setIsFlipped(false);
@@ -197,9 +218,11 @@ export function useFlashcardStudy(deckId?: string) {
 
             if (
               err.status === 409 &&
-              (err.code === 'STALE_VERSION' || err.code === 'CARD_NOT_DUE')
+              (err.code === 'STALE_VERSION' ||
+                err.code === 'CARD_NOT_DUE' ||
+                err.code === 'REQUEST_ID_PAYLOAD_MISMATCH')
             ) {
-              currentRequestIdRef.current = null;
+              pendingRequestRef.current = null;
               setStatusMessage('Thẻ đã được cập nhật, đang tải lại hàng đợi.');
               setCurrentIndex(0);
               setIsFlipped(false);
