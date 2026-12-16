@@ -22,3 +22,20 @@ export { AnswerOption, type AnswerOptionProps, type AnswerOptionState } from './
 export { LessonCard, type LessonCardProps } from './LessonCard';
 export { ScoreSummary, type ScoreSummaryProps } from './ScoreSummary';
 export { TranscriptLine, type TranscriptLineProps } from './TranscriptLine';
+export {
+  PlaybackControls,
+  type PlaybackControlsProps,
+} from './PlaybackControls';
+export {
+  SpeedToggle,
+  nextPlaybackSpeed,
+  PLAYBACK_SPEEDS,
+  type PlaybackSpeed,
+  type SpeedToggleProps,
+} from './SpeedToggle';
+export {
+  SubtitleToggle,
+  nextSubtitleMode,
+  type SubtitleMode,
+  type SubtitleToggleProps,
+} from './SubtitleToggle';

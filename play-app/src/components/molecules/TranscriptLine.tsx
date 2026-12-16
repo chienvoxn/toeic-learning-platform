@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/atoms';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fontFamilies, radii, spacing, typography } from '@/theme';
 
 export interface TranscriptLineProps {
   startMs: number;
@@ -36,7 +36,7 @@ export function TranscriptLine({
       <View style={[styles.timeBadge, active && styles.activeTimeBadge]}>
         <Text
           variant="caption"
-          style={{ color: active ? colors.primaryForeground : colors.mutedForeground }}
+          style={[styles.timeText, { color: active ? colors.inkPrimary : colors.inkSecondary }]}
         >
           {timeLabel}
         </Text>
@@ -45,7 +45,7 @@ export function TranscriptLine({
         variant="body"
         style={[
           styles.text,
-          { color: active ? colors.foreground : colors.mutedForeground },
+          { color: active ? colors.inkPrimary : colors.inkSecondary },
         ]}
       >
         {text}
@@ -61,24 +61,30 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     minHeight: 44,
   },
   activeRow: {
-    backgroundColor: colors.accent,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
+    backgroundColor: colors.warning,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.accentHighlight,
   },
   timeBadge: {
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radii.sm,
-    backgroundColor: colors.muted,
+    backgroundColor: colors.subtle,
   },
   activeTimeBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accentHighlight,
+  },
+  timeText: {
+    fontFamily: fontFamilies.mono,
+    fontVariant: ['tabular-nums'],
   },
   text: {
     flex: 1,
+    fontSize: typography.fontSize.transcript,
+    lineHeight: typography.lineHeight.transcript,
   },
 });

@@ -24,7 +24,13 @@ export {
   type LessonListProps,
 } from './LessonList';
 export {
+  SyncedTranscript,
+  findActiveSegmentIndex,
+  type SyncedTranscriptProps,
+} from './SyncedTranscript';
+export {
   VideoPlayerPanel,
+  clampSeekMs,
   type TranscriptSegmentView,
   type VideoPlayerPanelProps,
 } from './VideoPlayerPanel';
