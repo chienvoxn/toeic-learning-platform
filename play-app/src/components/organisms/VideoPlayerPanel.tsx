@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Button, Spinner, Text } from '@/components/atoms';
 import {
   PlaybackControls,
@@ -39,6 +39,7 @@ export interface VideoPlayerPanelProps {
   subtitleMode?: SubtitleMode;
   onSubtitleModeChange?: (mode: SubtitleMode) => void;
   externalSeek?: { ms: number; seq: number } | null;
+  viewportHeight?: number;
 }
 
 export function VideoPlayerPanel({
@@ -59,7 +60,10 @@ export function VideoPlayerPanel({
   subtitleMode: controlledSubtitleMode,
   onSubtitleModeChange,
   externalSeek,
+  viewportHeight,
 }: VideoPlayerPanelProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const videoFrameMaxHeight = Math.round((viewportHeight ?? windowHeight) * 0.36);
   const [internalTimeMs, setInternalTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState<number | undefined>(undefined);
   const [isPlaying, setIsPlaying] = useState(Platform.OS !== 'web');
@@ -67,6 +71,7 @@ export function VideoPlayerPanel({
   const [internalSubtitleMode, setInternalSubtitleMode] = useState<SubtitleMode>('EN');
   const [seekRequest, setSeekRequest] = useState<{ ms: number; seq: number } | null>(null);
   const webVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lastExternalSeekSeqRef = useRef<number | null>(null);
 
   const subtitleMode = controlledSubtitleMode ?? internalSubtitleMode;
   const setSubtitleMode = useCallback(
@@ -91,7 +96,8 @@ export function VideoPlayerPanel({
   );
 
   useEffect(() => {
-    if (!externalSeek) return;
+    if (!externalSeek || externalSeek.seq === lastExternalSeekSeqRef.current) return;
+    lastExternalSeekSeqRef.current = externalSeek.seq;
     const clamped = clampSeekMs(externalSeek.ms, durationMs);
     updateTime(clamped);
     if (Platform.OS === 'web' && webVideoRef.current) {
@@ -255,7 +261,10 @@ export function VideoPlayerPanel({
 
   return (
     <View style={styles.container}>
-      <View style={styles.videoFrame} testID="video-frame">
+      <View
+        style={[styles.videoFrame, { maxHeight: videoFrameMaxHeight }]}
+        testID="video-frame"
+      >
         {renderPlayer()}
       </View>
 
