@@ -47,8 +47,32 @@ export default function FlashcardStudyScreen() {
       return;
     }
 
+    const isInteractiveTarget = (target: EventTarget | null): boolean => {
+      if (!target || typeof target !== 'object') return false;
+      const el = target as {
+        tagName?: string;
+        getAttribute?: (name: string) => string | null;
+        isContentEditable?: boolean;
+      };
+      if (el.isContentEditable) return true;
+      const tag = el.tagName?.toUpperCase();
+      if (
+        tag === 'BUTTON' ||
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'A'
+      ) {
+        return true;
+      }
+      const role = el.getAttribute?.('role');
+      return role === 'button';
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
       if (!study.currentCard || study.deckUnavailable) return;
+      if (isInteractiveTarget(event.target)) return;
 
       if (event.code === 'Space' || event.key === 'Enter') {
         event.preventDefault();
@@ -56,7 +80,9 @@ export default function FlashcardStudyScreen() {
         return;
       }
 
-      if (!study.isFlipped || study.isSubmitting) return;
+      if (!study.isFlipped || study.isSubmitting || study.queueQuery.isFetching) {
+        return;
+      }
 
       const shortcutMap: Record<string, RatingValue> = {
         '1': 'AGAIN',
@@ -128,6 +154,27 @@ export default function FlashcardStudyScreen() {
             label="Về thư viện"
             onPress={() => router.replace('/(tabs)/vocabulary')}
             variant="primary"
+            accessibilityLabel="Về thư viện từ vựng"
+          />
+        </View>
+      ) : null}
+
+      {!study.deckUnavailable && study.queueQuery.isError ? (
+        <View style={[styles.completionCard, shadows.brutal]}>
+          <Text variant="h2">Không thể tải hàng đợi ôn tập</Text>
+          <Text variant="body" tone="muted">
+            Dịch vụ tạm thời gián đoạn hoặc mất kết nối. Vui lòng thử lại.
+          </Text>
+          <Button
+            label="Thử lại"
+            onPress={() => void study.queueQuery.refetch()}
+            variant="primary"
+            accessibilityLabel="Thử lại tải hàng đợi ôn tập"
+          />
+          <Button
+            label="Về thư viện"
+            onPress={() => router.replace('/(tabs)/vocabulary')}
+            variant="outline"
             accessibilityLabel="Về thư viện từ vựng"
           />
         </View>

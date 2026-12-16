@@ -1046,4 +1046,200 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     expect(submittedIds).toHaveLength(2);
     expect(submittedIds[0]).not.toBe(submittedIds[1]);
   });
+
+  it('ignores keyboard Space/Enter when focus is on a button or event.repeat is true', async () => {
+    const originalOS = Platform.OS;
+    Platform.OS = 'web';
+    const listeners: Record<
+      string,
+      ((e: {
+        code?: string;
+        key?: string;
+        repeat?: boolean;
+        defaultPrevented?: boolean;
+        target?: unknown;
+        preventDefault: () => void;
+      }) => void)[]
+    > = {};
+    const origAdd = window.addEventListener;
+    const origRemove = window.removeEventListener;
+    window.addEventListener = ((type: string, fn: (e: never) => void) => {
+      listeners[type] = listeners[type] ?? [];
+      listeners[type].push(fn as never);
+    }) as typeof window.addEventListener;
+    window.removeEventListener = ((type: string, fn: (e: never) => void) => {
+      listeners[type] = (listeners[type] ?? []).filter(
+        (f) => f !== (fn as never)
+      );
+    }) as typeof window.removeEventListener;
+
+    setupFetch(async (url: string) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+
+    // Repeat keydown should be ignored
+    act(() => {
+      for (const fn of listeners['keydown'] ?? []) {
+        fn({ code: 'Space', repeat: true, preventDefault: () => {} });
+      }
+    });
+    expect(screen.queryByText('đàm phán')).toBeNull();
+
+    // Flip normally
+    act(() => {
+      for (const fn of listeners['keydown'] ?? []) {
+        fn({ code: 'Space', preventDefault: () => {} });
+      }
+    });
+    expect(await screen.findByText('đàm phán')).toBeTruthy();
+
+    // Pressing Enter/Space while a rating button is focused must NOT flip back
+    act(() => {
+      for (const fn of listeners['keydown'] ?? []) {
+        fn({
+          key: 'Enter',
+          target: { tagName: 'BUTTON', getAttribute: () => 'button' },
+          preventDefault: () => {},
+        });
+      }
+    });
+    expect(screen.getByText('đàm phán')).toBeTruthy();
+
+    window.addEventListener = origAdd;
+    window.removeEventListener = origRemove;
+    Platform.OS = originalOS;
+  });
+
+  it('renders queue error card with Retry and Back to Library, and handles 404 as unavailable', async () => {
+    let queueCalls = 0;
+    setupFetch(async (url: string) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueCalls += 1;
+        if (queueCalls === 1) {
+          throw new TypeError('Network error');
+        }
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ code: 'NOT_FOUND', message: 'Not found' }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+
+    expect(
+      await screen.findByText('Không thể tải hàng đợi ôn tập')
+    ).toBeTruthy();
+    expect(screen.getByText('Về thư viện')).toBeTruthy();
+
+    // Retry triggers refetch -> 404 -> unavailable
+    await act(async () => {
+      fireEvent.press(screen.getByText('Thử lại'));
+    });
+
+    expect(await screen.findByText('Bộ từ không còn khả dụng')).toBeTruthy();
+    expect(queueCalls).toBe(2);
+  });
+
+  it('prevents duplicate review submission on rapid double-press', async () => {
+    let postCalls = 0;
+    let resolvePost!: (val: unknown) => void;
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        postCalls += 1;
+        return new Promise((resolve) => {
+          resolvePost = resolve;
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+
+    const goodBtn = await screen.findByText('Tốt');
+    fireEvent.press(goodBtn);
+    fireEvent.press(goodBtn);
+
+    await waitFor(() => expect(postCalls).toBe(1));
+
+    await act(async () => {
+      resolvePost({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          reviewId: 'rev-1',
+          requestId: 'req-1',
+          cardId: 'card-1',
+          rating: 'GOOD',
+          previousState: 'NEW',
+          newState: 'LEARNING',
+          intervalDays: 0,
+          intervalDurationSeconds: 600,
+          humanIntervalLabel: '10 phút',
+          easeFactor: 2.5,
+          repetitions: 1,
+          dueAt: '2026-12-16T10:10:00Z',
+          reviewedAt: '2026-12-16T10:00:00Z',
+          version: 2,
+          idempotentReplay: false,
+        }),
+      });
+    });
+  });
+
+  it('renders error state with Retry on library and deck detail screens', async () => {
+    setupFetch(async () => {
+      throw new TypeError('Network error');
+    });
+
+    const lib = renderWithQuery(<VocabularyLibraryScreen />);
+    expect(
+      await screen.findByText('Không thể tải danh sách bộ từ vựng. Vui lòng thử lại.')
+    ).toBeTruthy();
+    lib.unmount();
+
+    renderWithQuery(<VocabularyDeckDetailScreen />);
+    expect(await screen.findByText('Không thể tải bộ từ')).toBeTruthy();
+  });
 });

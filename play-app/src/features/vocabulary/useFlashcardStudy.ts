@@ -55,6 +55,7 @@ export function useFlashcardStudy(deckId?: string) {
     rating: ReviewRating;
     expectedVersion: number;
   } | null>(null);
+  const isSubmittingRef = useRef(false);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -94,6 +95,13 @@ export function useFlashcardStudy(deckId?: string) {
       void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'decks'] });
     }
   }, [isCompleted, queryClient]);
+
+  const queueUnavailable =
+    queueQuery.isError &&
+    queueQuery.error instanceof ApiClientError &&
+    (queueQuery.error.status === 404 ||
+      queueQuery.error.code === 'DECK_UNAVAILABLE');
+  const effectiveDeckUnavailable = deckUnavailable || queueUnavailable;
 
   // Reset pending request when active card changes
   useEffect(() => {
@@ -151,7 +159,9 @@ export function useFlashcardStudy(deckId?: string) {
 
   const rate = useCallback(
     async (rating: ReviewRating) => {
-      if (!currentCard || isSubmitting) return;
+      if (!currentCard || isSubmittingRef.current) return;
+
+      isSubmittingRef.current = true;
 
       const pending = pendingRequestRef.current;
       const isSamePendingAttempt =
@@ -178,7 +188,8 @@ export function useFlashcardStudy(deckId?: string) {
       const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
 
       let attempt = 0;
-      while (attempt <= SUBMIT_503_MAX_RETRIES) {
+      try {
+        while (attempt <= SUBMIT_503_MAX_RETRIES) {
         try {
           await submitReview({
             requestId,
@@ -258,6 +269,9 @@ export function useFlashcardStudy(deckId?: string) {
           return;
         }
       }
+      } finally {
+        isSubmittingRef.current = false;
+      }
     },
     [currentCard, isSubmitting, queryClient, queueQuery, refreshGameWithRetry]
   );
@@ -273,7 +287,7 @@ export function useFlashcardStudy(deckId?: string) {
     isCompleted,
     isEmptyQueue,
     statusMessage,
-    deckUnavailable,
+    deckUnavailable: effectiveDeckUnavailable,
     xpGain,
     flip,
     rate,
