@@ -46,3 +46,9 @@ npx expo export --platform web
 - **Giới hạn:**
   - Chọn dòng transcript hiện chỉ tô sáng dòng tương ứng (chưa seek trình phát theo thời gian).
   - Query `playback` dùng `staleTime` mặc định `0` (có thể gọi lại `POST /playback` khi remount để tránh dùng cookie hết hạn).
+
+## Ghi chú phiên bản Expo SDK 52
+
+- **`expo-font` (`~13.0.4`, bắt buộc major 13):** Không được để `expo-font` trôi về bản mới hơn (ví dụ `58.x`) vì sẽ gọi API `registerWebModule` không tương thích với `expo-modules-core` `2.2.3` của SDK 52, gây lỗi trắng trang trên web (`/play/`).
+- **`query-string` (`^7.1.3`, bắt buộc major 7):** `expo-router` `4.0.x` yêu cầu `query-string` dạng CommonJS (v7); bản `>= 8` (ESM-only) gây lỗi `TypeError: o.stringify is not a function` trên Metro web bundle.
+- Các ràng buộc trên được kiểm tra tự động trong `src/test/sdkCompatibility.test.ts`.
