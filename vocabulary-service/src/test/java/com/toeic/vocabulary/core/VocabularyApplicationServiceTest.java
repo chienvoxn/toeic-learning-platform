@@ -26,6 +26,7 @@ class VocabularyApplicationServiceTest {
     @Mock private ProgressStore progressStore;
     @Mock private ReviewLogStore reviewLogStore;
     @Mock private AdvisoryLockManager advisoryLockManager;
+    @Mock private SavedCardStore savedCardStore;
 
     private VocabularyApplicationService service;
     private Clock fixedClock;
@@ -41,7 +42,7 @@ class VocabularyApplicationServiceTest {
         now = Instant.parse("2026-11-29T00:00:00Z");
         fixedClock = Clock.fixed(now, ZoneOffset.UTC);
         service = new VocabularyApplicationService(
-                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, fixedClock, mock(ReviewOutbox.class)
+                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, fixedClock, mock(ReviewOutbox.class), savedCardStore
         );
     }
 
@@ -53,6 +54,7 @@ class VocabularyApplicationServiceTest {
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
         when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
 
         LearnerCardProgress stub = LearnerCardProgress.createInitialStub(UUID.randomUUID(), learnerId, cardId, now);
         when(progressStore.lockByLearnerAndCard(learnerId, cardId)).thenReturn(Optional.of(stub));
@@ -88,7 +90,7 @@ class VocabularyApplicationServiceTest {
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(invocation -> currentTime.get());
         service = new VocabularyApplicationService(
-                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, clock, mock(ReviewOutbox.class)
+                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, clock, mock(ReviewOutbox.class), savedCardStore
         );
 
         Flashcard card = new Flashcard(cardId, deckId, 1, "negotiate", "", "v.",
@@ -96,6 +98,7 @@ class VocabularyApplicationServiceTest {
         LearnerCardProgress stub = LearnerCardProgress.createInitialStub(UUID.randomUUID(), learnerId, cardId, now);
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(card));
         when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
         when(progressStore.lockByLearnerAndCard(learnerId, cardId)).thenAnswer(invocation -> {
             currentTime.set(afterLock);
             return Optional.of(stub);
@@ -196,6 +199,7 @@ class VocabularyApplicationServiceTest {
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
         when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
 
         // DB progress currently has version = 2
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -220,6 +224,7 @@ class VocabularyApplicationServiceTest {
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
         when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
 
         // DB progress has dueAt = now + 1 hour, version = 1
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -243,6 +248,7 @@ class VocabularyApplicationServiceTest {
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
         when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
 
         // DB progress has dueAt == exact now
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -312,7 +318,7 @@ class VocabularyApplicationServiceTest {
         Flashcard newCard = new Flashcard(newCardId, deckId, 2, "obligated", "/ˈɑː.blɪ.ɡeɪ.tɪd/", "adj.", "bắt buộc", "En", "Vi", "Tip", now);
         when(progressStore.findNewFlashcards(learnerId, deckId, 19)).thenReturn(List.of(newCard));
 
-        VocabularyViews.StudyQueueView queue = service.getStudyQueue(learnerId, deckId, 20);
+        VocabularyViews.StudyQueueView queue = service.getStudyQueue(true, learnerId, deckId, 20);
 
         assertNotNull(queue);
         assertEquals(1, queue.dueCountTotal());
@@ -350,7 +356,7 @@ class VocabularyApplicationServiceTest {
         when(reviewLogStore.countTotalReviews(learnerId)).thenReturn(3L);
         when(reviewLogStore.countPositiveRecallReviews(learnerId)).thenReturn(3L);
 
-        VocabularyViews.LearnerVocabularyProgressView progressView = service.getLearnerProgress(learnerId);
+        VocabularyViews.LearnerVocabularyProgressView progressView = service.getLearnerProgress(true, learnerId);
 
         assertNotNull(progressView);
         assertEquals(20, progressView.totalCards());
