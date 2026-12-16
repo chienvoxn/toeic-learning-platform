@@ -236,4 +236,46 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
       Platform.OS = prevOs;
     }
   });
+
+  it('does not pause native player when 250ms poll sees playing=false during buffering', () => {
+    jest.useFakeTimers();
+    const mockPlayer = {
+      play: jest.fn(),
+      pause: jest.fn(),
+      playing: false,
+      currentTime: 0,
+      duration: 10,
+      playbackRate: 1,
+    };
+    jest.doMock('expo-video', () => ({
+      VideoView: () => null,
+      useVideoPlayer: () => mockPlayer,
+    }));
+    jest.doMock('react-native-youtube-iframe', () => () => null);
+
+    try {
+      const { NativeMp4Player: NativeMp4 } = require('@/components/organisms/NativeVideoPlayers.native');
+      const onPlayingChange = jest.fn();
+      const onTimeUpdate = jest.fn();
+
+      render(
+        <NativeMp4
+          streamUrl="https://cdn.example.com/video.mp4"
+          isPlaying
+          onPlayingChange={onPlayingChange}
+          onTimeUpdate={onTimeUpdate}
+        />
+      );
+
+      jest.advanceTimersByTime(250);
+
+      expect(onTimeUpdate).toHaveBeenCalled();
+      expect(onPlayingChange).not.toHaveBeenCalled();
+      expect(mockPlayer.pause).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+      jest.dontMock('expo-video');
+      jest.dontMock('react-native-youtube-iframe');
+    }
+  });
 });
