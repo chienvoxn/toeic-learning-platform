@@ -68,14 +68,14 @@ describe('DS2 Playful & Gamified Design System', () => {
 
     const btn = getByTestId('lip-btn');
     const faceBefore = btn.findAllByType(Animated.View)[0];
-    const flatBefore = Object.assign({}, ...(Array.isArray(faceBefore.props.style) ? faceBefore.props.style : [faceBefore.props.style]));
-    const totalBefore = (flatBefore.marginTop ?? 0) + (flatBefore.borderBottomWidth ?? 0);
+    const flatBefore = StyleSheet.flatten(faceBefore.props.style);
 
     fireEvent(btn, 'pressIn');
     const facePressed = btn.findAllByType(Animated.View)[0];
-    const flatPressed = Object.assign({}, ...(Array.isArray(facePressed.props.style) ? facePressed.props.style : [facePressed.props.style]));
-    const totalPressed = (flatPressed.marginTop ?? 0) + (flatPressed.borderBottomWidth ?? 0);
-    expect(totalPressed).toBe(totalBefore);
+    const flatPressed = StyleSheet.flatten(facePressed.props.style);
+    expect(flatPressed.marginTop).toBeUndefined();
+    expect(flatPressed.minHeight).toBe(flatBefore.minHeight);
+    expect(flatPressed.transform).toBeDefined();
 
     fireEvent(btn, 'pressOut');
     fireEvent.press(btn);
