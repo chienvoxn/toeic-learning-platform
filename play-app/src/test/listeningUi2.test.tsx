@@ -1,0 +1,188 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  AnswerOption,
+  LessonCard,
+  PlaybackControls,
+  SpeedToggle,
+  SubtitleToggle,
+  nextPlaybackSpeed,
+  nextSubtitleMode,
+} from '@/components/molecules';
+import {
+  SyncedTranscript,
+  VideoPlayerPanel,
+  clampSeekMs,
+  findActiveSegmentIndex,
+} from '@/components/organisms';
+import { colors } from '@/theme';
+
+const SAMPLE_SEGMENTS = [
+  { startMs: 0, endMs: 4000, text: 'Welcome to the listening lesson.' },
+  { startMs: 4000, endMs: 9000, text: 'Please listen carefully to the dialogue.' },
+  { startMs: 9000, endMs: 14000, text: 'Answer the questions below.' },
+];
+
+describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
+  it('clamps seek targets between 0 and duration', () => {
+    expect(clampSeekMs(-5000, 12000)).toBe(0);
+    expect(clampSeekMs(3000, 12000)).toBe(3000);
+    expect(clampSeekMs(15000, 12000)).toBe(12000);
+    expect(clampSeekMs(-2000)).toBe(0);
+  });
+
+  it('cycles playback speed 0.75 -> 1 -> 1.25 -> 0.75', () => {
+    expect(nextPlaybackSpeed(0.75)).toBe(1);
+    expect(nextPlaybackSpeed(1)).toBe(1.25);
+    expect(nextPlaybackSpeed(1.25)).toBe(0.75);
+
+    const onChangeSpeed = jest.fn();
+    render(<SpeedToggle speed={0.75} onChangeSpeed={onChangeSpeed} />);
+    fireEvent.press(screen.getByRole('button', { name: /0\.75x/i }));
+    expect(onChangeSpeed).toHaveBeenCalledWith(1);
+  });
+
+  it('toggles subtitle mode EN <-> OFF when VI is unavailable, and EN -> EN+VI -> OFF when VI is available', () => {
+    expect(nextSubtitleMode('EN', false)).toBe('OFF');
+    expect(nextSubtitleMode('OFF', false)).toBe('EN');
+    expect(nextSubtitleMode('EN', true)).toBe('EN+VI');
+    expect(nextSubtitleMode('EN+VI', true)).toBe('OFF');
+    expect(nextSubtitleMode('OFF', true)).toBe('EN');
+
+    const onChangeMode = jest.fn();
+    render(<SubtitleToggle mode="EN" hasVi={false} onChangeMode={onChangeMode} />);
+    fireEvent.press(screen.getByRole('button', { name: /Phụ đề: EN/i }));
+    expect(onChangeMode).toHaveBeenCalledWith('OFF');
+  });
+
+  it('calls seekBy(-5000) and seekBy(5000) on PlaybackControls', () => {
+    const onSeekBy = jest.fn();
+    const onTogglePlay = jest.fn();
+    render(
+      <PlaybackControls
+        isPlaying={false}
+        onTogglePlay={onTogglePlay}
+        onSeekBy={onSeekBy}
+        supportsSeekAndSpeed
+      />
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Tua lùi 5 giây' }));
+    expect(onSeekBy).toHaveBeenCalledWith(-5000);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Tua tới 5 giây' }));
+    expect(onSeekBy).toHaveBeenCalledWith(5000);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Phát' }));
+    expect(onTogglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides unsupported seek and speed controls for YouTube lessons', () => {
+    render(
+      <VideoPlayerPanel
+        sourceType="YOUTUBE"
+        title="YouTube Listening"
+        youtubeVideoId="dQw4w9WgXcQ"
+        transcriptSegments={SAMPLE_SEGMENTS}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Tua lùi 5 giây' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tua tới 5 giây' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tốc độ phát/i })).toBeNull();
+    // Subtitle toggle is still available when transcript exists
+    expect(screen.getByRole('button', { name: /Phụ đề: EN/i })).toBeTruthy();
+  });
+
+  it('renders video frame with #111317 background and no hard shadow', () => {
+    render(
+      <VideoPlayerPanel
+        sourceType="UPLOAD"
+        title="MP4 Listening"
+        streamUrl="https://cdn.example.com/video.mp4"
+        transcriptSegments={SAMPLE_SEGMENTS}
+      />
+    );
+
+    const frame = screen.getByTestId('video-frame');
+    const flatStyle = Array.isArray(frame.props.style)
+      ? Object.assign({}, ...frame.props.style)
+      : frame.props.style;
+    expect(flatStyle.backgroundColor).toBe(colors.media);
+    expect(flatStyle.shadowOpacity).toBeUndefined();
+    expect(flatStyle.elevation).toBeUndefined();
+  });
+
+  it('highlights active transcript line based on currentTimeMs and seeks on tap', () => {
+    expect(findActiveSegmentIndex(SAMPLE_SEGMENTS, 1000)).toBe(0);
+    expect(findActiveSegmentIndex(SAMPLE_SEGMENTS, 5500)).toBe(1);
+    expect(findActiveSegmentIndex(SAMPLE_SEGMENTS, 10000)).toBe(2);
+
+    const onSelectTime = jest.fn();
+    const { rerender } = render(
+      <SyncedTranscript
+        segments={SAMPLE_SEGMENTS}
+        currentTimeMs={1000}
+        onSelectTime={onSelectTime}
+      />
+    );
+
+    const line1 = screen.getByRole('button', {
+      name: /Mốc 0:00: Welcome to the listening lesson\./i,
+    });
+    const line2 = screen.getByRole('button', {
+      name: /Mốc 0:04: Please listen carefully to the dialogue\./i,
+    });
+
+    expect(line1.props.accessibilityState.selected).toBe(true);
+    expect(line2.props.accessibilityState.selected).toBe(false);
+
+    rerender(
+      <SyncedTranscript
+        segments={SAMPLE_SEGMENTS}
+        currentTimeMs={5500}
+        onSelectTime={onSelectTime}
+      />
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: /Mốc 0:00: Welcome to the listening lesson\./i,
+      }).props.accessibilityState.selected
+    ).toBe(false);
+    expect(
+      screen.getByRole('button', {
+        name: /Mốc 0:04: Please listen carefully to the dialogue\./i,
+      }).props.accessibilityState.selected
+    ).toBe(true);
+
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: /Mốc 0:09: Answer the questions below\./i,
+      })
+    );
+    expect(onSelectTime).toHaveBeenCalledWith(9000);
+  });
+
+  it('renders LessonCard and AnswerOption with DS accessibility and status text', () => {
+    const onPress = jest.fn();
+    render(
+      <LessonCard
+        id="lesson-1"
+        title="Airport Announcement"
+        sourceType="UPLOAD"
+        level="B1"
+        hasTranscript
+        onPress={onPress}
+      />
+    );
+    fireEvent.press(screen.getByRole('button', { name: /Airport Announcement/i }));
+    expect(onPress).toHaveBeenCalledWith('lesson-1');
+
+    render(<AnswerOption choice="A" text="At Gate 5" state="correct" disabled />);
+    expect(screen.getByText('Đúng')).toBeTruthy();
+
+    render(<AnswerOption choice="B" text="At Gate 9" state="incorrect" disabled />);
+    expect(screen.getByText('Sai')).toBeTruthy();
+  });
+});
