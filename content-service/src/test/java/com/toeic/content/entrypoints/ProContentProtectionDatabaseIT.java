@@ -6,8 +6,10 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,13 +35,18 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.ObjectMapper;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -270,25 +277,43 @@ class ProContentProtectionDatabaseIT {
                 "No Hikari DB connection should be held while waiting on Membership HTTP");
     }
 
-    @Test
-    void proQuizMembershipUnavailableReturns503FailClosed() throws Exception {
+    private enum MembershipFailure { SERVER_ERROR, NOT_FOUND, MALFORMED_BODY, TIMEOUT }
+
+    @ParameterizedTest
+    @EnumSource(MembershipFailure.class)
+    void membershipUnavailableFailsClosedForQuizAndMedia(MembershipFailure failure) throws Exception {
         String learnerJwt = bearer(learnerId, "LEARNER", List.of());
+        String audio = registerProAudio();
+        switch (failure) {
+            case SERVER_ERROR -> membershipStatus.set(500);
+            case NOT_FOUND -> membershipStatus.set(404);
+            case MALFORMED_BODY -> membershipBody.set("{broken-json");
+            case TIMEOUT -> onMembershipRequest.set(() -> {
+                try {
+                    // MembershipClient allows three seconds for a response.
+                    Thread.sleep(Duration.ofMillis(3500));
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
 
-        membershipStatus.set(500);
-        mvc.perform(get("/ms/v1/contents/quizzes/{id}", proQuizId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isServiceUnavailable());
+        var quiz = mvc.perform(get("/ms/v1/contents/quizzes/{id}", proQuizId)
+                .header("Authorization", learnerJwt));
+        var media = mvc.perform(get(audio).header("Authorization", learnerJwt));
 
-        membershipStatus.set(404);
-        mvc.perform(get("/ms/v1/contents/quizzes/{id}", proQuizId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isServiceUnavailable());
+        assertEquals(2, membershipCallCount.get());
+        assertAll(
+                () -> assertEntitlementUnavailable(quiz),
+                () -> assertEntitlementUnavailable(media));
+    }
 
-        membershipStatus.set(200);
-        membershipBody.set("{broken-json");
-        mvc.perform(get("/ms/v1/contents/quizzes/{id}", proQuizId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isServiceUnavailable());
+    private static void assertEntitlementUnavailable(ResultActions response) throws Exception {
+        response.andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        {"code":"ENTITLEMENT_UNAVAILABLE","message":"Entitlement service temporarily unavailable"}
+                        """, JsonCompareMode.STRICT));
     }
 
     @Test
@@ -340,7 +365,28 @@ class ProContentProtectionDatabaseIT {
                         .header("X-Service-Key", "wrong-key"))
                 .andExpect(status().isForbidden());
 
-        // M-2 PRO media with real MembershipClient
+        String audio = registerProAudio();
+        mvc.perform(get(audio)).andExpect(status().isUnauthorized());
+
+        membershipBody.set("{\"planCode\":\"PRO\"}");
+        mvc.perform(get(audio).header("Authorization", learnerJwt))
+                .andExpect(status().isOk());
+        mvc.perform(get(audio.replace(proQuestionId.toString(), UUID.randomUUID().toString()))
+                        .header("Authorization", learnerJwt))
+                .andExpect(status().isNotFound());
+
+        membershipBody.set("{\"planCode\":\"FREE\"}");
+        mvc.perform(get(audio).header("Authorization", learnerJwt))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code", is("PREMIUM_REQUIRED")));
+
+        membershipStatus.set(500);
+        mvc.perform(head(audio).header("Authorization", learnerJwt))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(""));
+    }
+
+    private String registerProAudio() throws IOException {
         Path audioFile = tempMediaDir.resolve("pro-audio.mp3");
         Files.writeString(audioFile, "fake-mp3-bytes");
         UUID mediaId = UUID.randomUUID();
@@ -352,23 +398,7 @@ class ProContentProtectionDatabaseIT {
                 "INSERT INTO quiz_media_links (link_id, media_id, quiz_id, question_id, role) VALUES (?, ?, ?, ?, 'AUDIO')",
                 UUID.randomUUID(), mediaId, proQuizId, proQuestionId);
 
-        membershipBody.set("{\"planCode\":\"PRO\"}");
-        mvc.perform(get("/ms/v1/contents/quizzes/{quizId}/questions/{questionId}/media/audio",
-                        proQuizId, proQuestionId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isOk());
-
-        membershipBody.set("{\"planCode\":\"FREE\"}");
-        mvc.perform(get("/ms/v1/contents/quizzes/{quizId}/questions/{questionId}/media/audio",
-                        proQuizId, proQuestionId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isForbidden());
-
-        membershipStatus.set(500);
-        mvc.perform(get("/ms/v1/contents/quizzes/{quizId}/questions/{questionId}/media/audio",
-                        proQuizId, proQuestionId)
-                        .header("Authorization", learnerJwt))
-                .andExpect(status().isServiceUnavailable());
+        return "/ms/v1/contents/quizzes/" + proQuizId + "/questions/" + proQuestionId + "/media/audio";
     }
 
     private String bearer(UUID userId, String role, List<String> permissions) {

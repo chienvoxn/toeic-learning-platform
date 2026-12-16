@@ -1,6 +1,7 @@
 package com.toeic.content.media.service;
 
 import com.toeic.content.adapters.security.TokenService.Actor;
+import com.toeic.content.media.core.EntitlementUnavailable;
 import com.toeic.content.media.core.MediaEntitlementPort;
 import com.toeic.content.media.core.QuizMediaKind;
 import com.toeic.content.media.core.QuizMediaRecord;
@@ -50,7 +51,7 @@ public class QuizMediaRead {
         try {
             return entitlements.canReadPremiumMedia(userId, quizId);
         } catch (RuntimeException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            throw new EntitlementUnavailable();
         }
     }
 
