@@ -41,7 +41,7 @@ class VocabularyApplicationServiceTest {
         now = Instant.parse("2026-11-29T00:00:00Z");
         fixedClock = Clock.fixed(now, ZoneOffset.UTC);
         service = new VocabularyApplicationService(
-                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, fixedClock
+                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, fixedClock, mock(ReviewOutbox.class)
         );
     }
 
@@ -88,7 +88,7 @@ class VocabularyApplicationServiceTest {
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(invocation -> currentTime.get());
         service = new VocabularyApplicationService(
-                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, clock
+                deckStore, flashcardStore, progressStore, reviewLogStore, advisoryLockManager, clock, mock(ReviewOutbox.class)
         );
 
         Flashcard card = new Flashcard(cardId, deckId, 1, "negotiate", "", "v.",
