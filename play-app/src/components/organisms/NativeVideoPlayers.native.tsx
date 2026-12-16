@@ -51,12 +51,9 @@ export function NativeMp4Player({
           ? Math.round(player.duration * 1000)
           : undefined;
       onTimeUpdate?.(currentMs, durationMs);
-      if (typeof player.playing === 'boolean') {
-        onPlayingChange?.(player.playing);
-      }
     }, 250);
     return () => clearInterval(timer);
-  }, [player, onTimeUpdate, onPlayingChange]);
+  }, [player, onTimeUpdate]);
 
   return (
     <VideoView
