@@ -35,3 +35,11 @@ npx expo export --platform web
 
 - **Native (iOS/Android):** `expo-secure-store` với khóa `toeic_auth_token`.
 - **Web (`/play/`):** `window.sessionStorage` + bộ nhớ đệm in-memory với cùng khóa `toeic_auth_token` như `frontend/src/lib/api-client.ts`, giúp `/play/` dùng chung phiên đăng nhập với ứng dụng web chính trên cùng origin.
+
+## Luyện nghe Video (VG-G5)
+
+- **Thư viện & Chi tiết bài nghe:** Chỉ phát các bài đã xuất bản (`PUBLISHED`) qua `/ms/v1/contents/listening/lessons` (không gọi endpoint preview/bản nháp).
+- **YouTube:** Nhúng chính thức qua `iframe` (web) và `react-native-youtube-iframe` + `react-native-webview` (native), không gọi `/playback`.
+- **MP4 (UPLOAD):** Gọi `POST /ms/v1/contents/listening/lessons/{id}/playback` để lấy stream URL; trên web dùng `<video>` cùng origin, trên native dùng `expo-video` kèm header `Cookie` nếu có.
+- **Bài tập & XP:** Chấm điểm hoàn toàn ở server (`/api/v1/interactions/listening/exercises/...`); XP lấy từ `GET /api/v1/interactions/game/me`. Dictation để chờ `Sắp có (0 XP)`.
+- **Dependencies mới:** `expo-video`, `react-native-youtube-iframe`, `react-native-webview`.
