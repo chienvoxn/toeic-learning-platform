@@ -70,7 +70,8 @@ class FlywayMigrationChainDatabaseIT {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).hasSize(BASELINE.size());
+        assertThat(history).hasSize(BASELINE.size() + 1);
+        assertThat(history.getLast().get("version")).isEqualTo("3");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
         for (int i = 0; i < BASELINE.size(); i++) {
             BaselineEntry expected = BASELINE.get(i);
@@ -79,6 +80,31 @@ class FlywayMigrationChainDatabaseIT {
             assertThat(actual.get("description")).isEqualTo(expected.description());
             assertThat(((Number) actual.get("checksum")).intValue()).isEqualTo(expected.checksum());
         }
+    }
+
+    @Test
+    void v2UpgradeKeepsSeedAndLearnerProgress() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("2").load().migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
+                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        var decks = jdbc.queryForList("SELECT * FROM decks ORDER BY deck_id");
+        var cards = jdbc.queryForList("SELECT * FROM flashcards ORDER BY card_id");
+        assertThat(decks).hasSize(5);
+        assertThat(cards).hasSize(100);
+        jdbc.update("""
+                INSERT INTO learner_card_progress
+                    (progress_id, learner_id, card_id, state, due_at, last_reviewed_at, review_count, version)
+                VALUES (?, ?, ?, 'REVIEW', now(), now(), 3, 3)
+                """, UUID.randomUUID(), UUID.randomUUID(), cards.getFirst().get("card_id"));
+        var progress = jdbc.queryForList("SELECT * FROM learner_card_progress");
+
+        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
+
+        assertThat(jdbc.queryForList("SELECT * FROM decks ORDER BY deck_id")).isEqualTo(decks);
+        assertThat(jdbc.queryForList("SELECT * FROM flashcards ORDER BY card_id")).isEqualTo(cards);
+        assertThat(jdbc.queryForList("SELECT * FROM learner_card_progress")).isEqualTo(progress);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class)).isZero();
     }
 
     @Test

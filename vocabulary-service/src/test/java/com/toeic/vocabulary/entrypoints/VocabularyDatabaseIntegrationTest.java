@@ -27,7 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
 @EnabledIfEnvironmentVariable(named = "TOEIC_VOCAB_TEST_DB_URL", matches = "jdbc:postgresql:.*")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "auth.jwt-secret=phase3b-fixture-key-for-isolated-vocabulary-tests",
-        "services.internal-key=phase3b-fixture-internal-key"
+        "services.internal-key=phase3b-fixture-internal-key",
+        "toeic.vocabulary.outbox.enabled=false"
 })
 class VocabularyDatabaseIntegrationTest {
 
