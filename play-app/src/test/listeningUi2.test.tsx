@@ -254,13 +254,19 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     expect(mockPlayer.pause).not.toHaveBeenCalled();
   });
 
-  it('computes 16:9 YouTube player height from container width instead of fixed 220', () => {
+  it('computes 16:9 YouTube player height from container width and clamps to maxHeight on 667x375 and 768x1024', () => {
     const {
       computeYoutubePlayerHeight,
     } = require('@/components/organisms/NativeVideoPlayers.native');
+    // Uncapped 16:9
     expect(computeYoutubePlayerHeight(350)).toBe(197);
     expect(computeYoutubePlayerHeight(390)).toBe(219);
     expect(computeYoutubePlayerHeight(0)).toBe(0);
+    // Landscape phone 667x375 (maxHeight = 135)
+    expect(computeYoutubePlayerHeight(635, 135)).toBe(135);
+    // Tablet 768x1024 (maxHeight = 369)
+    expect(computeYoutubePlayerHeight(736, 369)).toBe(369);
+    expect(computeYoutubePlayerHeight(608, 369)).toBe(342);
   });
 
   it('renders sticky player outside ScrollView with maxWidth 640 and no clipping while header, transcript, and exercises scroll', () => {
