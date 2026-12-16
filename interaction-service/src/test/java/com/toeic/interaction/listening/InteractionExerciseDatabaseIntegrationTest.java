@@ -12,6 +12,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.toeic.interaction.InteractionApplication;
 import com.toeic.interaction.adapters.security.TokenService;
+import com.toeic.interaction.game.core.GameService;
+import com.toeic.interaction.game.data.JdbcGameStore;
 import com.toeic.interaction.listening.adapters.ContentAccessClient;
 import com.toeic.interaction.listening.adapters.ExerciseConfiguration;
 import com.toeic.interaction.listening.core.ExerciseService;
@@ -155,6 +157,10 @@ class InteractionExerciseDatabaseIntegrationTest {
     @BeforeEach
     void resetFixtures() {
         jdbc.execute("TRUNCATE listening_exercise_answers, listening_exercise_attempts, listening_progress, listening_notes");
+        jdbc.execute("""
+                TRUNCATE game_processed_events, xp_ledger, daily_xp, learner_active_day,
+                         learner_game_state, learner_badge, daily_goal_award
+                """);
         CLOCK.set(INITIAL_TIME);
         SNAPSHOTS.clear();
         ACCESS.clear();
@@ -1006,11 +1012,82 @@ class InteractionExerciseDatabaseIntegrationTest {
                 "listening.exercise.attempt-ttl-hours=" + ttl).applyTo(context);
         context.register(ExerciseConfiguration.class);
         context.getBeanFactory().registerSingleton("testListeningClock", CLOCK);
-        context.registerBean(JdbcExerciseRepository.class, () -> new JdbcExerciseRepository(jdbc));
+        context.registerBean(JdbcExerciseRepository.class,
+                () -> new JdbcExerciseRepository(jdbc, new GameService(new JdbcGameStore(jdbc), CLOCK)));
         context.registerBean(PlatformTransactionManager.class, () -> new JdbcTransactionManager(source));
         context.registerBean(ContentAccessClient.class, () -> new ContentAccessClient(JSON,
                 "http://127.0.0.1:" + content.getAddress().getPort(), KEY, Duration.ofSeconds(2), Duration.ofSeconds(3)));
         return context;
+    }
+
+    @Test
+    void gameFailureRollsBackGradingAndRetryAwardsExactlyOnce() throws Exception {
+        UUID attemptId = start(UUID.randomUUID()).expect(201).id();
+        jdbc.execute("ALTER TABLE learner_game_state ADD CONSTRAINT test_reject_game_xp CHECK (total_xp = 0)");
+        try {
+            submit(attemptId, VALID).error(500, "INTERNAL_ERROR");
+            assertThat(jdbc.queryForObject("SELECT status FROM listening_exercise_attempts WHERE attempt_id = ?",
+                    String.class, attemptId)).isEqualTo("IN_PROGRESS");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_exercise_answers WHERE is_correct IS NOT NULL",
+                    Long.class)).isZero();
+            for (String table : List.of("game_processed_events", "xp_ledger", "daily_xp", "learner_active_day")) {
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
+            }
+        } finally {
+            jdbc.execute("ALTER TABLE learner_game_state DROP CONSTRAINT test_reject_game_xp");
+        }
+        submit(attemptId, VALID).expect(200);
+        submit(attemptId, VALID).expect(200);
+        assertThat(jdbc.queryForList("SELECT xp_awarded FROM xp_ledger", Integer.class)).containsExactly(20);
+    }
+
+    @Test
+    void gradingCommitFailureRollsBackAnAlreadyWrittenReward() throws Exception {
+        UUID attemptId = start(UUID.randomUUID()).expect(201).id();
+        jdbc.execute("""
+                CREATE FUNCTION fail_grading_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    RAISE EXCEPTION 'test deferred grading failure';
+                END;
+                $$
+                """);
+        jdbc.execute("""
+                CREATE CONSTRAINT TRIGGER test_grading_commit
+                AFTER UPDATE ON listening_exercise_attempts DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW WHEN (NEW.status = 'SUBMITTED') EXECUTE FUNCTION fail_grading_commit()
+                """);
+        try {
+            submit(attemptId, VALID).error(500, "INTERNAL_ERROR");
+            assertThat(jdbc.queryForObject("SELECT status FROM listening_exercise_attempts WHERE attempt_id = ?",
+                    String.class, attemptId)).isEqualTo("IN_PROGRESS");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM xp_ledger", Long.class)).isZero();
+        } finally {
+            jdbc.execute("DROP TRIGGER test_grading_commit ON listening_exercise_attempts");
+            jdbc.execute("DROP FUNCTION fail_grading_commit()");
+        }
+        submit(attemptId, VALID).expect(200);
+        assertThat(jdbc.queryForList("SELECT xp_awarded FROM xp_ledger", Integer.class)).containsExactly(20);
+    }
+
+    @Test
+    void gameApiUsesJwtSubjectForReadAndGoal() throws Exception {
+        String game = "/api/v1/interactions/game";
+        UUID attemptId = start(UUID.randomUUID()).expect(201).id();
+        submit(attemptId, VALID).expect(200);
+        request("GET", game + "/me", null, null).error(401, "UNAUTHORIZED");
+        request("PUT", game + "/me/goal", expiredJwt(), "{").error(401, "UNAUTHORIZED");
+        request("GET", game + "/me/ledger?size=101", jwtA, null).error(400, "VALIDATION_FAILED");
+        assertThat(request("GET", game + "/me?learnerId=" + USER_A, jwtB, null)
+                .expect(200).json().path("totalXp").asInt()).isZero();
+        assertThat(request("GET", game + "/me/ledger", jwtB, null).expect(200).json().path("items").size()).isZero();
+        request("PUT", game + "/me/goal", jwtB,
+                "{\"dailyGoalXp\":100,\"learnerId\":\"" + USER_A + "\"}").error(400, "VALIDATION_FAILED");
+        request("PUT", game + "/me/goal?learnerId=" + USER_A, jwtB, "{\"dailyGoalXp\":100}").expect(200);
+        assertThat(request("GET", game + "/me", jwtA, null).expect(200).json().path("dailyGoalXp").asInt())
+                .isEqualTo(50);
+        assertThat(request("GET", game + "/me", jwtB, null).expect(200).json().path("dailyGoalXp").asInt())
+                .isEqualTo(100);
+        assertThat(request("GET", game + "/badges", jwtA, null).expect(200).json().size()).isEqualTo(11);
     }
 
     @Test

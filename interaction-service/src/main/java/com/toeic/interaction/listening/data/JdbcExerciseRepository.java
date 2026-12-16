@@ -1,5 +1,6 @@
 package com.toeic.interaction.listening.data;
 
+import com.toeic.interaction.game.core.GameService;
 import com.toeic.interaction.listening.core.ExerciseRepository;
 import com.toeic.interaction.listening.core.ExerciseSnapshotPort.Question;
 import com.toeic.interaction.listening.core.PageResult;
@@ -31,9 +32,11 @@ public class JdbcExerciseRepository implements ExerciseRepository {
             instant(rs, "expires_at"), instant(rs, "submitted_at"));
 
     private final JdbcTemplate jdbc;
+    private final GameService game;
 
-    public JdbcExerciseRepository(JdbcTemplate jdbc) {
+    public JdbcExerciseRepository(JdbcTemplate jdbc, GameService game) {
         this.jdbc = jdbc;
+        this.game = game;
     }
 
     @Override
@@ -137,6 +140,11 @@ public class JdbcExerciseRepository implements ExerciseRepository {
                 """, answers.stream().map(answer -> new Object[] {
                     answer.chosen(), answer.correct(), attemptId, answer.question().position()
                 }).toList());
+        Attempt graded = jdbc.queryForObject("""
+                SELECT * FROM listening_exercise_attempts WHERE attempt_id = ? AND status = 'SUBMITTED'
+                """, ATTEMPT, attemptId);
+        game.awardListening(graded.userId(), attemptId, graded.submittedAt(),
+                graded.correctCount(), graded.totalQuestions());
     }
 
     @Override
