@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public record ReviewCompletedEvent(UUID eventId, String type, int schemaVersion, Instant occurredAt,
                                    UUID learnerId, String activityKey, Payload payload) {
-    public static final String TYPE = "vocab.review.completed";
+    public static final String TYPE = "vocab.review.completed.v1";
     public static final String ROUTING_KEY = "vocabulary.review.completed";
     private static final UUID NAMESPACE = UUID.fromString("37e35ebd-245b-446f-975d-1a4e1f8f8e66");
 
