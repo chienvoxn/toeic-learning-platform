@@ -37,7 +37,7 @@ export function AudioButton({
 }: AudioButtonProps) {
   const supported = useMemo(() => isTtsSupported(), []);
   const isDisabled = disabled || !supported || !text.trim();
-  const dimension = size === 'sm' ? 40 : spacing.huge; // 48px default
+  const dimension = spacing.huge; // Always 48x48px circular touch target
 
   const handlePress = () => {
     if (isDisabled) return;
