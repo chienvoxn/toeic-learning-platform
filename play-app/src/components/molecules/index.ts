@@ -18,3 +18,7 @@ export { StatTile, type StatTileProps } from './StatTile';
 export { StreakCounter, type StreakCounterProps } from './StreakCounter';
 export { XpChip, type XpChipProps } from './XpChip';
 export { XpGainToast, type XpGainToastProps } from './XpGainToast';
+export { AnswerOption, type AnswerOptionProps, type AnswerOptionState } from './AnswerOption';
+export { LessonCard, type LessonCardProps } from './LessonCard';
+export { ScoreSummary, type ScoreSummaryProps } from './ScoreSummary';
+export { TranscriptLine, type TranscriptLineProps } from './TranscriptLine';
