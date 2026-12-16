@@ -263,12 +263,11 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     expect(computeYoutubePlayerHeight(0)).toBe(0);
   });
 
-  it('renders sticky player outside ScrollView with 48% maxHeight cap on 667pt screen while header, transcript, and exercises scroll', () => {
+  it('renders sticky player outside ScrollView with maxWidth 640 and no clipping while header, transcript, and exercises scroll', () => {
     const { VideoLessonTemplate } = require('@/components/templates');
     const RN = require('react-native');
     const { UNSAFE_getByType } = render(
       <VideoLessonTemplate
-        viewportHeight={667}
         header={<RN.Text testID="study-header">Header</RN.Text>}
         player={<RN.Text testID="sticky-player">StickyPlayer</RN.Text>}
         transcriptSection={<RN.Text testID="transcript-body">Transcript</RN.Text>}
@@ -280,9 +279,8 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     const flatStickyStyle = Array.isArray(stickyBox.props.style)
       ? Object.assign({}, ...stickyBox.props.style)
       : stickyBox.props.style;
-    expect(flatStickyStyle.maxHeight).toBe(Math.round(667 * 0.48));
-    expect(flatStickyStyle.overflow).toBe('hidden');
-    expect(667 - flatStickyStyle.maxHeight).toBeGreaterThan(0);
+    expect(flatStickyStyle.maxWidth).toBe(640);
+    expect(flatStickyStyle.overflow).toBeUndefined();
 
     const scrollView = UNSAFE_getByType(RN.ScrollView);
     const serializedScroll = JSON.stringify(scrollView.props.children);
@@ -291,6 +289,31 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     expect(serializedScroll).toContain('exercise-body');
     expect(serializedScroll).not.toContain('sticky-player');
     expect(screen.getByTestId('sticky-player')).toBeTruthy();
+  });
+
+  it('caps videoFrame maxHeight on wide desktop (1280x720) and landscape phone (667x375) so PlaybackControls stay visible', () => {
+    for (const vpHeight of [720, 375]) {
+      const { unmount } = render(
+        <VideoPlayerPanel
+          sourceType="UPLOAD"
+          title="Wide Viewport Video"
+          streamUrl="https://cdn.example.com/video.mp4"
+          transcriptSegments={SAMPLE_SEGMENTS}
+          viewportHeight={vpHeight}
+          renderTranscript={false}
+        />
+      );
+
+      const frame = screen.getByTestId('video-frame');
+      const flatStyle = Array.isArray(frame.props.style)
+        ? Object.assign({}, ...frame.props.style)
+        : frame.props.style;
+      expect(flatStyle.maxHeight).toBe(Math.round(vpHeight * 0.36));
+      expect(vpHeight - flatStyle.maxHeight).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'Tua lùi 5 giây' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Tua tới 5 giây' })).toBeTruthy();
+      unmount();
+    }
   });
 
   it('renders YouTube transcript lines as non-interactive text without seek', () => {
