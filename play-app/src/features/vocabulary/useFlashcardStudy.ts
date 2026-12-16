@@ -35,6 +35,9 @@ export function useFlashcardStudy(deckId?: string) {
     queryFn: () => fetchStudyQueue(deckId, 20),
     staleTime: 0,
     refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
     retry: shouldRetryVocabularyError,
   });
 
