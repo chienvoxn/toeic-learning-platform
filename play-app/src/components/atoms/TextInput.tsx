@@ -54,13 +54,13 @@ export function TextInput({
           {label}
         </Text>
       ) : null}
-      {focused && !error ? (
-        <HardShadow offset={2} shadowColor={colors.accentPrimary} borderRadius={radii.input}>
-          {inputElement}
-        </HardShadow>
-      ) : (
-        inputElement
-      )}
+      <HardShadow
+        offset={focused && !error ? 2 : 0}
+        shadowColor={focused && !error ? colors.accentPrimary : colors.transparent}
+        borderRadius={radii.input}
+      >
+        {inputElement}
+      </HardShadow>
       {error ? (
         <Text variant="caption" style={styles.errorText}>
           {error}
