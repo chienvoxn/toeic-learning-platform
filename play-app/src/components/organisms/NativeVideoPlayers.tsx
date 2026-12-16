@@ -2,6 +2,7 @@ import type { PlaybackSpeed } from '@/components/molecules';
 
 export interface NativeYoutubePlayerProps {
   videoId: string;
+  maxHeight?: number;
 }
 
 export function NativeYoutubePlayer(_props: NativeYoutubePlayerProps) {
@@ -15,6 +16,7 @@ export interface NativeMp4PlayerProps {
   playbackRate?: PlaybackSpeed;
   seekRequest?: { ms: number; seq: number } | null;
   onTimeUpdate?: (currentMs: number, durationMs?: number) => void;
+  maxHeight?: number;
 }
 
 export function NativeMp4Player(_props: NativeMp4PlayerProps) {
