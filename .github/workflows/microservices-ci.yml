@@ -302,6 +302,20 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: f02_it
+          RABBITMQ_DEFAULT_VHOST: f02_it
+          RABBITMQ_DEFAULT_PASS: f02_it_ci_rabbit_password
+        ports:
+          - 55672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
     defaults:
       run:
         working-directory: vocabulary-service
@@ -321,30 +335,21 @@ jobs:
           TOEIC_VOCAB_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/vocab_test
           TOEIC_VOCAB_TEST_DB_USER: test
           TOEIC_VOCAB_TEST_DB_PASSWORD: test
-        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
+          F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
+        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT,VocabularyOutboxIT
 
       - name: Verify Surefire reports executed all integration tests without skips
         run: |
-          REPORT="target/surefire-reports/com.toeic.vocabulary.entrypoints.VocabularyDatabaseIntegrationTest.txt"
-          if [ ! -f "$REPORT" ]; then
-            echo "ERROR: Surefire report not found at $REPORT"
-            exit 1
-          fi
-          cat "$REPORT"
-          if ! grep -q "Tests run: 8, Failures: 0, Errors: 0, Skipped: 0" "$REPORT"; then
-            echo "ERROR: Expected exactly 8 integration tests run with 0 failures, 0 errors, and 0 skipped."
-            exit 1
-          fi
-          FLYWAY_REPORT="target/surefire-reports/com.toeic.vocabulary.flyway.FlywayMigrationChainDatabaseIT.txt"
-          if [ ! -f "$FLYWAY_REPORT" ]; then
-            echo "ERROR: Surefire report not found at $FLYWAY_REPORT"
-            exit 1
-          fi
-          cat "$FLYWAY_REPORT"
-          if ! grep -q "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0" "$FLYWAY_REPORT"; then
-            echo "ERROR: Expected exactly 3 Flyway tests run with 0 failures, 0 errors, and 0 skipped."
-            exit 1
-          fi
+          set -euo pipefail
+          verify_report() {
+            local report="target/surefire-reports/com.toeic.vocabulary.$1.txt"
+            local count="$2"
+            cat "$report"
+            grep -q "^Tests run: $count, Failures: 0, Errors: 0, Skipped: 0," "$report"
+          }
+          verify_report entrypoints.VocabularyDatabaseIntegrationTest 8
+          verify_report flyway.FlywayMigrationChainDatabaseIT 4
+          verify_report adapters.messaging.VocabularyOutboxIT 8
 
   flyway-migration-matrix:
     name: Flyway Migration Chain (${{ matrix.service }})
