@@ -99,6 +99,7 @@ export default function ListeningLessonScreen() {
         transcriptSegments={transcriptSegments}
         currentTimeMs={currentTimeMs}
         onSelectTranscriptTime={(ms) => setCurrentTimeMs(ms)}
+        reduceMotion={reduceMotion}
       />
     </View>
   );
