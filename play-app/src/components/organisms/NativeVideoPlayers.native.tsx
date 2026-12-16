@@ -8,6 +8,18 @@ export function NativeYoutubePlayer({ videoId }: NativeYoutubePlayerProps) {
   return <YoutubePlayer height={220} videoId={videoId} />;
 }
 
+export function pollNativePlayerTime(
+  player: { currentTime?: number; duration?: number },
+  onTimeUpdate?: (currentMs: number, durationMs?: number) => void
+) {
+  const currentMs = Math.round((player.currentTime ?? 0) * 1000);
+  const durationMs =
+    typeof player.duration === 'number' && player.duration > 0
+      ? Math.round(player.duration * 1000)
+      : undefined;
+  onTimeUpdate?.(currentMs, durationMs);
+}
+
 export function NativeMp4Player({
   streamUrl,
   cookieHeader,
@@ -15,7 +27,6 @@ export function NativeMp4Player({
   playbackRate = 1,
   seekRequest,
   onTimeUpdate,
-  onPlayingChange,
 }: NativeMp4PlayerProps) {
   const source = cookieHeader
     ? { uri: streamUrl, headers: { Cookie: cookieHeader } }
@@ -45,12 +56,7 @@ export function NativeMp4Player({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      const currentMs = Math.round((player.currentTime ?? 0) * 1000);
-      const durationMs =
-        typeof player.duration === 'number' && player.duration > 0
-          ? Math.round(player.duration * 1000)
-          : undefined;
-      onTimeUpdate?.(currentMs, durationMs);
+      pollNativePlayerTime(player, onTimeUpdate);
     }, 250);
     return () => clearInterval(timer);
   }, [player, onTimeUpdate]);
