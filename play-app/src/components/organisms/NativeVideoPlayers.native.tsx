@@ -4,20 +4,25 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import YoutubePlayer from 'react-native-youtube-iframe';
 import type { NativeMp4PlayerProps, NativeYoutubePlayerProps } from './NativeVideoPlayers';
 
-export function computeYoutubePlayerHeight(width: number): number {
+export function computeYoutubePlayerHeight(width: number, maxHeight?: number): number {
   if (!Number.isFinite(width) || width <= 0) return 0;
-  return Math.round((width * 9) / 16);
+  const raw = Math.round((width * 9) / 16);
+  if (typeof maxHeight === 'number' && maxHeight > 0) {
+    return Math.min(raw, maxHeight);
+  }
+  return raw;
 }
 
-export function NativeYoutubePlayer({ videoId }: NativeYoutubePlayerProps) {
-  const [playerHeight, setPlayerHeight] = useState(0);
+export function NativeYoutubePlayer({ videoId, maxHeight }: NativeYoutubePlayerProps) {
+  const [width, setWidth] = useState(0);
+  const playerHeight = computeYoutubePlayerHeight(width, maxHeight);
   return (
     <View
       style={styles.youtubeWrap}
       onLayout={(e) => {
-        const next = computeYoutubePlayerHeight(e.nativeEvent.layout.width);
-        if (next > 0 && next !== playerHeight) {
-          setPlayerHeight(next);
+        const nextWidth = e.nativeEvent.layout.width;
+        if (nextWidth > 0 && nextWidth !== width) {
+          setWidth(nextWidth);
         }
       }}
     >
@@ -45,7 +50,10 @@ export function NativeMp4Player({
   playbackRate = 1,
   seekRequest,
   onTimeUpdate,
+  maxHeight,
 }: NativeMp4PlayerProps) {
+  const [width, setWidth] = useState(0);
+  const playerHeight = computeYoutubePlayerHeight(width, maxHeight);
   const source = cookieHeader
     ? { uri: streamUrl, headers: { Cookie: cookieHeader } }
     : { uri: streamUrl };
@@ -80,22 +88,35 @@ export function NativeMp4Player({
   }, [player, onTimeUpdate]);
 
   return (
-    <VideoView
-      style={styles.videoFrame}
-      player={player}
-      allowsFullscreen
-      allowsPictureInPicture
-    />
+    <View
+      style={styles.youtubeWrap}
+      onLayout={(e) => {
+        const nextWidth = e.nativeEvent.layout.width;
+        if (nextWidth > 0 && nextWidth !== width) {
+          setWidth(nextWidth);
+        }
+      }}
+    >
+      <VideoView
+        style={[
+          styles.videoFrame,
+          playerHeight > 0 ? { height: playerHeight } : maxHeight ? { maxHeight } : undefined,
+        ]}
+        player={player}
+        allowsFullscreen
+        allowsPictureInPicture
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   youtubeWrap: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   videoFrame: {
     width: '100%',
-    aspectRatio: 16 / 9,
   },
 });
