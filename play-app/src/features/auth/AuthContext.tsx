@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getStoredToken,
   loginWithPassword,
+  registerWithPassword,
   setStoredToken,
   setUnauthorizedHandler,
 } from '@/api';
@@ -18,6 +19,7 @@ interface AuthContextValue {
   isHydrating: boolean;
   userEmail: string | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, displayName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -73,6 +75,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsAuthenticated(true);
   }, []);
 
+  const register = useCallback(
+    async (email: string, displayName: string, password: string) => {
+      const response = await registerWithPassword({ email, displayName, password });
+      if (response?.accessToken) {
+        await setStoredToken(response.accessToken);
+        setUserEmail(response.user?.email ?? email);
+        setIsAuthenticated(true);
+      } else {
+        await login(email, password);
+      }
+    },
+    [login],
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -80,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isHydrating,
         userEmail,
         login,
+        register,
         logout,
       }}
     >

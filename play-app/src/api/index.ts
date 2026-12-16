@@ -1,4 +1,4 @@
-export { loginWithPassword } from './authApi';
+export { loginWithPassword, registerWithPassword, type RegisterRequest } from './authApi';
 export { apiRequest, getApiBaseUrl, setUnauthorizedHandler } from './client';
 export { fetchGameMe } from './gameApi';
 export {
