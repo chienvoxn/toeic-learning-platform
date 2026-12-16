@@ -1,10 +1,14 @@
 export { Avatar, type AvatarProps } from './Avatar';
+export { AudioButton, isTtsSupported, type AudioButtonProps } from './AudioButton';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Chip, type ChipProps } from './Chip';
+export { GamificationPill, type GamificationPillProps } from './GamificationPill';
 export { HardShadow, PressableBrutal, type HardShadowProps, type PressableBrutalProps } from './HardShadow';
 export { Icon, type IconName, type IconProps } from './Icon';
 export { IconButton, type IconButtonProps } from './IconButton';
+export { LipButton, type LipButtonProps } from './LipButton';
+export { LipSurface, type LipSurfaceProps } from './LipSurface';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { Spinner, type SpinnerProps } from './Spinner';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';

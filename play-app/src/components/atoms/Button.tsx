@@ -1,11 +1,7 @@
 import React from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  ViewStyle,
-} from 'react-native';
-import { borderWidths, colors, radii, spacing } from '@/theme';
-import { PressableBrutal } from './HardShadow';
+import { ActivityIndicator, StyleSheet, ViewStyle } from 'react-native';
+import { colors, radii, spacing, typography } from '@/theme';
+import { LipButton } from './LipButton';
 import { Text } from './Text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'destructive';
@@ -23,35 +19,33 @@ export interface ButtonProps {
 
 const variantConfig: Record<
   ButtonVariant,
-  { bg: string; border: string; text: string; borderWidth: number; shadowOffset: number }
+  { bg: string; border: string; lip: string; text: string; uppercase?: boolean }
 > = {
   primary: {
-    bg: colors.accentPrimary,
-    border: colors.inkPrimary,
+    bg: colors.brandPrimary,
+    border: colors.brandPrimaryLip,
+    lip: colors.brandPrimaryLip,
     text: colors.primaryForeground,
-    borderWidth: borderWidths.base,
-    shadowOffset: 3,
+    uppercase: true,
   },
   secondary: {
     bg: colors.surface,
-    border: colors.inkPrimary,
-    text: colors.inkPrimary,
-    borderWidth: borderWidths.thin,
-    shadowOffset: 2,
+    border: colors.borderNeutral,
+    lip: colors.borderLipNeutral,
+    text: colors.brandSecondary,
   },
   outline: {
     bg: colors.surface,
-    border: colors.inkPrimary,
-    text: colors.inkPrimary,
-    borderWidth: borderWidths.thin,
-    shadowOffset: 2,
+    border: colors.borderNeutral,
+    lip: colors.borderLipNeutral,
+    text: colors.brandSecondary,
   },
   destructive: {
-    bg: colors.srsAgainTint,
-    border: colors.srsAgain,
-    text: colors.srsAgain,
-    borderWidth: borderWidths.thin,
-    shadowOffset: 2,
+    bg: colors.accentDanger,
+    border: colors.accentDangerLip,
+    lip: colors.accentDangerLip,
+    text: colors.primaryForeground,
+    uppercase: true,
   },
 };
 
@@ -69,26 +63,18 @@ export function Button({
   const cfg = variantConfig[variant];
 
   return (
-    <PressableBrutal
+    <LipButton
       onPress={onPress}
       disabled={isDisabled}
-      offset={cfg.shadowOffset}
-      shadowColor={cfg.border}
-      borderRadius={radii.button}
+      fillColor={cfg.bg}
+      borderColor={cfg.border}
+      lipColor={cfg.lip}
+      radius={radii.button}
+      minHeight={52}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
       testID={testID}
-      style={style}
-      contentStyle={[
-        styles.base,
-        {
-          backgroundColor: cfg.bg,
-          borderColor: cfg.border,
-          borderWidth: cfg.borderWidth,
-        },
-        isDisabled && styles.disabled,
-      ]}
+      style={[styles.base, style]}
     >
       {loading ? (
         <ActivityIndicator
@@ -97,27 +83,33 @@ export function Button({
           accessibilityLabel="Đang tải"
         />
       ) : (
-        <Text variant="label" style={[styles.label, { color: cfg.text }]}>
+        <Text
+          variant="label"
+          style={[
+            styles.label,
+            { color: isDisabled ? colors.inkSecondary : cfg.text },
+            cfg.uppercase ? styles.uppercase : null,
+          ]}
+        >
           {label}
         </Text>
       )}
-    </PressableBrutal>
+    </LipButton>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    borderRadius: radii.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: {
-    opacity: 0.55,
   },
   label: {
-    fontWeight: '700',
+    fontFamily: typography.fontFamily.button,
+    fontSize: typography.fontSize.button,
+    fontWeight: typography.fontWeight.extrabold,
+    letterSpacing: typography.letterSpacing.button,
+  },
+  uppercase: {
+    textTransform: 'uppercase',
   },
 });

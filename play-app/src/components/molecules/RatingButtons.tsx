@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { PressableBrutal, Text } from '@/components/atoms';
-import { borderWidths, colors, radii, spacing } from '@/theme';
+import { LipButton, Text } from '@/components/atoms';
+import { colors, radii, spacing, typography } from '@/theme';
 
 export type RatingValue = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY';
 
@@ -20,27 +20,27 @@ export interface RatingButtonsProps {
 
 const SRS_STYLE_BY_RATING: Record<
   RatingValue,
-  { text: string; border: string; tint: string }
+  { fill: string; lip: string; text: string }
 > = {
   AGAIN: {
-    text: colors.srsAgain,
-    border: colors.srsAgain,
-    tint: colors.srsAgainTint,
+    fill: colors.srsAgain,
+    lip: colors.srsAgainLip,
+    text: colors.primaryForeground,
   },
   HARD: {
-    text: colors.srsHard,
-    border: colors.srsHard,
-    tint: colors.srsHardTint,
+    fill: colors.srsHard,
+    lip: colors.srsHardLip,
+    text: colors.primaryForeground,
   },
   GOOD: {
-    text: colors.srsGood,
-    border: colors.srsGood,
-    tint: colors.srsGoodTint,
+    fill: colors.srsGood,
+    lip: colors.srsGoodLip,
+    text: colors.primaryForeground,
   },
   EASY: {
-    text: colors.srsEasy,
-    border: colors.srsEasy,
-    tint: colors.srsEasyTint,
+    fill: colors.srsEasy,
+    lip: colors.srsEasyLip,
+    text: colors.primaryForeground,
   },
 };
 
@@ -54,33 +54,27 @@ export function RatingButtons({
       {options.map((opt) => {
         const srs = SRS_STYLE_BY_RATING[opt.rating];
         return (
-          <PressableBrutal
-            key={opt.rating}
-            onPress={() => onRate(opt.rating)}
-            disabled={disabled}
-            offset={2}
-            shadowColor={srs.border}
-            borderRadius={radii.button}
-            accessibilityRole="button"
-            accessibilityLabel={`Đánh giá ${opt.label}, lặp lại sau ${opt.intervalLabel}`}
-            accessibilityState={{ disabled }}
-            style={styles.buttonWrapper}
-            contentStyle={[
-              styles.button,
-              {
-                backgroundColor: srs.tint,
-                borderColor: srs.border,
-              },
-              disabled && styles.disabled,
-            ]}
-          >
-            <Text variant="label" style={{ color: srs.text }}>
-              {opt.label}
-            </Text>
-            <Text variant="mono" style={{ color: srs.text }}>
-              {opt.intervalLabel}
-            </Text>
-          </PressableBrutal>
+          <View key={opt.rating} style={styles.buttonWrapper}>
+            <LipButton
+              onPress={() => onRate(opt.rating)}
+              disabled={disabled}
+              fillColor={srs.fill}
+              lipColor={srs.lip}
+              borderColor={srs.lip}
+              radius={radii.button}
+              minHeight={56}
+              accessibilityRole="button"
+              accessibilityLabel={`Đánh giá ${opt.label}, lặp lại sau ${opt.intervalLabel}`}
+              style={styles.button}
+            >
+              <Text variant="label" style={[styles.labelText, { color: srs.text }]}>
+                {opt.label}
+              </Text>
+              <Text variant="mono" style={[styles.intervalText, { color: srs.text }]}>
+                {opt.intervalLabel}
+              </Text>
+            </LipButton>
+          </View>
         );
       })}
     </View>
@@ -97,16 +91,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   button: {
-    minHeight: spacing.huge,
-    borderWidth: borderWidths.thin,
-    borderRadius: radii.button,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.xs,
   },
-  disabled: {
-    opacity: 0.5,
+  labelText: {
+    fontFamily: typography.fontFamily.button,
+    fontWeight: typography.fontWeight.extrabold,
+    fontSize: typography.fontSize.caption,
+  },
+  intervalText: {
+    fontSize: typography.fontSize.caption,
+    opacity: 0.92,
   },
 });

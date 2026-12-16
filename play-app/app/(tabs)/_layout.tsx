@@ -1,19 +1,19 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Icon } from '@/components/atoms';
-import { colors } from '@/theme';
+import { borderWidths, colors } from '@/theme';
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accentPrimary,
+        tabBarActiveTintColor: colors.brandPrimary,
         tabBarInactiveTintColor: colors.inkSecondary,
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopColor: colors.inkPrimary,
-          borderTopWidth: 1.5,
+          borderTopColor: colors.borderNeutral,
+          borderTopWidth: borderWidths.base,
         },
       }}
     >

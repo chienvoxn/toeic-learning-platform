@@ -6,7 +6,6 @@ import {
   View,
 } from 'react-native';
 import { borderWidths, colors, radii, spacing, typography } from '@/theme';
-import { HardShadow } from './HardShadow';
 import { Text } from './Text';
 
 export interface TextInputProps extends RNTextInputProps {
@@ -14,6 +13,11 @@ export interface TextInputProps extends RNTextInputProps {
   error?: string;
 }
 
+/**
+ * DS2 Chunky Input Field:
+ * 52px height, canvas -> surface on focus, 2px borderNeutral -> ring on focus, radius 16.
+ * Keeps a stable element tree on focus so web/native focus is never lost.
+ */
 export function TextInput({
   label,
   error,
@@ -25,28 +29,6 @@ export function TextInput({
 }: TextInputProps) {
   const [focused, setFocused] = useState(false);
 
-  const inputElement = (
-    <RNTextInput
-      accessibilityLabel={accessibilityLabel ?? label}
-      placeholderTextColor={colors.inkSecondary}
-      onFocus={(e) => {
-        setFocused(true);
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        onBlur?.(e);
-      }}
-      style={[
-        styles.input,
-        focused && !error ? styles.inputFocused : null,
-        error ? styles.inputError : null,
-        style,
-      ]}
-      {...rest}
-    />
-  );
-
   return (
     <View style={styles.wrapper}>
       {label ? (
@@ -54,13 +36,25 @@ export function TextInput({
           {label}
         </Text>
       ) : null}
-      <HardShadow
-        offset={focused && !error ? 2 : 0}
-        shadowColor={focused && !error ? colors.accentPrimary : colors.transparent}
-        borderRadius={radii.input}
-      >
-        {inputElement}
-      </HardShadow>
+      <RNTextInput
+        accessibilityLabel={accessibilityLabel ?? label}
+        placeholderTextColor={colors.inkSecondary}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[
+          styles.input,
+          focused && !error ? styles.inputFocused : null,
+          error ? styles.inputError : null,
+          style,
+        ]}
+        {...rest}
+      />
       {error ? (
         <Text variant="caption" style={styles.errorText}>
           {error}
@@ -79,24 +73,27 @@ const styles = StyleSheet.create({
     color: colors.inkPrimary,
   },
   input: {
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
+    height: 52,
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: borderWidths.thin,
-    borderColor: colors.inkPrimary,
+    backgroundColor: colors.canvas,
+    borderWidth: borderWidths.base,
+    borderColor: colors.borderNeutral,
     borderRadius: radii.input,
     fontSize: typography.fontSize.body,
     fontFamily: typography.fontFamily.bodyRegular,
     color: colors.inkPrimary,
   },
   inputFocused: {
-    borderColor: colors.accentPrimary,
+    backgroundColor: colors.surface,
+    borderColor: colors.ring,
   },
   inputError: {
-    borderColor: colors.srsAgain,
+    backgroundColor: colors.surface,
+    borderColor: colors.accentDanger,
   },
   errorText: {
-    color: colors.srsAgain,
+    color: colors.accentDanger,
   },
 });

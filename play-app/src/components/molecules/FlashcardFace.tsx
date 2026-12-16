@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, HardShadow, Text } from '@/components/atoms';
-import { borderWidths, colors, radii, spacing, typography } from '@/theme';
+import { AudioButton, LipSurface, Text } from '@/components/atoms';
+import { colors, radii, spacing, typography } from '@/theme';
 
 export interface FlashcardFaceProps {
   side: 'front' | 'back';
@@ -48,45 +48,60 @@ export function FlashcardFace({
 }: FlashcardFaceProps) {
   if (side === 'front') {
     return (
-      <HardShadow offset={4} borderRadius={radii.card}>
+      <LipSurface radius={radii.card} style={[styles.card, styles.frontCard]}>
         <View
-          style={[styles.card, styles.frontCard]}
+          style={styles.frontCenter}
           accessibilityLabel={`Mặt trước thẻ: ${englishWord}`}
         >
-          <View style={styles.frontCenter}>
-            <Text variant="display" style={styles.wordText}>
-              {englishWord}
-            </Text>
-            {ipa ? (
+          <Text variant="display" style={styles.wordText}>
+            {englishWord}
+          </Text>
+          {ipa ? (
+            <View style={styles.ipaPill}>
               <Text variant="mono" tone="muted" style={styles.ipaText}>
                 {ipa}
               </Text>
-            ) : null}
+            </View>
+          ) : null}
+          <View style={styles.audioCenter}>
+            <AudioButton text={englishWord} testID="flashcard-front-audio" />
           </View>
         </View>
-      </HardShadow>
+        <Text variant="caption" tone="muted" style={styles.flipHint}>
+          Chạm để xem nghĩa
+        </Text>
+      </LipSurface>
     );
   }
 
   return (
-    <HardShadow offset={4} borderRadius={radii.card}>
+    <LipSurface radius={radii.card} style={[styles.card, styles.backCard]}>
       <View
-        style={[styles.card, styles.backCard]}
+        style={styles.backContent}
         accessibilityLabel={`Mặt sau thẻ: ${vietnameseMeaning}`}
       >
         <View style={styles.backHeader}>
-          <View style={styles.backWordGroup}>
-            <Text variant="h2">{englishWord}</Text>
-            {ipa ? (
-              <Text variant="mono" tone="muted">
-                {ipa}
-              </Text>
-            ) : null}
+          <View style={styles.backWordRow}>
+            <View style={styles.backWordGroup}>
+              <Text variant="h2">{englishWord}</Text>
+              {ipa ? (
+                <Text variant="mono" tone="muted">
+                  {ipa}
+                </Text>
+              ) : null}
+            </View>
+            <AudioButton text={englishWord} size="sm" testID="flashcard-back-audio" />
           </View>
-          {partOfSpeech ? <Badge label={partOfSpeech} /> : null}
+          {partOfSpeech ? (
+            <View style={styles.posPill}>
+              <Text variant="caption" style={styles.posText}>
+                {partOfSpeech}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
-        <Text variant="h3" style={styles.meaningText}>
+        <Text variant="h2" style={styles.meaningText}>
           {vietnameseMeaning}
         </Text>
 
@@ -101,63 +116,95 @@ export function FlashcardFace({
           </View>
         ) : null}
       </View>
-    </HardShadow>
+    </LipSurface>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderWidth: borderWidths.base,
-    borderColor: colors.inkPrimary,
-    borderRadius: radii.card,
     padding: spacing.xxl,
-    minHeight: 320,
-    gap: spacing.lg,
+    minHeight: 340,
   },
   frontCard: {
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
   backCard: {
     justifyContent: 'flex-start',
   },
   frontCenter: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   wordText: {
+    fontSize: typography.fontSize.flashcardWord,
+    fontFamily: typography.fontFamily.display,
+    fontWeight: typography.fontWeight.extrabold,
     textAlign: 'center',
+    color: colors.inkPrimary,
+  },
+  ipaPill: {
+    backgroundColor: colors.subtle,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
   },
   ipaText: {
     fontSize: typography.fontSize.body,
-    lineHeight: typography.lineHeight.body,
+  },
+  audioCenter: {
+    marginTop: spacing.sm,
+  },
+  flipHint: {
+    textAlign: 'center',
+    marginTop: spacing.md,
+  },
+  backContent: {
+    gap: spacing.lg,
   },
   backHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
-    borderBottomWidth: borderWidths.thin,
-    borderBottomColor: colors.subtle,
-    paddingBottom: spacing.md,
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  backWordRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   backWordGroup: {
     flex: 1,
     gap: spacing.xs,
   },
+  posPill: {
+    backgroundColor: colors.accentBonusTint,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+  },
+  posText: {
+    color: colors.accentBonusLip,
+    fontFamily: typography.fontFamily.heading,
+    fontWeight: typography.fontWeight.bold,
+  },
   meaningText: {
     color: colors.inkPrimary,
+    fontSize: typography.fontSize.h2,
+    fontFamily: typography.fontFamily.heading,
+    fontWeight: typography.fontWeight.bold,
   },
   exampleBox: {
-    backgroundColor: colors.subtle,
+    backgroundColor: colors.canvas,
     borderRadius: radii.button,
-    padding: spacing.md,
+    padding: spacing.lg,
     gap: spacing.xs,
   },
   boldTarget: {
-    color: colors.inkPrimary,
-    fontWeight: '700',
+    color: colors.brandSecondary,
+    fontWeight: typography.fontWeight.bold,
   },
 });
