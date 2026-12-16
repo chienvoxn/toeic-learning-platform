@@ -260,14 +260,15 @@ jobs:
           TOEIC_INTERACTION_TEST_DB_USER: test
           TOEIC_INTERACTION_TEST_DB_PASSWORD: test
           LISTENING_REQUIRE_DB_TESTS: 'true'
-        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT
+        run: mvn -B test -Dtest=InteractionListeningDatabaseIntegrationTest,InteractionExerciseDatabaseIntegrationTest,InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT,GamePostgresIT,GameRulesTest
 
       - name: Verify both Interaction Listening reports without failures or skips
         run: |
           verify_report() {
             local class="$1"
             local minimum="$2"
-            local report="target/surefire-reports/com.toeic.interaction.listening.$class.txt"
+            local package="${3:-listening}"
+            local report="target/surefire-reports/com.toeic.interaction.$package.$class.txt"
             test -f "$report"
             cat "$report"
             awk -v min="$minimum" '
@@ -278,9 +279,11 @@ jobs:
             ' "$report" || { echo "Expected at least $minimum tests in $class with 0 failures, errors, and skips."; exit 1; }
           }
           verify_report InteractionListeningDatabaseIntegrationTest 12
-          verify_report InteractionExerciseDatabaseIntegrationTest 28
+          verify_report InteractionExerciseDatabaseIntegrationTest 32
           verify_report InteractionAuthorizationAndPublicFixtureDatabaseIntegrationTest 6
-          verify_report FlywayMigrationChainDatabaseIT 4
+          verify_report FlywayMigrationChainDatabaseIT 5
+          verify_report GamePostgresIT 13 adapters.messaging
+          verify_report GameRulesTest 3 game.core
 
 
   vocabulary-database-integration:
@@ -301,20 +304,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
       rabbitmq:
         image: rabbitmq:3.13-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: f02_it
-          RABBITMQ_DEFAULT_VHOST: f02_it
           RABBITMQ_DEFAULT_PASS: f02_it_ci_rabbit_password
+          RABBITMQ_DEFAULT_VHOST: f02_it
         ports:
           - 55672:5672
         options: >-
-          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
-          --health-interval 5s
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 5
 
     defaults:
       run:
@@ -327,6 +329,8 @@ jobs:
         with:
           ref: 4bf533144e4793a40a8184cb43a85970dabe6dc3
           path: g1-contract
+          sparse-checkout: |
+            interaction-service
 
       - uses: actions/setup-java@v4
         with:
@@ -337,7 +341,7 @@ jobs:
             vocabulary-service/pom.xml
             g1-contract/interaction-service/pom.xml
 
-      - name: Build the G1 Interaction contract fixture
+      - name: Package G1 Interaction Consumer Contract JAR
         run: mvn -B -f ../g1-contract/interaction-service/pom.xml -Dmaven.test.skip=true package
 
       - name: Run Vocabulary Database Integration Tests
@@ -346,6 +350,7 @@ jobs:
           TOEIC_VOCAB_TEST_DB_USER: test
           TOEIC_VOCAB_TEST_DB_PASSWORD: test
           F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
+          VG_G2_RABBIT_PORT: 55672
           VG_G2_INTERACTION_JAR: ${{ github.workspace }}/g1-contract/interaction-service/target/interaction-service-0.1.0.jar
         run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT,VocabularyOutboxIT
 
@@ -355,6 +360,10 @@ jobs:
           verify_report() {
             local report="target/surefire-reports/com.toeic.vocabulary.$1.txt"
             local count="$2"
+            if [ ! -f "$report" ]; then
+              echo "ERROR: Surefire report not found at $report"
+              exit 1
+            fi
             cat "$report"
             grep -q "^Tests run: $count, Failures: 0, Errors: 0, Skipped: 0," "$report"
           }
@@ -659,7 +668,7 @@ jobs:
         run: |
           export F02_RETRY_QUEUE="f02.retry.$(openssl rand -hex 16)"
           mvn -B -f assessment-service/pom.xml '-Dtest=F02OutboxRetryIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
-          mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
+          mvn -B -f interaction-service/pom.xml '-Dtest=F02InteractionPostgresIT#duplicateWireDeliveriesFromTheRetryHandoffCommitOneActivity,GameRabbitIT' '-Dtoeic.f02.it=true' '-Dtoeic.f02.faults=true' '-DargLine=-Xmx256m' test
 
       - name: Upload F02 Surefire reports
         if: always()
@@ -691,6 +700,7 @@ jobs:
           verify_f02_report assessment-service/target/surefire-reports F02RabbitPublisherIT
           verify_f02_report assessment-service/target/surefire-reports F02OutboxRetryIT
           verify_f02_report interaction-service/target/surefire-reports F02InteractionPostgresIT
+          verify_f02_report interaction-service/target/surefire-reports GameRabbitIT
 
   gateway-nginx-config:
     name: Validate Gateway Nginx configuration
