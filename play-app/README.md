@@ -43,3 +43,6 @@ npx expo export --platform web
 - **MP4 (UPLOAD):** Gọi `POST /ms/v1/contents/listening/lessons/{id}/playback` để lấy stream URL; trên web dùng `<video>` cùng origin, trên native dùng `expo-video` kèm header `Cookie` nếu có.
 - **Bài tập & XP:** Chấm điểm hoàn toàn ở server (`/api/v1/interactions/listening/exercises/...`); XP lấy từ `GET /api/v1/interactions/game/me`. Dictation để chờ `Sắp có (0 XP)`.
 - **Dependencies mới:** `expo-video`, `react-native-youtube-iframe`, `react-native-webview`.
+- **Giới hạn:**
+  - Chọn dòng transcript hiện chỉ tô sáng dòng tương ứng (chưa seek trình phát theo thời gian).
+  - Query `playback` dùng `staleTime` mặc định `0` (có thể gọi lại `POST /playback` khi remount để tránh dùng cookie hết hạn).
