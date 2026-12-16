@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/atoms';
-import { colors, fontFamilies, radii, spacing, typography } from '@/theme';
+import { borderWidths, colors, fontFamilies, radii, spacing, typography } from '@/theme';
 
 export interface TranscriptLineProps {
   startMs: number;
@@ -59,15 +59,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.sm,
-    minHeight: 44,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: borderWidths.thin,
+    borderColor: colors.borderNeutral,
+    backgroundColor: colors.surface,
+    minHeight: spacing.huge,
   },
   activeRow: {
-    backgroundColor: colors.warning,
+    backgroundColor: colors.accentRewardTint,
+    borderColor: colors.accentReward,
     borderLeftWidth: 4,
-    borderLeftColor: colors.accentHighlight,
+    borderLeftColor: colors.accentReward,
   },
   timeBadge: {
     paddingHorizontal: spacing.xs,
@@ -76,7 +79,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.subtle,
   },
   activeTimeBadge: {
-    backgroundColor: colors.accentHighlight,
+    backgroundColor: colors.surface,
   },
   timeText: {
     fontFamily: fontFamilies.mono,
