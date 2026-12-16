@@ -13,6 +13,12 @@ public class IdentityClient {
         this.tokens = tokens;
     }
 
+    public void requireLearner(String header) {
+        if (!tokens.require(header).hasRole("LEARNER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Learner role required");
+        }
+    }
+
     public TokenService.Actor requireStudyActor(String header) {
         TokenService.Actor actor = tokens.require(header);
         if (!actor.hasRole("LEARNER") && !actor.hasRole("TEACHER") && !actor.hasRole("ADMIN")) {

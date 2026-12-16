@@ -2,6 +2,7 @@ package com.toeic.vocabulary.data.persistence;
 
 import com.toeic.vocabulary.core.Flashcard;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,15 @@ import org.springframework.stereotype.Repository;
 public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
     List<Flashcard> findByDeckIdOrderByPositionAsc(UUID deckId);
     int countByDeckId(UUID deckId);
+
+    @Query(value = """
+            SELECT f.* FROM flashcards f
+            JOIN decks d ON d.deck_id = f.deck_id
+            WHERE d.published = true AND lower(f.english_word) = :word
+            ORDER BY d.display_order, d.deck_id, f.position, f.card_id
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Flashcard> findPublishedByHeadword(@Param("word") String word);
 
     @Query("SELECT COUNT(f) FROM Flashcard f JOIN Deck d ON f.deckId = d.deckId WHERE d.published = true")
     int countTotalPublished();

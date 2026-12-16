@@ -23,6 +23,12 @@ public class GlobalExceptionHandler {
                 .body(new VocabularyViews.ErrorResponse("DECK_NOT_FOUND", ex.getMessage(), null));
     }
 
+    @ExceptionHandler(WordNotFoundException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleWordNotFound(WordNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new VocabularyViews.ErrorResponse("WORD_NOT_FOUND", ex.getMessage(), null));
+    }
+
     @ExceptionHandler(CardNotFoundException.class)
     public ResponseEntity<VocabularyViews.ErrorResponse> handleCardNotFound(CardNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -54,6 +60,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({
+            InvalidLookupWordException.class,
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
             HandlerMethodValidationException.class,

@@ -27,6 +27,11 @@ public class JpaFlashcardStore implements FlashcardStore {
     }
 
     @Override
+    public Optional<Flashcard> findPublishedByHeadword(String word) {
+        return flashcardRepo.findPublishedByHeadword(word);
+    }
+
+    @Override
     public int countByDeckId(UUID deckId) {
         return flashcardRepo.countByDeckId(deckId);
     }

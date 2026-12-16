@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -15,6 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class VocabularyApplicationService {
+
+    private static final int MAX_LOOKUP_WORD_LENGTH = 120;
+    private static final Pattern LOOKUP_WORD = Pattern.compile("[a-z]+(?:['-][a-z]+)*");
+    private static final Pattern EDGE_PUNCTUATION = Pattern.compile("^[\\p{P}\\s]+|[\\p{P}\\s]+$",
+            Pattern.UNICODE_CHARACTER_CLASS);
 
     private final DeckStore deckStore;
     private final FlashcardStore flashcardStore;
@@ -39,6 +45,27 @@ public class VocabularyApplicationService {
         this.srsEngine = new SpacedRepetitionEngine();
         this.clock = clock;
         this.reviewOutbox = reviewOutbox;
+    }
+
+    @Transactional(readOnly = true)
+    public VocabularyViews.LookupCardView lookup(String word) {
+        if (word == null || word.length() > MAX_LOOKUP_WORD_LENGTH) {
+            throw new InvalidLookupWordException();
+        }
+
+        String headword = EDGE_PUNCTUATION.matcher(word.strip()).replaceAll("")
+                .replace('\u2018', '\'').replace('\u2019', '\'')
+                .replace('\u2010', '-').replace('\u2011', '-')
+                .replace('\u2012', '-').replace('\u2013', '-').replace('\u2014', '-')
+                .toLowerCase(Locale.ROOT);
+        if (!LOOKUP_WORD.matcher(headword).matches()) {
+            throw new InvalidLookupWordException();
+        }
+
+        Flashcard card = flashcardStore.findPublishedByHeadword(headword).orElseThrow(WordNotFoundException::new);
+        return new VocabularyViews.LookupCardView(card.getCardId(), card.getDeckId(), card.getEnglishWord(),
+                card.getIpa(), card.getPartOfSpeech(), card.getVietnameseMeaning(), card.getExampleSentenceEn(),
+                card.getExampleSentenceVi(), card.getToeicTip(), false);
     }
 
     @Transactional(readOnly = true)

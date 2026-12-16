@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -66,12 +67,12 @@ class FlywayMigrationChainDatabaseIT {
         String schema = newSchema();
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
-        JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password));
+        JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).hasSize(BASELINE.size() + 1);
-        assertThat(history.getLast().get("version")).isEqualTo("3");
+        assertThat(history).hasSize(BASELINE.size() + 2);
+        assertThat(history.getLast().get("version")).isEqualTo("4");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
         for (int i = 0; i < BASELINE.size(); i++) {
             BaselineEntry expected = BASELINE.get(i);
@@ -83,9 +84,9 @@ class FlywayMigrationChainDatabaseIT {
     }
 
     @Test
-    void v2UpgradeKeepsSeedAndLearnerProgress() {
+    void v3UpgradeKeepsSeedLearnerProgressAndOutbox() {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).target("2").load().migrate();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("3").load().migrate();
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         var decks = jdbc.queryForList("SELECT * FROM decks ORDER BY deck_id");
@@ -98,13 +99,52 @@ class FlywayMigrationChainDatabaseIT {
                 VALUES (?, ?, ?, 'REVIEW', now(), now(), 3, 3)
                 """, UUID.randomUUID(), UUID.randomUUID(), cards.getFirst().get("card_id"));
         var progress = jdbc.queryForList("SELECT * FROM learner_card_progress");
+        jdbc.update("""
+                INSERT INTO outbox_events
+                    (event_id, aggregate_type, aggregate_id, event_type, routing_key, payload, occurred_at)
+                VALUES (?, 'review', ?, 'completed', 'vocabulary.review.completed', '{"fixture":true}', now())
+                """, UUID.randomUUID(), UUID.randomUUID());
+        var outbox = jdbc.queryForList("SELECT * FROM outbox_events");
 
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
 
         assertThat(jdbc.queryForList("SELECT * FROM decks ORDER BY deck_id")).isEqualTo(decks);
         assertThat(jdbc.queryForList("SELECT * FROM flashcards ORDER BY card_id")).isEqualTo(cards);
         assertThat(jdbc.queryForList("SELECT * FROM learner_card_progress")).isEqualTo(progress);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT * FROM outbox_events")).isEqualTo(outbox);
+    }
+
+    @Test
+    void exactHeadwordPredicateCanUseBtreeIndex() {
+        String schema = newSchema();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
+                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+
+        // The seed has only 100 cards. Disable sequential scans to test index eligibility
+        // independently of PostgreSQL's cost estimate for this small table.
+        String plan = jdbc.execute((ConnectionCallback<String>) connection -> {
+            try (var statement = connection.createStatement()) {
+                statement.execute("SET enable_seqscan = off");
+            }
+            try (var statement = connection.prepareStatement("""
+                    EXPLAIN SELECT f.* FROM flashcards f
+                    JOIN decks d ON d.deck_id = f.deck_id
+                    WHERE d.published = true AND lower(f.english_word) = ?
+                    ORDER BY d.display_order, d.deck_id, f.position, f.card_id
+                    LIMIT 1
+                    """)) {
+                statement.setString(1, "obligated");
+                try (var rows = statement.executeQuery()) {
+                    var result = new StringBuilder();
+                    while (rows.next()) {
+                        result.append(rows.getString(1)).append('\n');
+                    }
+                    return result.toString();
+                }
+            }
+        });
+        assertThat(plan).contains("flashcards_lookup_headword_idx");
     }
 
     @Test
