@@ -52,6 +52,30 @@ export async function getListeningTranscript(
   );
 }
 
+export function resolveStreamUrl(rawUrl: string, baseUrl: string): string {
+  if (/^https?:\/\//i.test(rawUrl)) {
+    return rawUrl;
+  }
+  if (!baseUrl) {
+    return rawUrl;
+  }
+  return `${baseUrl}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`;
+}
+
+export function extractCookieHeader(setCookieRaw: string | null): string | undefined {
+  if (!setCookieRaw) return undefined;
+  const pairs: string[] = [];
+  // Split multiple Set-Cookie values while ignoring commas inside Expires=Wed, ...
+  const parts = setCookieRaw.split(/,\s*(?=[^;,\s]+=)/);
+  for (const part of parts) {
+    const firstSegment = part.split(';')[0]?.trim();
+    if (firstSegment && firstSegment.includes('=')) {
+      pairs.push(firstSegment);
+    }
+  }
+  return pairs.length > 0 ? pairs.join('; ') : undefined;
+}
+
 /**
  * Starts playback for an UPLOAD (MP4) lesson.
  * Must NEVER be called for YOUTUBE lessons.
@@ -95,10 +119,15 @@ export async function startLessonPlayback(
   }
 
   const data = (await response.json()) as UploadPlaybackResponse;
-  const setCookie = response.headers?.get?.('set-cookie') ?? undefined;
+  const cookieHeader = extractCookieHeader(response.headers?.get?.('set-cookie') ?? null);
+  const resolvedUrl = data.stream?.url
+    ? resolveStreamUrl(data.stream.url, baseUrl)
+    : data.stream?.url;
+
   return {
     ...data,
-    ...(setCookie ? { cookieHeader: setCookie } : {}),
+    stream: data.stream ? { ...data.stream, url: resolvedUrl } : data.stream,
+    ...(cookieHeader ? { cookieHeader } : {}),
   };
 }
 
