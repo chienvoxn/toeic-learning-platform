@@ -54,7 +54,7 @@ export function VideoPlayerPanel({
 }: VideoPlayerPanelProps) {
   const [internalTimeMs, setInternalTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState<number | undefined>(undefined);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(Platform.OS !== 'web');
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>('EN');
   const [seekRequest, setSeekRequest] = useState<{ ms: number; seq: number } | null>(null);
@@ -89,9 +89,15 @@ export function VideoPlayerPanel({
 
   const handleSeekBy = useCallback(
     (deltaMs: number) => {
-      handleSeekTo(activeTimeMs + deltaMs);
+      const liveMs =
+        Platform.OS === 'web' &&
+        webVideoRef.current &&
+        typeof webVideoRef.current.currentTime === 'number'
+          ? Math.round(webVideoRef.current.currentTime * 1000)
+          : internalTimeMs;
+      handleSeekTo(liveMs + deltaMs);
     },
-    [activeTimeMs, handleSeekTo]
+    [handleSeekTo, internalTimeMs]
   );
 
   const handleTogglePlay = useCallback(() => {
