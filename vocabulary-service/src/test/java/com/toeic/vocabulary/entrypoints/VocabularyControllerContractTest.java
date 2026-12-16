@@ -84,9 +84,9 @@ class VocabularyControllerContractTest {
         when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
         VocabularyViews.DeckSummaryView summary = new VocabularyViews.DeckSummaryView(
                 UUID.randomUUID(), "business-contracts", "Business & Contracts", "Desc",
-                "BUSINESS", "B1-B2", 20, 15, 3, 3, 2, 3, 1, 1
+                "BUSINESS", "B1-B2", 20, 15, 3, 3, 2, 3, 1, 1, false
         );
-        when(service.getDeckSummaries(learnerId, null)).thenReturn(List.of(summary));
+        when(service.getDeckSummaries(true, learnerId, null)).thenReturn(List.of(summary));
 
         mockMvc.perform(get("/ms/v1/vocabulary/decks")
                         .header("Authorization", "Bearer valid-token"))
@@ -101,7 +101,7 @@ class VocabularyControllerContractTest {
     void getDeckDetailNotFound() throws Exception {
         UUID deckId = UUID.randomUUID();
         when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
-        when(service.getDeckDetail(learnerId, deckId))
+        when(service.getDeckDetail(true, learnerId, deckId))
                 .thenThrow(new DeckNotFoundException("Deck not found: " + deckId));
 
         mockMvc.perform(get("/ms/v1/vocabulary/decks/" + deckId)
@@ -159,7 +159,7 @@ class VocabularyControllerContractTest {
     void getStudyQueueInternalIllegalArgumentReturnsSanitized500() throws Exception {
         String internalDetail = "internal queue invariant failed";
         when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
-        when(service.getStudyQueue(learnerId, null, 20)).thenThrow(new IllegalArgumentException(internalDetail));
+        when(service.getStudyQueue(true, learnerId, null, 20)).thenThrow(new IllegalArgumentException(internalDetail));
 
         mockMvc.perform(get("/ms/v1/vocabulary/reviews/queue")
                         .header("Authorization", "Bearer valid-token"))
