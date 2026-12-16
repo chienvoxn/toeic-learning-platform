@@ -352,7 +352,7 @@ jobs:
           F02_RABBIT_PASSWORD: f02_it_ci_rabbit_password
           VG_G2_RABBIT_PORT: 55672
           VG_G2_INTERACTION_JAR: ${{ github.workspace }}/g1-contract/interaction-service/target/interaction-service-0.1.0.jar
-        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,FlywayMigrationChainDatabaseIT,VocabularyOutboxIT
+        run: mvn -B test -Dtest=VocabularyDatabaseIntegrationTest,VocabularyLookupDatabaseIT,FlywayMigrationChainDatabaseIT,VocabularyOutboxIT
 
       - name: Verify Surefire reports executed all integration tests without skips
         run: |
@@ -368,7 +368,8 @@ jobs:
             grep -q "^Tests run: $count, Failures: 0, Errors: 0, Skipped: 0," "$report"
           }
           verify_report entrypoints.VocabularyDatabaseIntegrationTest 8
-          verify_report flyway.FlywayMigrationChainDatabaseIT 4
+          verify_report entrypoints.VocabularyLookupDatabaseIT 6
+          verify_report flyway.FlywayMigrationChainDatabaseIT 5
           verify_report adapters.messaging.VocabularyOutboxIT 9
 
   flyway-migration-matrix:
