@@ -15,7 +15,6 @@ export interface NativeMp4PlayerProps {
   playbackRate?: PlaybackSpeed;
   seekRequest?: { ms: number; seq: number } | null;
   onTimeUpdate?: (currentMs: number, durationMs?: number) => void;
-  onPlayingChange?: (playing: boolean) => void;
 }
 
 export function NativeMp4Player(_props: NativeMp4PlayerProps) {
