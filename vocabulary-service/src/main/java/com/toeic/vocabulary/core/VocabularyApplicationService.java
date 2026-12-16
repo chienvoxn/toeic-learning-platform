@@ -17,12 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VocabularyApplicationService {
 
+    private static final int SAVED_CARD_LIMIT = 1000;
+    private static final String SAVED_DECK_SLUG = "saved-cards";
     private static final int MAX_LOOKUP_WORD_LENGTH = 120;
     private static final Pattern LOOKUP_WORD = Pattern.compile("[a-z]+(?:['-][a-z]+)*");
     private static final Pattern EDGE_PUNCTUATION = Pattern.compile("^[\\p{P}\\s]+|[\\p{P}\\s]+$",
             Pattern.UNICODE_CHARACTER_CLASS);
 
     private final DeckStore deckStore;
+    private final SavedCardStore savedCardStore;
     private final FlashcardStore flashcardStore;
     private final ProgressStore progressStore;
     private final ReviewLogStore reviewLogStore;
@@ -36,8 +39,9 @@ public class VocabularyApplicationService {
                                       ProgressStore progressStore,
                                       ReviewLogStore reviewLogStore,
                                       AdvisoryLockManager advisoryLockManager,
-                                      Clock clock, ReviewOutbox reviewOutbox) {
+                                      Clock clock, ReviewOutbox reviewOutbox, SavedCardStore savedCardStore) {
         this.deckStore = deckStore;
+        this.savedCardStore = savedCardStore;
         this.flashcardStore = flashcardStore;
         this.progressStore = progressStore;
         this.reviewLogStore = reviewLogStore;
@@ -48,7 +52,7 @@ public class VocabularyApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public VocabularyViews.LookupCardView lookup(String word) {
+    public VocabularyViews.LookupCardView lookup(UUID learnerId, String word) {
         if (word == null || word.length() > MAX_LOOKUP_WORD_LENGTH) {
             throw new InvalidLookupWordException();
         }
@@ -62,20 +66,38 @@ public class VocabularyApplicationService {
             throw new InvalidLookupWordException();
         }
 
-        Flashcard card = flashcardStore.findPublishedByHeadword(headword).orElseThrow(WordNotFoundException::new);
+        Flashcard card = flashcardStore.findPublishedByHeadword(learnerId, headword).orElseThrow(WordNotFoundException::new);
         return new VocabularyViews.LookupCardView(card.getCardId(), card.getDeckId(), card.getEnglishWord(),
                 card.getIpa(), card.getPartOfSpeech(), card.getVietnameseMeaning(), card.getExampleSentenceEn(),
-                card.getExampleSentenceVi(), card.getToeicTip(), false);
+                card.getExampleSentenceVi(), card.getToeicTip(), savedCardStore.isSaved(learnerId, card.getCardId()));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public VocabularyViews.SaveCardResult saveCard(UUID learnerId, UUID cardId) {
+        advisoryLockManager.acquireTransactionAdvisoryLock("saved-cards:" + learnerId);
+        if (!savedCardStore.lockPublishedSource(cardId)) {
+            throw new CardNotFoundException("Card not found: " + cardId);
+        }
+        if (savedCardStore.isSaved(learnerId, cardId)) {
+            return savedCardResult(cardId, savedCardStore.findDeckId(learnerId).orElseThrow(), false);
+        }
+        int current = savedCardStore.count(learnerId);
+        if (current >= SAVED_CARD_LIMIT) {
+            throw new SavedCardQuotaException(SAVED_CARD_LIMIT, current);
+        }
+        UUID savedDeckId = savedCardStore.getOrCreateDeck(learnerId);
+        boolean created = savedCardStore.insert(learnerId, cardId, Instant.now(clock));
+        return savedCardResult(cardId, savedDeckId, created);
+    }
+
+    private VocabularyViews.SaveCardResult savedCardResult(UUID cardId, UUID deckId, boolean created) {
+        return new VocabularyViews.SaveCardResult(new VocabularyViews.SavedCardView(cardId, deckId, true), created);
     }
 
     @Transactional(readOnly = true)
-    public List<VocabularyViews.DeckSummaryView> getDeckSummaries(UUID learnerId, String category) {
+    public List<VocabularyViews.DeckSummaryView> getDeckSummaries(boolean includeSaved, UUID learnerId, String category) {
         Instant now = Instant.now(clock);
         List<Deck> decks = deckStore.findPublishedDecks(category);
-        if (decks.isEmpty()) {
-            return Collections.emptyList();
-        }
-
         List<VocabularyViews.DeckSummaryView> views = new ArrayList<>(decks.size());
         for (Deck deck : decks) {
             int totalCards = flashcardStore.countByDeckId(deck.getDeckId());
@@ -118,19 +140,48 @@ public class VocabularyApplicationService {
                     learningCards,
                     reviewCards,
                     longTermCards,
-                    deck.getDisplayOrder()
+                    deck.getDisplayOrder(),
+                    false
             ));
+        }
+        if (includeSaved && (category == null || category.isBlank())) {
+            savedCardStore.findDeckId(learnerId).ifPresent(id -> {
+                var savedDeck = getSavedDeckDetail(learnerId, id);
+                if (!savedDeck.cards().isEmpty()) {
+                    views.add(savedDeck.deck());
+                }
+            });
         }
         return views;
     }
 
     @Transactional(readOnly = true)
-    public VocabularyViews.DeckDetailView getDeckDetail(UUID learnerId, UUID deckId) {
-        Instant now = Instant.now(clock);
+    public VocabularyViews.DeckDetailView getDeckDetail(boolean includeSaved, UUID learnerId, UUID deckId) {
+        if (includeSaved && isSavedDeck(learnerId, deckId)) {
+            return getSavedDeckDetail(learnerId, deckId);
+        }
         Deck deck = deckStore.findPublishedDeckById(deckId)
                 .orElseThrow(() -> new DeckNotFoundException("Deck not found: " + deckId));
 
-        List<Flashcard> flashcards = flashcardStore.findByDeckIdOrderByPosition(deckId);
+        return buildDeckDetail(learnerId, deck, flashcardStore.findByDeckIdOrderByPosition(deckId), false);
+    }
+
+    private boolean isSavedDeck(UUID learnerId, UUID deckId) {
+        return deckId != null && savedCardStore.findDeckId(learnerId).filter(deckId::equals).isPresent();
+    }
+
+    private Deck savedDeck(UUID deckId) {
+        return new Deck(deckId, SAVED_DECK_SLUG, "T\u1EEB \u0111\u00E3 l\u01B0u", "",
+                "saved", "", false, Integer.MAX_VALUE, Instant.EPOCH);
+    }
+
+    private VocabularyViews.DeckDetailView getSavedDeckDetail(UUID learnerId, UUID deckId) {
+        return buildDeckDetail(learnerId, savedDeck(deckId), flashcardStore.findPublishedSavedCards(learnerId), true);
+    }
+
+    private VocabularyViews.DeckDetailView buildDeckDetail(UUID learnerId, Deck deck, List<Flashcard> flashcards,
+                                                           boolean systemGenerated) {
+        Instant now = Instant.now(clock);
         List<UUID> cardIds = flashcards.stream().map(Flashcard::getCardId).toList();
         Map<UUID, LearnerCardProgress> progressMap = progressStore.findByLearnerIdAndCardIds(learnerId, cardIds);
 
@@ -201,14 +252,18 @@ public class VocabularyApplicationService {
                 learningCards,
                 reviewCards,
                 longTermCards,
-                deck.getDisplayOrder()
+                deck.getDisplayOrder(),
+                systemGenerated
         );
 
         return new VocabularyViews.DeckDetailView(summary, cardViews);
     }
 
     @Transactional(readOnly = true)
-    public VocabularyViews.StudyQueueView getStudyQueue(UUID learnerId, UUID deckId, int limit) {
+    public VocabularyViews.StudyQueueView getStudyQueue(boolean includeSaved, UUID learnerId, UUID deckId, int limit) {
+        if (includeSaved && isSavedDeck(learnerId, deckId)) {
+            return getSavedQueue(learnerId, deckId, limit);
+        }
         if (deckId != null && !deckStore.isPublishedDeck(deckId)) {
             throw new DeckNotFoundException("Deck not found: " + deckId);
         }
@@ -246,7 +301,32 @@ public class VocabularyApplicationService {
             }
         }
 
-        // Build StudyCardViews with interval previews
+        return buildStudyQueue(now, totalDueCount, totalNewCount, queueItems);
+    }
+
+    private VocabularyViews.StudyQueueView getSavedQueue(UUID learnerId, UUID deckId, int limit) {
+        Instant now = Instant.now(clock);
+        Deck deck = savedDeck(deckId);
+        List<Flashcard> cards = flashcardStore.findPublishedSavedCards(learnerId);
+        var progress = progressStore.findByLearnerIdAndCardIds(learnerId,
+                cards.stream().map(Flashcard::getCardId).toList());
+        List<StudyQueueItem> due = new ArrayList<>();
+        List<StudyQueueItem> fresh = new ArrayList<>();
+        for (Flashcard card : cards) {
+            LearnerCardProgress current = progress.get(card.getCardId());
+            if (current == null) {
+                fresh.add(new StudyQueueItem(card, deck, null));
+            } else if (!current.getDueAt().isAfter(now)) {
+                due.add(new StudyQueueItem(card, deck, current));
+            }
+        }
+        due.sort(Comparator.comparing(item -> item.progress().getDueAt()));
+        var items = java.util.stream.Stream.concat(due.stream(), fresh.stream()).limit(limit).toList();
+        return buildStudyQueue(now, due.size(), fresh.size(), items);
+    }
+
+    private VocabularyViews.StudyQueueView buildStudyQueue(Instant now, int totalDueCount, int totalNewCount,
+                                                           List<StudyQueueItem> queueItems) {
         List<VocabularyViews.StudyCardView> cardViews = new ArrayList<>(queueItems.size());
         for (StudyQueueItem item : queueItems) {
             Flashcard f = item.card();
@@ -284,6 +364,7 @@ public class VocabularyApplicationService {
                     repetitions,
                     easeFactor,
                     version,
+                    p != null ? p.getDueAt() : null,
                     previews
             ));
         }
@@ -344,7 +425,7 @@ public class VocabularyApplicationService {
         Flashcard flashcard = flashcardStore.findById(request.cardId())
                 .orElseThrow(() -> new CardNotFoundException("Card not found: " + request.cardId()));
 
-        if (!deckStore.isPublishedDeck(flashcard.getDeckId())) {
+        if (!deckStore.isPublishedDeck(flashcard.getDeckId()) || !savedCardStore.lockPublishedSource(request.cardId())) {
             throw new DeckNotFoundException("Deck is not published: " + flashcard.getDeckId());
         }
 
@@ -430,13 +511,13 @@ public class VocabularyApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public VocabularyViews.LearnerVocabularyProgressView getLearnerProgress(UUID learnerId) {
+    public VocabularyViews.LearnerVocabularyProgressView getLearnerProgress(boolean includeSaved, UUID learnerId) {
         Instant now = Instant.now(clock);
         Instant startOfDayUtc = LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
         Instant endOfDayUtc = startOfDayUtc.plus(1, ChronoUnit.DAYS);
 
         int totalCards = flashcardStore.countTotalPublished();
-        List<VocabularyViews.DeckSummaryView> deckSummaries = getDeckSummaries(learnerId, null);
+        List<VocabularyViews.DeckSummaryView> deckSummaries = getDeckSummaries(includeSaved, learnerId, null);
 
         int totalNewCards = 0;
         int totalLearningCards = 0;
@@ -446,11 +527,13 @@ public class VocabularyApplicationService {
 
         List<VocabularyViews.DeckProgressSummaryView> deckProgressList = new ArrayList<>(deckSummaries.size());
         for (VocabularyViews.DeckSummaryView s : deckSummaries) {
-            totalNewCards += s.newCards();
-            totalLearningCards += s.learningCards();
-            totalReviewCards += s.reviewCards();
-            totalDueNowCards += s.dueCards();
-            totalLongTermCards += s.longTermCards();
+            if (!s.isSystemGenerated()) {
+                totalNewCards += s.newCards();
+                totalLearningCards += s.learningCards();
+                totalReviewCards += s.reviewCards();
+                totalDueNowCards += s.dueCards();
+                totalLongTermCards += s.longTermCards();
+            }
 
             deckProgressList.add(new VocabularyViews.DeckProgressSummaryView(
                     s.deckId(),
@@ -494,8 +577,8 @@ public class VocabularyApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public VocabularyViews.ReviewHistoryPageView getReviewHistory(UUID learnerId, UUID deckId, int page, int size) {
-        if (deckId != null && !deckStore.isPublishedDeck(deckId)) {
+    public VocabularyViews.ReviewHistoryPageView getReviewHistory(boolean includeSaved, UUID learnerId, UUID deckId, int page, int size) {
+        if (deckId != null && !(includeSaved && isSavedDeck(learnerId, deckId)) && !deckStore.isPublishedDeck(deckId)) {
             throw new DeckNotFoundException("Deck not found: " + deckId);
         }
 
@@ -511,9 +594,9 @@ public class VocabularyApplicationService {
         List<VocabularyViews.ReviewHistoryItemView> items = new ArrayList<>(logs.size());
         for (ReviewLog log : logs) {
             String word = wordCache.computeIfAbsent(log.getCardId(), id ->
-                    flashcardStore.findById(id).map(Flashcard::getEnglishWord).orElse("Unknown"));
+                    flashcardStore.findPublishedById(id).map(Flashcard::getEnglishWord).orElse(null));
             String deckTitle = deckTitleCache.computeIfAbsent(log.getDeckId(), id ->
-                    deckStore.findPublishedDeckById(id).map(Deck::getTitle).orElse("Unknown"));
+                    deckStore.findPublishedDeckById(id).map(Deck::getTitle).orElse(null));
 
             items.add(new VocabularyViews.ReviewHistoryItemView(
                     log.getReviewId(),
