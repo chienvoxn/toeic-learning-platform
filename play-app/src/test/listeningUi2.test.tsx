@@ -185,4 +185,45 @@ describe('VG-UI2 Listening Neo-Brutalism & Video Controls', () => {
     render(<AnswerOption choice="B" text="At Gate 9" state="incorrect" disabled />);
     expect(screen.getByText('Sai')).toBeTruthy();
   });
+
+  it('syncs controlled currentTimeMs via onTimeUpdate so transcript and +5s seek use live playback time', () => {
+    const { Platform } = require('react-native');
+    const prevOs = Platform.OS;
+    Platform.OS = 'web';
+    try {
+      const onSelectTranscriptTime = jest.fn();
+      function ControlledHarness() {
+        const [timeMs, setTimeMs] = React.useState(0);
+        return (
+          <VideoPlayerPanel
+            sourceType="UPLOAD"
+            title="Controlled MP4"
+            streamUrl="https://cdn.example.com/video.mp4"
+            transcriptSegments={SAMPLE_SEGMENTS}
+            currentTimeMs={timeMs}
+            onTimeUpdate={setTimeMs}
+            onSelectTranscriptTime={onSelectTranscriptTime}
+          />
+        );
+      }
+
+      const { UNSAFE_getByType } = render(<ControlledHarness />);
+      const videoEl = UNSAFE_getByType('video' as never);
+
+      // Simulate playback advancing to 5.5s
+      fireEvent(videoEl, 'timeUpdate', { currentTarget: { currentTime: 5.5 } });
+
+      expect(
+        screen.getByRole('button', {
+          name: /Mốc 0:04: Please listen carefully to the dialogue\./i,
+        }).props.accessibilityState.selected
+      ).toBe(true);
+
+      // Pressing +5s should seek to 5500 + 5000 = 10500ms (not 0 + 5000)
+      fireEvent.press(screen.getByRole('button', { name: 'Tua tới 5 giây' }));
+      expect(onSelectTranscriptTime).toHaveBeenCalledWith(10500);
+    } finally {
+      Platform.OS = prevOs;
+    }
+  });
 });
