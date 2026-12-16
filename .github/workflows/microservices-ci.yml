@@ -470,6 +470,38 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  play-app:
+    name: Play App (Expo) Verification
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: play-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: play-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run Jest tests
+        run: npx jest
+
+      - name: Export web bundle
+        run: npx expo export --platform web
+
   compose-static:
     name: Validate Docker Compose and JavaScript
     runs-on: ubuntu-latest
