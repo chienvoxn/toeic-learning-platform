@@ -177,7 +177,10 @@ export default function ListeningLessonScreen() {
             onPress={() => void submitExercise()}
             disabled={isSubmitting}
           >
-            <Text variant="label" style={{ color: colors.primaryForeground }}>
+            <Text
+              variant="label"
+              style={{ color: isSubmitting ? colors.inkPrimary : colors.primaryForeground }}
+            >
               {isSubmitting ? 'ĐANG NỘP BÀI...' : 'NỘP BÀI'}
             </Text>
           </LipButton>
@@ -199,7 +202,10 @@ export default function ListeningLessonScreen() {
             onPress={() => void startExercise()}
             disabled={exerciseLoading}
           >
-            <Text variant="label" style={{ color: colors.primaryForeground }}>
+            <Text
+              variant="label"
+              style={{ color: exerciseLoading ? colors.inkPrimary : colors.primaryForeground }}
+            >
               {exerciseLoading ? 'ĐANG TẠO BÀI TẬP...' : 'LÀM BÀI TẬP (+XP)'}
             </Text>
           </LipButton>
