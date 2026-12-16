@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Button, Spinner, Text } from '@/components/atoms';
 import {
@@ -35,6 +35,10 @@ export interface VideoPlayerPanelProps {
   onTimeUpdate?: (ms: number) => void;
   onSelectTranscriptTime?: (startMs: number) => void;
   reduceMotion?: boolean;
+  renderTranscript?: boolean;
+  subtitleMode?: SubtitleMode;
+  onSubtitleModeChange?: (mode: SubtitleMode) => void;
+  externalSeek?: { ms: number; seq: number } | null;
 }
 
 export function VideoPlayerPanel({
@@ -51,14 +55,27 @@ export function VideoPlayerPanel({
   onTimeUpdate,
   onSelectTranscriptTime,
   reduceMotion = false,
+  renderTranscript = true,
+  subtitleMode: controlledSubtitleMode,
+  onSubtitleModeChange,
+  externalSeek,
 }: VideoPlayerPanelProps) {
   const [internalTimeMs, setInternalTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState<number | undefined>(undefined);
   const [isPlaying, setIsPlaying] = useState(Platform.OS !== 'web');
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
-  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>('EN');
+  const [internalSubtitleMode, setInternalSubtitleMode] = useState<SubtitleMode>('EN');
   const [seekRequest, setSeekRequest] = useState<{ ms: number; seq: number } | null>(null);
   const webVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const subtitleMode = controlledSubtitleMode ?? internalSubtitleMode;
+  const setSubtitleMode = useCallback(
+    (next: SubtitleMode) => {
+      setInternalSubtitleMode(next);
+      onSubtitleModeChange?.(next);
+    },
+    [onSubtitleModeChange]
+  );
 
   const activeTimeMs = controlledTimeMs ?? internalTimeMs;
   const hasTranscript = transcriptSegments.length > 0;
@@ -72,6 +89,17 @@ export function VideoPlayerPanel({
     },
     [onTimeUpdate]
   );
+
+  useEffect(() => {
+    if (!externalSeek) return;
+    const clamped = clampSeekMs(externalSeek.ms, durationMs);
+    updateTime(clamped);
+    if (Platform.OS === 'web' && webVideoRef.current) {
+      webVideoRef.current.currentTime = clamped / 1000;
+    } else {
+      setSeekRequest({ ms: clamped, seq: externalSeek.seq });
+    }
+  }, [durationMs, externalSeek, updateTime]);
 
   const handleSeekTo = useCallback(
     (targetMs: number) => {
@@ -261,13 +289,15 @@ export function VideoPlayerPanel({
         </View>
       ) : null}
 
-      <SyncedTranscript
-        segments={transcriptSegments}
-        currentTimeMs={activeTimeMs}
-        subtitleMode={subtitleMode}
-        reduceMotion={reduceMotion}
-        onSelectTime={sourceType === 'UPLOAD' ? handleSeekTo : undefined}
-      />
+      {renderTranscript ? (
+        <SyncedTranscript
+          segments={transcriptSegments}
+          currentTimeMs={activeTimeMs}
+          subtitleMode={subtitleMode}
+          reduceMotion={reduceMotion}
+          onSelectTime={sourceType === 'UPLOAD' ? handleSeekTo : undefined}
+        />
+      ) : null}
     </View>
   );
 }
