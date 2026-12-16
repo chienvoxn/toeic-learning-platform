@@ -54,7 +54,7 @@ describe('HomeDashboardScreen', () => {
         todayXp: 40,
         dailyGoalXp: 50,
         goalCompletedToday: false,
-        badges: [{ code: 'FIRST_REVIEW', awardedAt: '2026-12-16T00:00:00Z' }],
+        badges: [{ code: 'L?n ôn ð?u tiên', awardedAt: '2026-12-16T00:00:00Z' }],
       }),
     } as Response);
 
@@ -65,7 +65,7 @@ describe('HomeDashboardScreen', () => {
     });
     expect(screen.getByText('350 XP')).toBeTruthy();
     expect(screen.getByText('6 ngÃ y')).toBeTruthy();
-    expect(screen.getByText('FIRST_REVIEW')).toBeTruthy();
+    expect(screen.getByText('L?n ôn ð?u tiên')).toBeTruthy();
   }, 15000);
 
   it('renders friendly "ChÆ°a sáºµn sÃ ng" state on 404 without crashing', async () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
-import { borderWidths, colors, radii, spacing } from '@/theme';
+import { borderWidths, colors, radii } from '@/theme';
 
 export interface ProgressBarProps {
   value: number;
@@ -41,12 +41,12 @@ export function ProgressBar({
 
 const styles = StyleSheet.create({
   track: {
-    height: spacing.md,
+    height: 6,
     width: '100%',
-    backgroundColor: colors.progressTrack,
+    backgroundColor: colors.subtle,
     borderRadius: radii.pill,
     borderWidth: borderWidths.thin,
-    borderColor: colors.border,
+    borderColor: colors.inkPrimary,
     overflow: 'hidden',
   },
   fill: {

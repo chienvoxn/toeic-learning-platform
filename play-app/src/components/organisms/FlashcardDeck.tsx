@@ -7,7 +7,7 @@ import {
   RatingOption,
   RatingValue,
 } from '@/components/molecules';
-import { spacing } from '@/theme';
+import { motion, spacing } from '@/theme';
 
 export interface FlashcardDeckProps {
   englishWord: string;
@@ -49,7 +49,7 @@ export function FlashcardDeck({
     }
     Animated.timing(flipAnim, {
       toValue: isFlipped ? 1 : 0,
-      duration: 220,
+      duration: motion.flipMs,
       useNativeDriver: false,
     }).start();
   }, [isFlipped, reduceMotion, flipAnim]);
@@ -84,10 +84,10 @@ export function FlashcardDeck({
 
       {!isFlipped ? (
         <Button
-          label="Lật thẻ"
+          label="Hiện đáp án"
           onPress={onFlip}
           variant="primary"
-          accessibilityLabel="Lật thẻ để xem nghĩa"
+          accessibilityLabel="Hiện đáp án"
         />
       ) : (
         <RatingButtons
