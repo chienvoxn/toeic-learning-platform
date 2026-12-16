@@ -23,13 +23,14 @@ public class VocabularyApplicationService {
     private final AdvisoryLockManager advisoryLockManager;
     private final SpacedRepetitionEngine srsEngine;
     private final Clock clock;
+    private final ReviewOutbox reviewOutbox;
 
     public VocabularyApplicationService(DeckStore deckStore,
                                       FlashcardStore flashcardStore,
                                       ProgressStore progressStore,
                                       ReviewLogStore reviewLogStore,
                                       AdvisoryLockManager advisoryLockManager,
-                                      Clock clock) {
+                                      Clock clock, ReviewOutbox reviewOutbox) {
         this.deckStore = deckStore;
         this.flashcardStore = flashcardStore;
         this.progressStore = progressStore;
@@ -37,6 +38,7 @@ public class VocabularyApplicationService {
         this.advisoryLockManager = advisoryLockManager;
         this.srsEngine = new SpacedRepetitionEngine();
         this.clock = clock;
+        this.reviewOutbox = reviewOutbox;
     }
 
     @Transactional(readOnly = true)
@@ -343,6 +345,7 @@ public class VocabularyApplicationService {
         }
 
         // Step 11: Domain calculation and progress update
+        boolean wasNew = progress.getVersion() == 0;
         CardLearningState prevState = progress.getState();
         int prevInterval = progress.getIntervalDays();
         BigDecimal prevEf = progress.getEaseFactor();
@@ -377,6 +380,7 @@ public class VocabularyApplicationService {
                 SpacedRepetitionEngine.ALGORITHM_VERSION
         );
         reviewLogStore.save(reviewLog);
+        reviewOutbox.append(progress.getProgressId(), ReviewCompletedEvent.from(reviewLog, wasNew));
 
         // Step 13: Return committed result
         return new VocabularyViews.SubmitReviewResponse(
