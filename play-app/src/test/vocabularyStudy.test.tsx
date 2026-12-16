@@ -233,7 +233,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     // Card 1 front
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     // Card 1 back + interval previews
     expect(await screen.findByText('đàm phán')).toBeTruthy();
@@ -248,7 +248,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     // Card 2 front
     expect(await screen.findByText('invoice')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Dễ'));
     });
@@ -316,7 +316,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
@@ -387,7 +387,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     expect(await screen.findByText('Đang cập nhật điểm')).toBeTruthy();
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -434,7 +434,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
@@ -446,7 +446,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     await waitFor(() => expect(queueCalls).toBe(2));
 
     // Second submit returns DECK_UNAVAILABLE
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -494,7 +494,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
@@ -592,7 +592,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
   it('renders XpGainToast with reduceMotion=true without error', () => {
     render(<XpGainToast xpDelta={10} leveledUpTo={3} reduceMotion />);
-    expect(screen.getByText('+10 XP · Lên cấp 3!')).toBeTruthy();
+    expect(screen.getByText('+10 XP')).toBeTruthy();
   });
 
   it('clears card 1 XP toast when submitting card 2 without new XP, auto-dismisses after timeout, and cleans up timer on unmount', async () => {
@@ -659,7 +659,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     const { unmount } = renderWithQuery(<FlashcardStudyScreen />);
 
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -786,7 +786,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     // Card 1
     expect(await screen.findByText('negotiate')).toBeTruthy();
     expect(screen.getByText('Thẻ 1 / 3')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -794,7 +794,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     // Card 2 (must NOT be skipped!)
     expect(await screen.findByText('invoice')).toBeTruthy();
     expect(screen.getByText('Thẻ 2 / 3')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -802,7 +802,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     // Card 3
     expect(await screen.findByText('deadline')).toBeTruthy();
     expect(screen.getByText('Thẻ 3 / 3')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -873,7 +873,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     renderWithQuery(<FlashcardStudyScreen />);
 
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -945,7 +945,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Học lại'));
@@ -1028,7 +1028,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
@@ -1040,7 +1040,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     await waitFor(() => expect(queueCalls).toBe(2));
 
     // Retry succeeds with a fresh requestId
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));
     });
@@ -1197,7 +1197,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     const goodBtn = await screen.findByText('Tốt');
     fireEvent.press(goodBtn);
@@ -1300,7 +1300,7 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<FlashcardStudyScreen />);
     expect(await screen.findByText('negotiate')).toBeTruthy();
-    fireEvent.press(screen.getByText('Lật thẻ'));
+    fireEvent.press(screen.getByText('Hiện đáp án'));
 
     await act(async () => {
       fireEvent.press(screen.getByText('Tốt'));

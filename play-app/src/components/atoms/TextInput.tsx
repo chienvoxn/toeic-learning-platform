@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   TextInput as RNTextInput,
@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { borderWidths, colors, radii, spacing, typography } from '@/theme';
+import { HardShadow } from './HardShadow';
 import { Text } from './Text';
 
 export interface TextInputProps extends RNTextInputProps {
@@ -18,8 +19,34 @@ export function TextInput({
   error,
   accessibilityLabel,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: TextInputProps) {
+  const [focused, setFocused] = useState(false);
+
+  const inputElement = (
+    <RNTextInput
+      accessibilityLabel={accessibilityLabel ?? label}
+      placeholderTextColor={colors.inkSecondary}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+      style={[
+        styles.input,
+        focused && !error ? styles.inputFocused : null,
+        error ? styles.inputError : null,
+        style,
+      ]}
+      {...rest}
+    />
+  );
+
   return (
     <View style={styles.wrapper}>
       {label ? (
@@ -27,14 +54,15 @@ export function TextInput({
           {label}
         </Text>
       ) : null}
-      <RNTextInput
-        accessibilityLabel={accessibilityLabel ?? label}
-        placeholderTextColor={colors.mutedForeground}
-        style={[styles.input, error ? styles.inputError : null, style]}
-        {...rest}
-      />
+      {focused && !error ? (
+        <HardShadow offset={2} shadowColor={colors.accentPrimary} borderRadius={radii.input}>
+          {inputElement}
+        </HardShadow>
+      ) : (
+        inputElement
+      )}
       {error ? (
-        <Text variant="caption" tone="danger" style={styles.errorText}>
+        <Text variant="caption" style={styles.errorText}>
           {error}
         </Text>
       ) : null}
@@ -48,28 +76,27 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    color: colors.foreground,
+    color: colors.inkPrimary,
   },
   input: {
-    minHeight: spacing.huge,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    backgroundColor: colors.card,
-    borderWidth: borderWidths.base,
-    borderColor: colors.input,
-    borderRadius: radii.md,
-    fontSize: typography.fontSize.md,
-    color: colors.foreground,
+    backgroundColor: colors.surface,
+    borderWidth: borderWidths.thin,
+    borderColor: colors.inkPrimary,
+    borderRadius: radii.input,
+    fontSize: typography.fontSize.body,
+    fontFamily: typography.fontFamily.bodyRegular,
+    color: colors.inkPrimary,
+  },
+  inputFocused: {
+    borderColor: colors.accentPrimary,
   },
   inputError: {
-    borderColor: colors.destructive,
+    borderColor: colors.srsAgain,
   },
   errorText: {
-    color: colors.foreground,
-    backgroundColor: colors.destructive,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xxs,
-    borderRadius: radii.sm,
-    alignSelf: 'flex-start',
+    color: colors.srsAgain,
   },
 });

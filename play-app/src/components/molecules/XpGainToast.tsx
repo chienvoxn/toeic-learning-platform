@@ -1,79 +1,46 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet } from 'react-native';
-import { Icon, Text } from '@/components/atoms';
-import { borderWidths, colors, radii, shadows, spacing } from '@/theme';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/atoms';
+import { colors, spacing } from '@/theme';
 
 export interface XpGainToastProps {
   xpDelta: number;
   leveledUpTo?: number | null;
   reduceMotion?: boolean;
+  onDismiss?: () => void;
 }
 
-export function XpGainToast({
-  xpDelta,
-  leveledUpTo,
-  reduceMotion = false,
-}: XpGainToastProps) {
-  const scale = useRef(new Animated.Value(reduceMotion ? 1 : 0.9)).current;
-
-  useEffect(() => {
-    if (reduceMotion) {
-      scale.setValue(1);
-      return;
-    }
-    scale.setValue(0.9);
-    Animated.spring(scale, {
-      toValue: 1,
-      friction: 6,
-      useNativeDriver: false,
-    }).start();
-  }, [xpDelta, leveledUpTo, reduceMotion, scale]);
-
-  if (xpDelta <= 0 && !leveledUpTo) {
+/**
+ * Static inline XP gain indicator (replaces floating toast/level-up popup per DS-decisions).
+ * Only renders when server reports a positive XP delta.
+ */
+export function XpGainToast({ xpDelta }: XpGainToastProps) {
+  if (xpDelta <= 0) {
     return null;
   }
 
-  const label = leveledUpTo
-    ? `+${xpDelta} XP · Lên cấp ${leveledUpTo}!`
-    : `+${xpDelta} XP`;
-
   return (
-    <Animated.View
-      style={[
-        styles.toast,
-        shadows.subtle,
-        leveledUpTo ? styles.levelUpToast : styles.xpToast,
-        { transform: [{ scale }] },
-      ]}
+    <View
+      style={styles.container}
       accessibilityLiveRegion="polite"
-      accessibilityLabel={label}
+      accessibilityLabel={`+${xpDelta} XP`}
+      testID="xp-gain-static"
     >
-      <Icon
-        name={leveledUpTo ? 'trophy' : 'flash'}
-        size={18}
-        color={colors.foreground}
-      />
-      <Text variant="label">{label}</Text>
-    </Animated.View>
+      <Text variant="mono" style={styles.text}>
+        +{xpDelta} XP
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  container: {
     alignSelf: 'center',
-    gap: spacing.xs,
-    borderWidth: borderWidths.base,
-    borderColor: colors.border,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
-  xpToast: {
-    backgroundColor: colors.reward,
-  },
-  levelUpToast: {
-    backgroundColor: colors.levelUp,
+  text: {
+    color: colors.accentPrimary,
+    fontWeight: '700',
   },
 });

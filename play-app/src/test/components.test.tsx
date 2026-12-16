@@ -88,14 +88,14 @@ describe('Atomic Design Components', () => {
         goalSection={<DailyGoalRing todayXp={50} dailyGoalXp={50} completed />}
         badgesSection={
           <BadgeShelf
-            badges={[{ code: 'FIRST_REVIEW', awardedAt: '2026-12-16T00:00:00Z' }]}
+            badges={[{ code: 'L?n ôn ð?u tiên', awardedAt: '2026-12-16T00:00:00Z' }]}
           />
         }
         actionsSection={<Text>HÃ nh Ä‘á»™ng</Text>}
       />
     );
     expect(screen.getByText('Minh')).toBeTruthy();
-    expect(screen.getByText('FIRST_REVIEW')).toBeTruthy();
+    expect(screen.getByText('L?n ôn ð?u tiên')).toBeTruthy();
     expect(screen.getByText('HoÃ n thÃ nh')).toBeTruthy();
   });
 });

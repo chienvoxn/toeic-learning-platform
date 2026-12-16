@@ -2,6 +2,7 @@ export {
   colors,
   spacing,
   radii,
+  fontFamilies,
   typography,
   borderWidths,
   shadows,

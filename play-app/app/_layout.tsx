@@ -1,10 +1,22 @@
 import React, { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono';
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { Spinner } from '@/components/atoms';
 import { colors } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Ignore when splash screen is unavailable (e.g. web or test environment)
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,9 +50,9 @@ function RootNavigator() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.foreground,
-        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.canvas },
+        headerTintColor: colors.inkPrimary,
+        contentStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -54,6 +66,24 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    SpaceGrotesk_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    JetBrainsMono_400Regular,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

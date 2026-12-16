@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Icon, Text } from '@/components/atoms';
-import { borderWidths, colors, radii, shadows, spacing } from '@/theme';
+import { Badge, HardShadow, Icon, Text } from '@/components/atoms';
+import { getBadgeDisplayName } from '@/lib/badgeNames';
+import { borderWidths, colors, radii, spacing } from '@/theme';
 
 export interface EarnedBadgeItem {
   code: string;
@@ -14,7 +15,8 @@ export interface BadgeShelfProps {
 
 export function BadgeShelf({ badges }: BadgeShelfProps) {
   return (
-    <View style={[styles.container, shadows.brutalSm]}>
+    <HardShadow offset={2} borderRadius={radii.card}>
+      <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Icon name="ribbon" size={20} color={colors.foreground} />
@@ -29,26 +31,30 @@ export function BadgeShelf({ badges }: BadgeShelfProps) {
         </Text>
       ) : (
         <View style={styles.grid}>
-          {badges.map((item) => (
-            <Badge
-              key={item.code}
-              label={item.code}
-              tone="reward"
-              accessibilityLabel={`Huy hiệu ${item.code}`}
-            />
-          ))}
+          {badges.map((item) => {
+            const label = getBadgeDisplayName(item.code);
+            return (
+              <Badge
+                key={item.code}
+                label={label}
+                tone="reward"
+                accessibilityLabel={`Huy hiệu ${label}`}
+              />
+            );
+          })}
         </View>
       )}
-    </View>
+      </View>
+    </HardShadow>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.card,
-    borderWidth: borderWidths.base,
-    borderColor: colors.border,
-    borderRadius: radii.xl,
+    backgroundColor: colors.surface,
+    borderWidth: borderWidths.thin,
+    borderColor: colors.inkPrimary,
+    borderRadius: radii.card,
     padding: spacing.lg,
     gap: spacing.md,
   },

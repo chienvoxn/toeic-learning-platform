@@ -1,11 +1,11 @@
 import React from 'react';
 import {
-  Pressable,
+  ActivityIndicator,
   StyleSheet,
   ViewStyle,
-  ActivityIndicator,
 } from 'react-native';
-import { borderWidths, colors, radii, shadows, spacing } from '@/theme';
+import { borderWidths, colors, radii, spacing } from '@/theme';
+import { PressableBrutal } from './HardShadow';
 import { Text } from './Text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'destructive';
@@ -21,22 +21,37 @@ export interface ButtonProps {
   style?: ViewStyle;
 }
 
-const variantContainerStyles: Record<ButtonVariant, ViewStyle> = {
+const variantConfig: Record<
+  ButtonVariant,
+  { bg: string; border: string; text: string; borderWidth: number; shadowOffset: number }
+> = {
   primary: {
-    backgroundColor: colors.primary,
-    borderColor: colors.border,
+    bg: colors.accentPrimary,
+    border: colors.inkPrimary,
+    text: colors.primaryForeground,
+    borderWidth: borderWidths.base,
+    shadowOffset: 3,
   },
   secondary: {
-    backgroundColor: colors.secondary,
-    borderColor: colors.border,
+    bg: colors.surface,
+    border: colors.inkPrimary,
+    text: colors.inkPrimary,
+    borderWidth: borderWidths.thin,
+    shadowOffset: 2,
   },
   outline: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
+    bg: colors.surface,
+    border: colors.inkPrimary,
+    text: colors.inkPrimary,
+    borderWidth: borderWidths.thin,
+    shadowOffset: 2,
   },
   destructive: {
-    backgroundColor: colors.destructive,
-    borderColor: colors.border,
+    bg: colors.srsAgainTint,
+    border: colors.srsAgain,
+    text: colors.srsAgain,
+    borderWidth: borderWidths.thin,
+    shadowOffset: 2,
   },
 };
 
@@ -51,57 +66,58 @@ export function Button({
   style,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const cfg = variantConfig[variant];
 
   return (
-    <Pressable
+    <PressableBrutal
       onPress={onPress}
       disabled={isDisabled}
+      offset={cfg.shadowOffset}
+      shadowColor={cfg.border}
+      borderRadius={radii.button}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      accessibilityState={{ disabled: isDisabled }}
       testID={testID}
-      style={({ pressed }) => [
+      style={style}
+      contentStyle={[
         styles.base,
-        variantContainerStyles[variant],
-        shadows.brutalSm,
-        pressed && !isDisabled && styles.pressed,
+        {
+          backgroundColor: cfg.bg,
+          borderColor: cfg.border,
+          borderWidth: cfg.borderWidth,
+        },
         isDisabled && styles.disabled,
-        style,
       ]}
     >
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={colors.foreground}
+          color={cfg.text}
           accessibilityLabel="Đang tải"
         />
       ) : (
-        <Text variant="label" style={styles.label}>
+        <Text variant="label" style={[styles.label, { color: cfg.text }]}>
           {label}
         </Text>
       )}
-    </Pressable>
+    </PressableBrutal>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: spacing.huge,
+    minHeight: 48,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: borderWidths.base,
+    borderRadius: radii.button,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    transform: [{ translateX: spacing.xxs }, { translateY: spacing.xxs }],
   },
   disabled: {
     opacity: 0.55,
   },
   label: {
-    color: colors.primaryForeground,
-    textAlign: 'center',
+    fontWeight: '700',
   },
 });

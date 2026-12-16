@@ -9,10 +9,12 @@ export type TextVariant =
   | 'h3'
   | 'body'
   | 'bodyBold'
+  | 'transcript'
   | 'caption'
-  | 'label';
+  | 'label'
+  | 'mono';
 
-export type TextTone = 'default' | 'muted' | 'danger' | 'reward' | 'streak';
+export type TextTone = 'default' | 'muted' | 'danger' | 'reward' | 'streak' | 'accent';
 
 export interface TextProps extends RNTextProps {
   variant?: TextVariant;
@@ -22,53 +24,77 @@ export interface TextProps extends RNTextProps {
 
 const variantStyles = StyleSheet.create({
   display: {
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.fontSize.display,
     lineHeight: typography.lineHeight.display,
-    fontWeight: typography.fontWeight.extrabold,
+    letterSpacing: typography.letterSpacing.display,
+    fontWeight: typography.fontWeight.bold,
   },
   h1: {
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.fontSize.xxl,
     lineHeight: typography.lineHeight.xxl,
-    fontWeight: typography.fontWeight.extrabold,
+    letterSpacing: typography.letterSpacing.display,
+    fontWeight: typography.fontWeight.bold,
   },
   h2: {
-    fontSize: typography.fontSize.xl,
-    lineHeight: typography.lineHeight.xl,
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.fontSize.h2,
+    lineHeight: typography.lineHeight.h2,
     fontWeight: typography.fontWeight.bold,
   },
   h3: {
-    fontSize: typography.fontSize.lg,
-    lineHeight: typography.lineHeight.lg,
-    fontWeight: typography.fontWeight.bold,
+    fontFamily: typography.fontFamily.bodySemiBold,
+    fontSize: typography.fontSize.h2,
+    lineHeight: typography.lineHeight.h2,
+    fontWeight: typography.fontWeight.semibold,
   },
   body: {
-    fontSize: typography.fontSize.md,
-    lineHeight: typography.lineHeight.md,
+    fontFamily: typography.fontFamily.bodyRegular,
+    fontSize: typography.fontSize.body,
+    lineHeight: typography.lineHeight.body,
     fontWeight: typography.fontWeight.regular,
   },
   bodyBold: {
-    fontSize: typography.fontSize.md,
-    lineHeight: typography.lineHeight.md,
+    fontFamily: typography.fontFamily.bodySemiBold,
+    fontSize: typography.fontSize.body,
+    lineHeight: typography.lineHeight.body,
     fontWeight: typography.fontWeight.semibold,
   },
+  transcript: {
+    fontFamily: typography.fontFamily.bodyRegular,
+    fontSize: typography.fontSize.transcript,
+    lineHeight: typography.lineHeight.transcript,
+    fontWeight: typography.fontWeight.regular,
+  },
   caption: {
-    fontSize: typography.fontSize.xs,
-    lineHeight: typography.lineHeight.xs,
+    fontFamily: typography.fontFamily.bodyMedium,
+    fontSize: typography.fontSize.caption,
+    lineHeight: typography.lineHeight.caption,
     fontWeight: typography.fontWeight.medium,
   },
   label: {
-    fontSize: typography.fontSize.sm,
-    lineHeight: typography.lineHeight.sm,
-    fontWeight: typography.fontWeight.bold,
+    fontFamily: typography.fontFamily.bodySemiBold,
+    fontSize: typography.fontSize.caption,
+    lineHeight: typography.lineHeight.caption,
+    fontWeight: typography.fontWeight.semibold,
+  },
+  mono: {
+    fontFamily: typography.fontFamily.mono,
+    fontSize: typography.fontSize.caption,
+    lineHeight: typography.lineHeight.caption,
+    fontWeight: typography.fontWeight.regular,
+    fontVariant: ['tabular-nums'],
   },
 });
 
 const toneStyles = StyleSheet.create({
-  default: { color: colors.foreground },
-  muted: { color: colors.mutedForeground },
-  danger: { color: colors.foreground },
-  reward: { color: colors.foreground },
+  default: { color: colors.inkPrimary },
+  muted: { color: colors.inkSecondary },
+  danger: { color: colors.srsAgain },
+  reward: { color: colors.inkPrimary },
   streak: { color: colors.streakStrong },
+  accent: { color: colors.accentPrimary },
 });
 
 export function Text({
