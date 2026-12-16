@@ -1,4 +1,5 @@
 import React from 'react';
+import { Animated, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import * as Speech from 'expo-speech';
 import {
@@ -66,7 +67,16 @@ describe('DS2 Playful & Gamified Design System', () => {
     );
 
     const btn = getByTestId('lip-btn');
+    const faceBefore = btn.findAllByType(Animated.View)[0];
+    const flatBefore = Object.assign({}, ...(Array.isArray(faceBefore.props.style) ? faceBefore.props.style : [faceBefore.props.style]));
+    const totalBefore = (flatBefore.marginTop ?? 0) + (flatBefore.borderBottomWidth ?? 0);
+
     fireEvent(btn, 'pressIn');
+    const facePressed = btn.findAllByType(Animated.View)[0];
+    const flatPressed = Object.assign({}, ...(Array.isArray(facePressed.props.style) ? facePressed.props.style : [facePressed.props.style]));
+    const totalPressed = (flatPressed.marginTop ?? 0) + (flatPressed.borderBottomWidth ?? 0);
+    expect(totalPressed).toBe(totalBefore);
+
     fireEvent(btn, 'pressOut');
     fireEvent.press(btn);
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -104,7 +114,13 @@ describe('DS2 Playful & Gamified Design System', () => {
     const { getByTestId } = render(
       <AudioButton text="negotiate" testID="audio-btn" />,
     );
-    fireEvent.press(getByTestId('audio-btn'));
+    const audioBtn = getByTestId('audio-btn');
+    const audioFace = audioBtn.findAllByType(Animated.View)[0];
+    const audioStyle = StyleSheet.flatten(audioFace.props.style);
+    expect(audioStyle.width).toBe(audioStyle.height);
+    expect(audioStyle.width).toBeGreaterThanOrEqual(48);
+
+    fireEvent.press(audioBtn);
     expect(Speech.stop).toHaveBeenCalled();
     expect(Speech.speak).toHaveBeenCalledWith('negotiate', { language: 'en-US' });
   });
