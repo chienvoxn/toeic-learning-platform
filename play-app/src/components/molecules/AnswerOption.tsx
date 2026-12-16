@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, Text } from '@/components/atoms';
-import { borderWidths, colors, radii, spacing } from '@/theme';
+import { Icon, LipSurface, Text } from '@/components/atoms';
+import { colors, radii, spacing } from '@/theme';
 
 export type AnswerOptionState = 'default' | 'selected' | 'correct' | 'incorrect';
 
@@ -29,56 +29,86 @@ export function AnswerOption({
           ? 'Đã chọn'
           : '';
 
+  const surfaceColors =
+    state === 'selected'
+      ? {
+          fill: colors.primaryLight,
+          border: colors.brandSecondary,
+          lip: colors.brandSecondaryLip,
+        }
+      : state === 'correct'
+        ? {
+            fill: colors.srsGoodTint,
+            border: colors.srsGood,
+            lip: colors.srsGoodLip,
+          }
+        : state === 'incorrect'
+          ? {
+              fill: colors.srsAgainTint,
+              border: colors.srsAgain,
+              lip: colors.srsAgainLip,
+            }
+          : {
+              fill: colors.surface,
+              border: colors.borderNeutral,
+              lip: colors.borderLipNeutral,
+            };
+
   return (
-    <Pressable
-      onPress={onSelect ? () => onSelect(choice) : undefined}
-      disabled={disabled || !onSelect}
-      accessibilityRole="button"
-      accessibilityLabel={`Đáp án ${choice}: ${text}${statusText ? `, ${statusText}` : ''}`}
-      accessibilityState={{ selected: state === 'selected', disabled }}
-      style={({ pressed }) => [
-        styles.container,
-        state === 'selected' && styles.selected,
-        state === 'correct' && styles.correct,
-        state === 'incorrect' && styles.incorrect,
-        pressed && !disabled && styles.pressed,
-      ]}
+    <LipSurface
+      fillColor={surfaceColors.fill}
+      borderColor={surfaceColors.border}
+      lipColor={surfaceColors.lip}
+      radius={radii.lg}
+      testID={`answer-option-${choice}-${state}`}
     >
-      <View
-        style={[
-          styles.choiceBadge,
-          state === 'selected' && styles.choiceSelected,
-          state === 'correct' && styles.choiceCorrect,
-          state === 'incorrect' && styles.choiceIncorrect,
-        ]}
+      <Pressable
+        onPress={onSelect ? () => onSelect(choice) : undefined}
+        disabled={disabled || !onSelect}
+        accessibilityRole="button"
+        accessibilityLabel={`Đáp án ${choice}: ${text}${statusText ? `, ${statusText}` : ''}`}
+        accessibilityState={{ selected: state === 'selected', disabled }}
+        style={({ pressed }) => [styles.container, pressed && !disabled && styles.pressed]}
       >
-        <Text
-          variant="label"
-          style={{ color: state === 'default' ? colors.foreground : colors.primaryForeground }}
+        <View
+          style={[
+            styles.choiceBadge,
+            state === 'selected' && styles.choiceSelected,
+            state === 'correct' && styles.choiceCorrect,
+            state === 'incorrect' && styles.choiceIncorrect,
+          ]}
         >
-          {choice}
+          <Text
+            variant="label"
+            style={{ color: state === 'default' ? colors.foreground : colors.primaryForeground }}
+          >
+            {choice}
+          </Text>
+        </View>
+        <Text variant="body" style={styles.label}>
+          {text}
         </Text>
-      </View>
-      <Text variant="body" style={styles.label}>
-        {text}
-      </Text>
-      {state === 'correct' ? (
-        <View style={styles.statusTag}>
-          <Icon name="checkmark-circle" size={18} color={colors.srsGood} />
-          <Text variant="caption" style={{ color: colors.srsGood }}>
-            Đúng
-          </Text>
-        </View>
-      ) : null}
-      {state === 'incorrect' ? (
-        <View style={styles.statusTag}>
-          <Icon name="close-circle" size={18} color={colors.srsAgain} />
-          <Text variant="caption" style={{ color: colors.srsAgain }}>
-            Sai
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
+        {state === 'selected' ? (
+          <Icon name="checkmark-circle" size={18} color={colors.brandSecondary} />
+        ) : null}
+        {state === 'correct' ? (
+          <View style={styles.statusTag}>
+            <Icon name="checkmark-circle" size={18} color={colors.srsGood} />
+            <Text variant="caption" style={{ color: colors.srsGood }}>
+              Đúng
+            </Text>
+          </View>
+        ) : null}
+        {state === 'incorrect' ? (
+          <View style={styles.statusTag}>
+            <Icon name="close-circle" size={18} color={colors.srsAgain} />
+            <Text variant="caption" style={{ color: colors.srsAgain }}>
+              Sai
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+    </LipSurface>
   );
 }
 
@@ -88,23 +118,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: borderWidths.thin,
-    borderColor: colors.inkPrimary,
-    backgroundColor: colors.surface,
-    minHeight: 44,
-  },
-  selected: {
-    borderColor: colors.accentPrimary,
-    backgroundColor: colors.primaryLight,
-  },
-  correct: {
-    borderColor: colors.srsGood,
-    backgroundColor: colors.srsGoodTint,
-  },
-  incorrect: {
-    borderColor: colors.srsAgain,
-    backgroundColor: colors.srsAgainTint,
+    minHeight: spacing.huge,
   },
   pressed: {
     opacity: 0.85,
