@@ -174,7 +174,6 @@ export function useFlashcardStudy(deckId?: string) {
 
           // Invalidate & poll server XP/level (never computed on client)
           void refreshGameWithRetry(prevGame);
-          void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'queue'] });
           void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'decks'] });
           return;
         } catch (err) {

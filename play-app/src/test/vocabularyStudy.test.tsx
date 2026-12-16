@@ -716,4 +716,93 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     expect(await screen.findByText('invoice')).toBeTruthy();
     expect(queueFetchCount).toBe(2);
   });
+
+  it('studies all 3 cards in order without skipping when server removes rated cards dynamically', async () => {
+    const CARD_3 = {
+      ...CARD_1,
+      cardId: 'card-3',
+      position: 3,
+      englishWord: 'deadline',
+      vietnameseMeaning: 'hạn chót',
+      version: 2,
+    };
+    let remainingCards = [CARD_1, CARD_2, CARD_3];
+    let queueFetchCount = 0;
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueFetchCount += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: remainingCards.length,
+            newCountTotal: 0,
+            cards: [...remainingCards],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        const body = JSON.parse(init.body as string);
+        remainingCards = remainingCards.filter((c) => c.cardId !== body.cardId);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-dyn',
+            requestId: body.requestId,
+            cardId: body.cardId,
+            rating: body.rating,
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+
+    // Card 1
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    expect(screen.getByText('Thẻ 1 / 3')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    // Card 2 (must NOT be skipped!)
+    expect(await screen.findByText('invoice')).toBeTruthy();
+    expect(screen.getByText('Thẻ 2 / 3')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    // Card 3
+    expect(await screen.findByText('deadline')).toBeTruthy();
+    expect(screen.getByText('Thẻ 3 / 3')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    // Completion only after Card 3, and only 1 queue fetch during session
+    expect(await screen.findByText('Hoàn thành phiên học!')).toBeTruthy();
+    expect(screen.getByText('Bạn đã ôn 3 thẻ trong phiên này.')).toBeTruthy();
+    expect(queueFetchCount).toBe(1);
+  });
 });
