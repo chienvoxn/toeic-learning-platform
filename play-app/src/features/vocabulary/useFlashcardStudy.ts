@@ -33,6 +33,8 @@ export function useFlashcardStudy(deckId?: string) {
   const queueQuery = useQuery<StudyQueueView>({
     queryKey: ['vocabulary', 'queue', deckId ?? 'all'],
     queryFn: () => fetchStudyQueue(deckId, 20),
+    staleTime: 0,
+    refetchOnMount: 'always',
     retry: shouldRetryVocabularyError,
   });
 
@@ -61,6 +63,29 @@ export function useFlashcardStudy(deckId?: string) {
     !queueQuery.isLoading && !queueQuery.isError && cards.length > 0 && currentCard === null;
   const isEmptyQueue =
     !queueQuery.isLoading && !queueQuery.isError && cards.length === 0;
+
+  // Auto-dismiss XP toast after 3.5s; clean up timer on change/unmount
+  useEffect(() => {
+    if (!xpGain) return;
+    const timer = setTimeout(() => {
+      if (isMountedRef.current) {
+        setXpGain(null);
+      }
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [xpGain]);
+
+  // Clear XP toast and invalidate queue/decks when session completes
+  useEffect(() => {
+    if (isCompleted) {
+      setXpGain(null);
+      void queryClient.invalidateQueries({
+        queryKey: ['vocabulary', 'queue'],
+        refetchType: 'none',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'decks'] });
+    }
+  }, [isCompleted, queryClient]);
 
   // Ensure each active card has a fresh UUID v4 requestId; preserved on network retry
   useEffect(() => {
@@ -124,6 +149,7 @@ export function useFlashcardStudy(deckId?: string) {
 
       setIsSubmitting(true);
       setStatusMessage(null);
+      setXpGain(null);
 
       const prevGame = queryClient.getQueryData<GameMeResponse>(GAME_ME_QUERY_KEY);
 
@@ -148,6 +174,8 @@ export function useFlashcardStudy(deckId?: string) {
 
           // Invalidate & poll server XP/level (never computed on client)
           void refreshGameWithRetry(prevGame);
+          void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'queue'] });
+          void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'decks'] });
           return;
         } catch (err) {
           if (!isMountedRef.current) return;

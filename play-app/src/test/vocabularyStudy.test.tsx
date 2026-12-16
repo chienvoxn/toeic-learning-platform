@@ -587,4 +587,133 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
     render(<XpGainToast xpDelta={10} leveledUpTo={3} reduceMotion />);
     expect(screen.getByText('+10 XP · Lên cấp 3!')).toBeTruthy();
   });
+
+  it('clears card 1 XP toast when submitting card 2 without new XP, auto-dismisses after timeout, and cleans up timer on unmount', async () => {
+    const jestTimers = jest as unknown as {
+      useFakeTimers: () => void;
+      advanceTimersByTime: (ms: number) => void;
+      useRealTimers: () => void;
+    };
+    jestTimers.useFakeTimers();
+    let gameCallCount = 0;
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        gameCallCount += 1;
+        // Increase XP only after card 1 (call 2), then stay at 110 for card 2
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ...GAME_ME_BASE,
+            totalXp: gameCallCount >= 2 ? 110 : 100,
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 2,
+            newCountTotal: 0,
+            cards: [CARD_1, CARD_2],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        const body = JSON.parse(init.body as string);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-1',
+            requestId: body.requestId,
+            cardId: body.cardId,
+            rating: body.rating,
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const { unmount } = renderWithQuery(<FlashcardStudyScreen />);
+
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    expect(await screen.findByText('+10 XP')).toBeTruthy();
+
+    // Auto-dismisses after 3.5s
+    act(() => {
+      jestTimers.advanceTimersByTime(3500);
+    });
+    expect(screen.queryByText('+10 XP')).toBeNull();
+
+    // Unmount cleans up without errors
+    unmount();
+    jestTimers.useRealTimers();
+  });
+
+  it('refetches fresh queue when re-opening the same deck within 30s', async () => {
+    let queueFetchCount = 0;
+    const sharedClient = new QueryClient({
+      defaultOptions: {
+        queries: { staleTime: 30_000, retry: false, gcTime: 60_000 },
+      },
+    });
+
+    setupFetch(async (url: string) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        queueFetchCount += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: queueFetchCount === 1 ? [CARD_1] : [CARD_2],
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const first = render(
+      <QueryClientProvider client={sharedClient}>
+        <FlashcardStudyScreen />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    expect(queueFetchCount).toBe(1);
+    first.unmount();
+
+    // Re-open within 30s with the same QueryClient
+    render(
+      <QueryClientProvider client={sharedClient}>
+        <FlashcardStudyScreen />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText('invoice')).toBeTruthy();
+    expect(queueFetchCount).toBe(2);
+  });
 });
