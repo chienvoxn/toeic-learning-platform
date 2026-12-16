@@ -1,70 +1,93 @@
 /**
  * Design System Tokens for TOEIC Play (Expo / React Native).
  *
- * Editorial Neo-Brutalism Design System:
- * High-contrast ink (#18181B) on warm paper (#FAF9F5), crisp 1.5px/2px borders,
- * hard offset shadows without blur, and clear typographic hierarchy.
+ * DS2 — Gamified & Playful Design System:
+ * Tactile Playful Flat: clean bright off-white (#F8FAFC), crisp rounded shapes,
+ * chunky 3D push-buttons with 2px border + 4px bottom lip, and zero blurry shadows.
  */
 
 export const colors = {
-  // Editorial Neo-Brutalism Core Surfaces & Ink
-  canvas: '#FAF9F5', // Warm paper background
-  surface: '#FFFFFF', // Primary cards, inputs, modals
-  subtle: '#F2EFE9', // Secondary containers, pills, inactive states
-  media: '#111317', // Isolated dark container strictly for the Video Player
-  inkPrimary: '#18181B', // Headings, primary text, borders, hard shadows
-  inkSecondary: '#52525B', // Labels, captions, helper text
-  accentPrimary: '#1D4ED8', // Primary CTA buttons, active tabs
-  accentHighlight: '#FDE047', // Active transcript line highlight, tapped vocabulary word
+  // DS2 Core Surfaces & Ink
+  canvas: '#F8FAFC',
+  surface: '#FFFFFF',
+  subtle: '#F1F5F9',
+  media: '#0F172A',
+  inkPrimary: '#1E293B',
+  inkSecondary: '#64748B',
+  borderNeutral: '#E2E8F0',
+  borderLipNeutral: '#CBD5E1',
+
+  // DS2 Playful Brand & Feedback Palette (Fill / 3D Bottom Lip / Tint)
+  brandPrimary: '#22C55E',
+  brandPrimaryLip: '#16A34A',
+  brandSecondary: '#0EA5E9',
+  brandSecondaryLip: '#0284C7',
+  accentReward: '#F59E0B',
+  accentRewardLip: '#D97706',
+  accentRewardTint: '#FEF3C7',
+  accentDanger: '#EF4444',
+  accentDangerLip: '#DC2626',
+  accentDangerTint: '#FEE2E2',
+  accentBonus: '#8B5CF6',
+  accentBonusLip: '#7C3AED',
+  accentBonusTint: '#F3E8FF',
 
   // Semantic SRS Rating Colors (Flashcard Footer)
-  srsAgain: '#DC2626',
-  srsAgainTint: '#FEF2F2',
-  srsHard: '#D97706',
-  srsHardTint: '#FFFBEB',
-  srsGood: '#16A34A',
-  srsGoodTint: '#F0FDF4',
-  srsEasy: '#0284C7',
-  srsEasyTint: '#F0F9FF',
+  srsAgain: '#EF4444',
+  srsAgainLip: '#DC2626',
+  srsAgainTint: '#FEE2E2',
+  srsHard: '#F59E0B',
+  srsHardLip: '#D97706',
+  srsHardTint: '#FEF3C7',
+  srsGood: '#22C55E',
+  srsGoodLip: '#16A34A',
+  srsGoodTint: '#DCFCE7',
+  srsEasy: '#0EA5E9',
+  srsEasyLip: '#0284C7',
+  srsEasyTint: '#E0F2FE',
 
   // Semantic aliases (preserving component compatibility)
-  background: '#FAF9F5',
-  foreground: '#18181B',
+  accentPrimary: '#22C55E',
+  accentHighlight: '#FEF3C7',
+  background: '#F8FAFC',
+  foreground: '#1E293B',
   card: '#FFFFFF',
-  cardForeground: '#18181B',
-  primary: '#1D4ED8',
-  primaryHover: '#1E40AF',
-  primaryLight: '#DBEAFE',
+  cardForeground: '#1E293B',
+  primary: '#22C55E',
+  primaryHover: '#16A34A',
+  primaryLight: '#DCFCE7',
   primaryForeground: '#FFFFFF',
   secondary: '#FFFFFF',
-  secondaryForeground: '#18181B',
-  muted: '#F2EFE9',
-  mutedForeground: '#52525B',
-  accent: '#1D4ED8',
+  secondaryForeground: '#0EA5E9',
+  muted: '#F1F5F9',
+  mutedForeground: '#64748B',
+  accent: '#0EA5E9',
   accentForeground: '#FFFFFF',
-  highlight: '#FDE047',
-  success: '#F0FDF4',
+  highlight: '#FEF3C7',
+  success: '#DCFCE7',
   successForeground: '#16A34A',
-  warning: '#FFFBEB',
+  warning: '#FEF3C7',
   warningForeground: '#D97706',
-  destructive: '#FEF2F2',
+  destructive: '#FEE2E2',
   destructiveForeground: '#DC2626',
-  error: '#DC2626',
+  error: '#EF4444',
 
   // Borders & Inputs
-  border: '#18181B',
-  borderSubtle: '#D6D2C4',
-  input: '#18181B',
-  ring: '#1D4ED8',
+  border: '#E2E8F0',
+  borderSubtle: '#CBD5E1',
+  input: '#E2E8F0',
+  ring: '#0EA5E9',
 
-  // Static indicator tokens (no popups/toast)
-  reward: '#FDE047',
+  // Gamification & Progress
+  reward: '#F59E0B',
   rewardStrong: '#D97706',
-  streak: '#FFFBEB',
+  rewardTint: '#FEF3C7',
+  streak: '#FEF3C7',
   streakStrong: '#D97706',
-  levelUp: '#DBEAFE',
-  progressTrack: '#F2EFE9',
-  progressFill: '#1D4ED8',
+  levelUp: '#F3E8FF',
+  progressTrack: '#E2E8F0',
+  progressFill: '#22C55E',
+  progressSheen: 'rgba(255,255,255,0.3)',
   transparent: 'transparent',
 } as const;
 
@@ -78,27 +101,30 @@ export const spacing = {
   xxl: 24,
   xxxl: 32,
   screenPaddingHorizontal: 20,
-  huge: 44, // Minimum touch target size (44pt)
+  huge: 48, // Minimum touch target size (48x48px)
 } as const;
 
 export const radii = {
   none: 0,
-  sm: 6,
-  button: 10,
-  input: 10,
-  md: 10,
-  card: 12,
-  lg: 12,
-  xl: 12,
+  sm: 8,
+  button: 16,
+  input: 16,
+  md: 16,
+  card: 24,
+  sheet: 24,
+  lg: 24,
+  xl: 24,
   pill: 9999,
 } as const;
 
 export const fontFamilies = {
-  display: 'SpaceGrotesk_700Bold',
+  display: 'Nunito_800ExtraBold',
+  heading: 'Nunito_700Bold',
+  button: 'Nunito_800ExtraBold',
   bodyRegular: 'PlusJakartaSans_400Regular',
   bodyMedium: 'PlusJakartaSans_500Medium',
   bodySemiBold: 'PlusJakartaSans_600SemiBold',
-  mono: 'JetBrainsMono_400Regular',
+  mono: 'JetBrainsMono_500Medium',
 } as const;
 
 export const typography = {
@@ -107,6 +133,7 @@ export const typography = {
     xs: 13, // Caption
     caption: 13,
     sm: 13,
+    button: 15,
     md: 16, // Body
     body: 16,
     transcript: 17,
@@ -115,11 +142,13 @@ export const typography = {
     xl: 20,
     xxl: 28, // Display
     display: 28,
+    flashcardWord: 30,
   },
   lineHeight: {
     xs: 18,
     caption: 18,
     sm: 18,
+    button: 20,
     md: 24,
     body: 24,
     transcript: 28,
@@ -130,7 +159,8 @@ export const typography = {
     display: 34,
   },
   letterSpacing: {
-    display: -0.56, // -0.02em at 28px
+    display: -0.28,
+    button: 0.6, // +0.04em at 15px
     normal: 0,
   },
   fontWeight: {
@@ -138,58 +168,42 @@ export const typography = {
     medium: '500' as const,
     semibold: '600' as const,
     bold: '700' as const,
-    extrabold: '700' as const,
+    extrabold: '800' as const,
   },
 } as const;
 
 export const borderWidths = {
   thin: 1.5,
   base: 2,
-  thick: 3,
+  lip: 4,
+  lipPressed: 2,
+  thick: 4,
 } as const;
 
+// Kept as flat zero-blur elevation aliases for backward compatibility
 export const shadows = {
   subtle: {
-    shadowColor: colors.inkPrimary,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
     elevation: 0,
   },
   brutalSm: {
-    shadowColor: colors.inkPrimary,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
     elevation: 0,
   },
   brutal: {
-    shadowColor: colors.inkPrimary,
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
     elevation: 0,
   },
   brutalLg: {
-    shadowColor: colors.inkPrimary,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
     elevation: 0,
   },
   focusAccent: {
-    shadowColor: colors.accentPrimary,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
     elevation: 0,
   },
 } as const;
 
 export const motion = {
-  pressMs: 100,
+  pressMs: 80,
   fastMs: 150,
-  flipMs: 250,
-  normalMs: 250,
+  flipMs: 260,
+  normalMs: 260,
   slowMs: 400,
 } as const;
+
