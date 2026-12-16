@@ -47,39 +47,43 @@ export default function FlashcardStudyScreen() {
       return;
     }
 
-    const isInteractiveTarget = (target: EventTarget | null): boolean => {
+    const isTextInputTarget = (target: EventTarget | null): boolean => {
       if (!target || typeof target !== 'object') return false;
       const el = target as {
         tagName?: string;
-        getAttribute?: (name: string) => string | null;
         isContentEditable?: boolean;
       };
       if (el.isContentEditable) return true;
       const tag = el.tagName?.toUpperCase();
-      if (
-        tag === 'BUTTON' ||
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        tag === 'A'
-      ) {
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
+    const isInteractiveTarget = (target: EventTarget | null): boolean => {
+      if (isTextInputTarget(target)) return true;
+      if (!target || typeof target !== 'object') return false;
+      const el = target as {
+        tagName?: string;
+        getAttribute?: (name: string) => string | null;
+      };
+      const tag = el.tagName?.toUpperCase();
+      if (tag === 'BUTTON' || tag === 'A') {
         return true;
       }
-      const role = el.getAttribute?.('role');
-      return role === 'button';
+      return el.getAttribute?.('role') === 'button';
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
       if (!study.currentCard || study.deckUnavailable) return;
-      if (isInteractiveTarget(event.target)) return;
 
       if (event.code === 'Space' || event.key === 'Enter') {
+        if (isInteractiveTarget(event.target)) return;
         event.preventDefault();
         study.flip();
         return;
       }
 
+      if (isTextInputTarget(event.target)) return;
       if (!study.isFlipped || study.isSubmitting || study.queueQuery.isFetching) {
         return;
       }

@@ -16,6 +16,8 @@ import {
 import VocabularyLibraryScreen from '../../app/(tabs)/vocabulary';
 import VocabularyDeckDetailScreen from '../../app/vocabulary/[deckId]';
 import FlashcardStudyScreen from '../../app/study/[deckId]';
+import * as Crypto from 'expo-crypto';
+import { generateUuidV4 } from '@/lib/uuid';
 import { setUnauthorizedHandler } from '@/api';
 import { XpGainToast } from '@/components/molecules';
 
@@ -1241,5 +1243,216 @@ describe('VG-G4 Vocabulary Flashcard Study', () => {
 
     renderWithQuery(<VocabularyDeckDetailScreen />);
     expect(await screen.findByText('Không thể tải bộ từ')).toBeTruthy();
+  });
+
+  it('resets isSubmittingRef and shows friendly error if generateUuidV4 throws synchronously, allowing retry', async () => {
+    const mockRandomUuid = Crypto.randomUUID as unknown as ReturnType<typeof jest.fn>;
+    const origCrypto = globalThis.crypto;
+    mockRandomUuid.mockImplementationOnce(() => {
+      throw new Error('randomUUID unavailable');
+    });
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: undefined,
+    });
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-1',
+            requestId: 'req-1',
+            cardId: 'card-1',
+            rating: 'GOOD',
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+    fireEvent.press(screen.getByText('Lật thẻ'));
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+
+    expect(
+      await screen.findByText('Không thể ghi nhận đánh giá. Vui lòng thử lại.')
+    ).toBeTruthy();
+
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: origCrypto,
+    });
+
+    // Subsequent press must NOT be stuck by isSubmittingRef
+    await act(async () => {
+      fireEvent.press(screen.getByText('Tốt'));
+    });
+    expect(await screen.findByText('Hoàn thành phiên học!')).toBeTruthy();
+  });
+
+  it('generateUuidV4 falls back to crypto.getRandomValues and throws when no secure RNG exists', () => {
+    const mockRandomUuid = Crypto.randomUUID as unknown as ReturnType<typeof jest.fn>;
+    const origCrypto = globalThis.crypto;
+
+    mockRandomUuid.mockImplementationOnce(() => {
+      throw new Error('No randomUUID');
+    });
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: {
+        getRandomValues: (arr: Uint8Array) => {
+          for (let i = 0; i < arr.length; i += 1) {
+            arr[i] = (i * 17 + 5) & 0xff;
+          }
+          return arr;
+        },
+      },
+    });
+
+    const uuid = generateUuidV4();
+    expect(uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    );
+
+    mockRandomUuid.mockImplementationOnce(() => {
+      throw new Error('No randomUUID');
+    });
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: undefined,
+    });
+
+    expect(() => generateUuidV4()).toThrow(
+      'Không có nguồn tạo UUID ngẫu nhiên an toàn.'
+    );
+
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: origCrypto,
+    });
+  });
+
+  it('allows 1-4 rating shortcuts when focus is on a button', async () => {
+    const originalOS = Platform.OS;
+    Platform.OS = 'web';
+    const listeners: Record<
+      string,
+      ((e: {
+        code?: string;
+        key?: string;
+        target?: unknown;
+        preventDefault: () => void;
+      }) => void)[]
+    > = {};
+    const origAdd = window.addEventListener;
+    const origRemove = window.removeEventListener;
+    window.addEventListener = ((type: string, fn: (e: never) => void) => {
+      listeners[type] = listeners[type] ?? [];
+      listeners[type].push(fn as never);
+    }) as typeof window.addEventListener;
+    window.removeEventListener = ((type: string, fn: (e: never) => void) => {
+      listeners[type] = (listeners[type] ?? []).filter(
+        (f) => f !== (fn as never)
+      );
+    }) as typeof window.removeEventListener;
+
+    setupFetch(async (url: string, init?: RequestInit) => {
+      if (url.includes('/api/v1/interactions/game/me')) {
+        return { ok: true, status: 200, json: async () => GAME_ME_BASE };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            generatedAt: '2026-12-16T10:00:00Z',
+            dueCountTotal: 1,
+            newCountTotal: 0,
+            cards: [CARD_1],
+          }),
+        };
+      }
+      if (url.includes('/ms/v1/vocabulary/reviews') && init?.method === 'POST') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            reviewId: 'rev-1',
+            requestId: 'req-1',
+            cardId: 'card-1',
+            rating: 'GOOD',
+            previousState: 'NEW',
+            newState: 'LEARNING',
+            intervalDays: 0,
+            intervalDurationSeconds: 600,
+            humanIntervalLabel: '10 phút',
+            easeFactor: 2.5,
+            repetitions: 1,
+            dueAt: '2026-12-16T10:10:00Z',
+            reviewedAt: '2026-12-16T10:00:00Z',
+            version: 2,
+            idempotentReplay: false,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderWithQuery(<FlashcardStudyScreen />);
+    expect(await screen.findByText('negotiate')).toBeTruthy();
+
+    act(() => {
+      for (const fn of listeners['keydown'] ?? []) {
+        fn({ code: 'Space', preventDefault: () => {} });
+      }
+    });
+    expect(await screen.findByText('đàm phán')).toBeTruthy();
+
+    await act(async () => {
+      for (const fn of listeners['keydown'] ?? []) {
+        fn({
+          key: '3',
+          target: { tagName: 'BUTTON', getAttribute: () => 'button' },
+          preventDefault: () => {},
+        });
+      }
+    });
+    expect(await screen.findByText('Hoàn thành phiên học!')).toBeTruthy();
+
+    window.addEventListener = origAdd;
+    window.removeEventListener = origRemove;
+    Platform.OS = originalOS;
   });
 });

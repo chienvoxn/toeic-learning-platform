@@ -269,6 +269,11 @@ export function useFlashcardStudy(deckId?: string) {
           return;
         }
       }
+      } catch {
+        if (isMountedRef.current) {
+          setStatusMessage('Không thể ghi nhận đánh giá. Vui lòng thử lại.');
+          setIsSubmitting(false);
+        }
       } finally {
         isSubmittingRef.current = false;
       }
