@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 
@@ -18,19 +18,11 @@ export function VideoLessonTemplate({
   transcriptSection,
   exerciseSection,
   toast,
-  viewportHeight,
 }: VideoLessonTemplateProps) {
-  const { height } = useWindowDimensions();
-  const effectiveHeight = viewportHeight ?? height;
-  const stickyMaxHeight = Math.round(effectiveHeight * 0.48);
-
   return (
     <SafeAreaView style={styles.safeArea}>
       {toast ? <View style={styles.toastWrap}>{toast}</View> : null}
-      <View
-        testID="sticky-video-container"
-        style={[styles.stickyTop, { maxHeight: stickyMaxHeight }]}
-      >
+      <View testID="sticky-video-container" style={styles.stickyTop}>
         {player}
       </View>
       <ScrollView
@@ -55,11 +47,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   stickyTop: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    overflow: 'hidden',
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     padding: spacing.md,
     gap: spacing.lg,
     paddingBottom: spacing.xl,
