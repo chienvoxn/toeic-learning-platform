@@ -152,6 +152,15 @@ export function formatVocabularyError(error: unknown): FormattedVocabularyError 
     };
   }
 
+  if (code === 'RESTORE_AS_REQUIRED') {
+    return {
+      message: 'Vui lòng chọn trạng thái hiển thị khi khôi phục (Công khai hoặc Riêng tư).',
+      isUnauthorized: false,
+      isStaleVersion: false,
+      code,
+    };
+  }
+
   if (code === 'VALIDATION_ERROR' || error.status === 400) {
     return {
       message: 'Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại các trường thông tin.',
