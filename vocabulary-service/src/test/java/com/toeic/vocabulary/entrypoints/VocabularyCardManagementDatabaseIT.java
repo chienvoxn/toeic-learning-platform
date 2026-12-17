@@ -196,9 +196,23 @@ class VocabularyCardManagementDatabaseIT {
                 """);
         assertEquals(201, sysRes.statusCode());
         UUID sysDeck = UUID.fromString(json.readTree(sysRes.body()).get("deck").get("deckId").asText());
-        assertEquals(201, send("POST", "/decks/" + sysDeck + "/cards", admin, null, """
+        HttpResponse<String> sysCardRes = send("POST", "/decks/" + sysDeck + "/cards", admin, null, """
                 {"englishWord":"sysword"}
-                """).statusCode());
+                """);
+        assertEquals(201, sysCardRes.statusCode());
+        UUID sysCardId = UUID.fromString(json.readTree(sysCardRes.body()).get("cardId").asText());
+
+        // Admin reads contentVersion from GET /decks/{id} for system deck and PATCHes with it
+        HttpResponse<String> sysDeckDetail = send("GET", "/decks/" + sysDeck, admin, null, null);
+        assertEquals(200, sysDeckDetail.statusCode());
+        String sysCardVersion = json.readTree(sysDeckDetail.body())
+                .get("cards").get(0).get("contentVersion").asText();
+        assertEquals("1", sysCardVersion);
+        HttpResponse<String> sysPatch = send("PATCH", "/decks/" + sysDeck + "/cards/" + sysCardId, admin, sysCardVersion, """
+                {"vietnameseMeaning":"tu he thong"}
+                """);
+        assertEquals(200, sysPatch.statusCode());
+        assertEquals(2, json.readTree(sysPatch.body()).get("contentVersion").asInt());
 
         // Validation: blank, HTML, control char -> 400 VALIDATION_ERROR
         assertEquals(400, send("POST", "/decks/" + deckA + "/cards", teacherA, null, """

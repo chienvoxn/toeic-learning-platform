@@ -154,12 +154,13 @@ public class VocabularyApplicationService {
         if (deck.getStatus() == DeckStatus.REMOVED && !moderation) {
             return removedDeckDetail(learnerId, deck);
         }
-        boolean canIncludeDeleted = includeDeleted && (learnerId.equals(deck.getOwnerId())
-                || (actor.hasRole("ADMIN") && deck.getOwnerId() == null));
+        boolean canManage = learnerId.equals(deck.getOwnerId())
+                || (actor.hasRole("ADMIN") && deck.getOwnerId() == null);
+        boolean canIncludeDeleted = includeDeleted && canManage;
         List<Flashcard> cards = canIncludeDeleted
                 ? flashcardStore.findAllByDeckIdOrderByPosition(deck.getDeckId())
                 : flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId());
-        return buildDeckDetail(learnerId, deck, cards, false);
+        return buildDeckDetail(learnerId, deck, cards, false, canManage);
     }
 
     VocabularyViews.DeckSummaryView deckSummary(UUID learnerId, Deck deck) {
@@ -167,7 +168,8 @@ public class VocabularyApplicationService {
     }
 
     VocabularyViews.DeckDetailView deckDetail(UUID learnerId, Deck deck) {
-        return buildDeckDetail(learnerId, deck, flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId()), false);
+        return buildDeckDetail(learnerId, deck, flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId()), false,
+                learnerId.equals(deck.getOwnerId()));
     }
 
     private VocabularyViews.DeckDetailView removedDeckDetail(UUID learnerId, Deck deck) {
@@ -190,11 +192,11 @@ public class VocabularyApplicationService {
     }
 
     private VocabularyViews.DeckDetailView getSavedDeckDetail(UUID learnerId, UUID deckId) {
-        return buildDeckDetail(learnerId, savedDeck(deckId), flashcardStore.findPublishedSavedCards(learnerId), true);
+        return buildDeckDetail(learnerId, savedDeck(deckId), flashcardStore.findPublishedSavedCards(learnerId), true, false);
     }
 
     private VocabularyViews.DeckDetailView buildDeckDetail(UUID learnerId, Deck deck, List<Flashcard> flashcards,
-                                                           boolean systemGenerated) {
+                                                           boolean systemGenerated, boolean canEdit) {
         Instant now = Instant.now(clock);
         List<UUID> cardIds = flashcards.stream().map(Flashcard::getCardId).toList();
         Map<UUID, LearnerCardProgress> progressMap = progressStore.findByLearnerIdAndCardIds(learnerId, cardIds);
@@ -251,7 +253,7 @@ public class VocabularyApplicationService {
                     dueAt,
                     isDueNow,
                     version,
-                    (deck.getOwnerId() != null || f.getContentVersion() > 1) ? f.getContentVersion() : null,
+                    canEdit ? f.getContentVersion() : null,
                     f.getDeletedAt()
             ));
         }
