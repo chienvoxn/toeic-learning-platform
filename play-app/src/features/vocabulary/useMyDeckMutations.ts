@@ -54,23 +54,31 @@ export function useUpdateDeck(deckId: string) {
   });
 }
 
-export function useTransitionDeck(deckId: string) {
+export function useTransitionDeck(defaultDeckId = '') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
+      deckId,
       version,
       action,
     }: {
+      deckId?: string;
       version: number;
       action: 'archive' | 'unarchive' | 'restore';
-    }) => transitionDeck(deckId, version, action),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
+    }) => transitionDeck(deckId ?? defaultDeckId, version, action),
+    onSuccess: (_data, variables) => {
+      const targetId = variables.deckId ?? defaultDeckId;
+      if (targetId) {
+        void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', targetId] });
+      }
       void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] });
     },
-    onError: (error) => {
+    onError: (error, variables) => {
       if (isStaleVersionError(error)) {
-        void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
+        const targetId = variables.deckId ?? defaultDeckId;
+        if (targetId) {
+          void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', targetId] });
+        }
         void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] });
       }
     },

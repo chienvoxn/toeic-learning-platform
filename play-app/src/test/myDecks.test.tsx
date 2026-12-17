@@ -495,4 +495,77 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
       expect(cardPatchCall).toBeTruthy();
     });
   });
+
+  it('restores a DELETED deck from trash with real deckId and If-Match', async () => {
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (
+        init?.method === 'POST' &&
+        url.endsWith('/ms/v1/vocabulary/decks/del-42/restore')
+      ) {
+        return jsonResponse({
+          deck: {
+            deckId: 'del-42',
+            title: 'Bộ đã xóa',
+            status: 'ACTIVE',
+            visibility: 'PRIVATE',
+            version: 6,
+          },
+          cards: [],
+        });
+      }
+      if (url.includes('/ms/v1/vocabulary/decks/mine?status=DELETED')) {
+        return jsonResponse([
+          {
+            deckId: 'del-42',
+            slug: 'u-del42',
+            title: 'Bộ đã xóa',
+            description: '',
+            category: 'BUSINESS',
+            cefrLevel: 'B1',
+            totalCards: 3,
+            newCards: 3,
+            dueCards: 0,
+            dueNowCards: 0,
+            learningCards: 0,
+            reviewCards: 0,
+            longTermCards: 0,
+            displayOrder: 1,
+            status: 'DELETED',
+            visibility: 'PRIVATE',
+            version: 5,
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    const Wrapper = createWrapper();
+    const { getByLabelText, getByText } = render(
+      <Wrapper>
+        <VocabularyLibraryScreen />
+      </Wrapper>
+    );
+
+    fireEvent.press(getByLabelText('Bộ từ của tôi'));
+    fireEvent.press(getByLabelText('Lọc bộ từ trong thùng rác'));
+
+    await waitFor(() => {
+      expect(getByText('Bộ đã xóa')).toBeTruthy();
+    });
+
+    fireEvent.press(getByLabelText('Khôi phục bộ từ Bộ đã xóa'));
+
+    await waitFor(() => {
+      const restoreCall = fetchMock.mock.calls.find(
+        (c: [string, RequestInit?]) =>
+          c[1]?.method === 'POST' &&
+          c[0].endsWith('/ms/v1/vocabulary/decks/del-42/restore') &&
+          (c[1]?.headers as Headers)?.get('If-Match') === '5'
+      );
+      expect(restoreCall).toBeTruthy();
+    });
+  });
 });

@@ -64,7 +64,7 @@ export default function VocabularyLibraryScreen() {
   } = useMyDecks(myStatus, segment === 'mine');
 
   const createDeckMutation = useCreateDeck();
-  const restoreDeckMutation = useTransitionDeck(restoringDeckId ?? '');
+  const restoreDeckMutation = useTransitionDeck();
 
   const handleCreateDeck = async () => {
     if (isSubmittingRef.current) return;
@@ -122,6 +122,7 @@ export default function VocabularyLibraryScreen() {
 
     try {
       await restoreDeckMutation.mutateAsync({
+        deckId,
         version: target.version ?? 0,
         action: 'restore',
       });
