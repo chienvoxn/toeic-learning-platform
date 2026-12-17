@@ -41,6 +41,11 @@ cục bộ. Giữ khóa ngoài chat, PR, ảnh chụp và log. Nếu biến vắ
 Chatbot chạy degraded với LLM và embedding giả lập. Khi có khóa, Chatbot chạy
 Gemini fail-closed. Lỗi từ Gemini sẽ trả thông báo tạm thời gián đoạn.
 
+Chatbot mặc định dùng `gemini-3.1-flash-lite` cho cả phân loại ý định và sinh
+câu trả lời. Để đổi model, thêm `GEMINI_CHAT_MODEL=<model-id>` vào `e2e.env`
+bên ngoài repo rồi chạy `python scripts/e2e/compose.py refresh-chatbot`.
+Model ID chỉ gồm chữ ASCII, số, dấu chấm, gạch dưới và gạch ngang.
+
 Nếu kho mẹo trong `chatbot-db` đã được nạp bằng embedding giả, tăng trường
 `version` trong front matter của các tài liệu Part 1–7 tại
 `chatbot-service/knowledge/tips/` trước khi cập nhật. Ingest bỏ qua phiên bản

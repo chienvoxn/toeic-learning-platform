@@ -14,6 +14,7 @@ from app.core.models import (
     MessageRecord,
 )
 from app.core.policy import looks_like_exam_solving, normalize_lookup_word
+from app.settings import DEFAULT_GEMINI_CHAT_MODEL
 
 
 class _StructuredIntentSchema(BaseModel):
@@ -55,7 +56,7 @@ class GeminiLlmAdapter:
         self,
         *,
         api_key: str,
-        model: str = "gemini-2.5-flash",
+        model: str = DEFAULT_GEMINI_CHAT_MODEL,
     ) -> None:
         self._chat = ChatGoogleGenerativeAI(
             model=model,

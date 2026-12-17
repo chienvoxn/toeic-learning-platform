@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 EXPECTED_MIGRATION_EMBEDDING_DIM = 768
+DEFAULT_GEMINI_CHAT_MODEL = "gemini-3.1-flash-lite"
 
 
 class ConfigurationError(RuntimeError):
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="", alias="JWT_SECRET")
     llm_mode: Literal["gemini", "fake", "auto"] = Field(default="gemini", alias="CHATBOT_LLM_MODE")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    gemini_chat_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_CHAT_MODEL")
+    gemini_chat_model: str = Field(default=DEFAULT_GEMINI_CHAT_MODEL, alias="GEMINI_CHAT_MODEL")
     gemini_embedding_model: str = Field(
         default="models/gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL"
     )

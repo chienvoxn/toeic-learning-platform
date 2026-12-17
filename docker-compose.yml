@@ -201,7 +201,7 @@ services:
       CHATBOT_DB_URL: postgresql+asyncpg://toeic:${DB_PASSWORD:?Set DB_PASSWORD in .env}@chatbot-db:5432/chatbot_db
       CHATBOT_LLM_MODE: ${CHATBOT_LLM_MODE:-auto}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-2.5-flash}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-3.1-flash-lite}
       GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-models/gemini-embedding-001}
       GEMINI_EMBEDDING_DIM: ${GEMINI_EMBEDDING_DIM:-768}
       VOCABULARY_BASE_URL: http://vocabulary-service:8087

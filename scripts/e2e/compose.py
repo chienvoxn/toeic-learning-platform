@@ -27,6 +27,7 @@ MINIMAL = FLYWAY_CONTEXTS[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
 OPTIONAL_SECRET_KEYS = ("GEMINI_API_KEY",)
+OPTIONAL_CONFIG_KEYS = ("GEMINI_CHAT_MODEL",)
 GEMINI_KEY_INVALID_CHAR = re.compile(r"[^A-Za-z0-9_.-]")
 GEMINI_KEY_LENGTH = (20, 256)
 CHATBOT_MODES = {"gemini": "Gemini configured", "fake": "degraded (fake LLM, no Gemini key)"}
@@ -239,6 +240,9 @@ def validate_config(config, env):
     mode = "gemini" if gemini_key else "fake"
     require(chatbot.get("CHATBOT_LLM_MODE") == mode and chatbot.get("GEMINI_API_KEY") == gemini_key,
             "Unsafe Chatbot provider settings.")
+    if "GEMINI_CHAT_MODEL" in env:
+        require(chatbot.get("GEMINI_CHAT_MODEL") == env["GEMINI_CHAT_MODEL"],
+                "Wrong effective GEMINI_CHAT_MODEL.")
     return {"project": PROJECT, "gateway": GATEWAY, "rabbitUiPort": 15673, "gatewayImage": IMAGE,
             "chatbot": CHATBOT_MODES[mode],
             "listening": content["LISTENING_ENABLED"],
@@ -357,7 +361,8 @@ class Stack:
                 if key == "GEMINI_API_KEY" and key in values:
                     raise Rejected(f"Duplicate GEMINI_API_KEY lines in e2e.env "
                                    f"(lengths {len(values[key])} and {len(value)}).")
-                require(key in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE")
+                require(key in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS, *OPTIONAL_CONFIG_KEYS, *FIXED,
+                                "ALLOW_DEMO_PLAN_CHANGE")
                         and key not in values,
                         "Unexpected or duplicate variable in e2e.env.")
                 values[key] = value
@@ -368,6 +373,9 @@ class Stack:
         self.secrets = [values[key] for key in SECRET_KEYS]
         gemini_key = values.get("GEMINI_API_KEY", "")
         validate_gemini_key(gemini_key)
+        if "GEMINI_CHAT_MODEL" in values:
+            require(re.fullmatch(r"[A-Za-z0-9._-]+", values["GEMINI_CHAT_MODEL"]),
+                    "Invalid GEMINI_CHAT_MODEL: use only letters, digits, dots, underscores and hyphens.")
         if gemini_key:
             self.secrets.append(gemini_key)
         require(values.get("ALLOW_DEMO_PLAN_CHANGE", "true") == "true", "Invalid E2E demo plan flag.")
