@@ -1,5 +1,7 @@
 package com.toeic.vocabulary.data.persistence;
 
+import static com.toeic.vocabulary.data.persistence.PublicLibraryQueries.STUDY_CARD;
+
 import com.toeic.vocabulary.core.LearnerCardProgress;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -46,8 +48,9 @@ public interface ProgressRepo extends JpaRepository<LearnerCardProgress, UUID> {
         JOIN flashcards f ON p.card_id = f.card_id
         JOIN decks d ON f.deck_id = d.deck_id
         WHERE p.learner_id = :learnerId
-          AND d.published = true
-          AND (:deckId IS NULL OR f.deck_id = :deckId)
+          AND """ + " " + STUDY_CARD + """
+
+          AND (CAST(:deckId AS uuid) IS NULL OR f.deck_id = :deckId)
           AND p.due_at <= :now
         ORDER BY p.due_at ASC, p.card_id ASC
         LIMIT :limit
@@ -62,8 +65,9 @@ public interface ProgressRepo extends JpaRepository<LearnerCardProgress, UUID> {
         JOIN flashcards f ON p.card_id = f.card_id
         JOIN decks d ON f.deck_id = d.deck_id
         WHERE p.learner_id = :learnerId
-          AND d.published = true
-          AND (:deckId IS NULL OR f.deck_id = :deckId)
+          AND """ + " " + STUDY_CARD + """
+
+          AND (CAST(:deckId AS uuid) IS NULL OR f.deck_id = :deckId)
           AND p.due_at <= :now
         """, nativeQuery = true)
     int countDueCards(@Param("learnerId") UUID learnerId,
