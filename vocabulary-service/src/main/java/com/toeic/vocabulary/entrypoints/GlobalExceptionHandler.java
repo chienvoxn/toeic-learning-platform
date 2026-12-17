@@ -6,12 +6,15 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -73,11 +76,25 @@ public class GlobalExceptionHandler {
                 .body(new VocabularyViews.ErrorResponse("REQUEST_ID_PAYLOAD_MISMATCH", ex.getMessage(), null));
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(new VocabularyViews.ErrorResponse("CSV_TOO_LARGE", "CSV file exceeds 1 MiB limit",
+                        Map.of("limit", DeckCsvService.MAX_CSV_BYTES)));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(new VocabularyViews.ErrorResponse("UNSUPPORTED_MEDIA_TYPE", ex.getMessage(), null));
+    }
+
     @ExceptionHandler({
             InvalidLookupWordException.class,
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
             HandlerMethodValidationException.class,
+            MissingServletRequestPartException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class

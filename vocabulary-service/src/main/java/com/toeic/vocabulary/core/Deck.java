@@ -56,6 +56,12 @@ public class Deck {
     @Enumerated(EnumType.STRING)
     private DeckVisibility removedPrevVisibility;
     private UUID copiedFromDeckId;
+    private int contentVersion = 1;
+    private UUID sourceOwnerId;
+    private String sourceLicense;
+    private String sourceAttribution;
+    private Integer sourceRevision;
+    private Instant copiedAt;
 
     protected Deck() {}
 
@@ -89,6 +95,12 @@ public class Deck {
     public String getAuthorAttribution() { return authorAttribution; }
     public String getRemovedReasonCode() { return removedReasonCode; }
     public UUID getCopiedFromDeckId() { return copiedFromDeckId; }
+    public int getContentVersion() { return contentVersion; }
+    public UUID getSourceOwnerId() { return sourceOwnerId; }
+    public String getSourceLicense() { return sourceLicense; }
+    public String getSourceAttribution() { return sourceAttribution; }
+    public Integer getSourceRevision() { return sourceRevision; }
+    public Instant getCopiedAt() { return copiedAt; }
     public Instant getDeletedAt() { return deletedAt; }
     public Instant getRemovedAt() { return removedAt; }
     public UUID getRemovedBy() { return removedBy; }
@@ -100,6 +112,23 @@ public class Deck {
         Deck deck = new Deck(id, "u-" + id, data.title(), data.description(), data.category(),
                 data.cefrLevel(), false, Integer.MAX_VALUE - 1, now);
         deck.ownerId = owner;
+        return deck;
+    }
+
+    static Deck copyFrom(UUID newOwner, Deck source, String titleOverride, Instant now) {
+        UUID id = UUID.randomUUID();
+        String slug = "u-" + id.toString().replace("-", "").substring(0, 10);
+        String title = (titleOverride != null && !titleOverride.isBlank()) ? titleOverride.trim() : source.title;
+        Deck deck = new Deck(id, slug, title, source.description, source.category,
+                source.cefrLevel, false, Integer.MAX_VALUE - 1, now);
+        deck.ownerId = newOwner;
+        deck.copiedFromDeckId = source.deckId;
+        boolean isCopy = source.copiedFromDeckId != null;
+        deck.sourceOwnerId = isCopy ? source.sourceOwnerId : source.ownerId;
+        deck.sourceLicense = isCopy ? source.sourceLicense : source.license;
+        deck.sourceAttribution = isCopy ? source.sourceAttribution : source.authorAttribution;
+        deck.sourceRevision = isCopy ? source.sourceRevision : source.contentVersion;
+        deck.copiedAt = now;
         return deck;
     }
 
@@ -155,6 +184,7 @@ public class Deck {
     }
 
     public void touchContent(Instant now) {
+        contentVersion++;
         updatedAt = now;
     }
 

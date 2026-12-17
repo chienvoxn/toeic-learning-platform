@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public final class DeckAccessPolicy {
-    enum Action { READ, STUDY, EDIT, PUBLISH, UNPUBLISH, ARCHIVE, UNARCHIVE, DELETE, RESTORE }
+    enum Action { READ, STUDY, EDIT, PUBLISH, UNPUBLISH, ARCHIVE, UNARCHIVE, DELETE, RESTORE, COPY, EXPORT, IMPORT }
 
     public interface Actor {
         UUID userId();
@@ -43,6 +43,11 @@ public final class DeckAccessPolicy {
             case EDIT -> (status == ACTIVE && canManage) || (status == ARCHIVED && owner);
             case ARCHIVE, UNARCHIVE, RESTORE -> owner;
             case PUBLISH, UNPUBLISH, DELETE -> canManage;
+            case COPY -> (status == ACTIVE && (publicDeck || owner)) || (status == ARCHIVED && owner);
+            case EXPORT -> (status == ACTIVE && (publicDeck || owner))
+                    || (status == ARCHIVED && owner)
+                    || (status == DELETED && owner && withinTrashWindow(deck, access.now()));
+            case IMPORT -> canManage && status != REMOVED;
         };
         if (!allowed) {
             throw new DeckNotFoundException("Deck not found: " + deck.getDeckId());

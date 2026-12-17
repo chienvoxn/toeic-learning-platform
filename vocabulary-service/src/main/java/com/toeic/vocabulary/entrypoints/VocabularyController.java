@@ -4,6 +4,7 @@ import com.toeic.vocabulary.adapters.security.IdentityClient;
 import com.toeic.vocabulary.adapters.security.TokenService;
 import com.toeic.vocabulary.core.AdminModerationService;
 import com.toeic.vocabulary.core.CardManagementService;
+import com.toeic.vocabulary.core.DeckCsvService;
 import com.toeic.vocabulary.core.DeckManagementService;
 import com.toeic.vocabulary.core.DeckManagementService.LifecycleAction;
 import com.toeic.vocabulary.core.DeckStatus;
@@ -12,12 +13,16 @@ import com.toeic.vocabulary.core.VocabularyViews;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/ms/v1/vocabulary")
@@ -29,15 +34,17 @@ public class VocabularyController {
     private final DeckManagementService deckManagement;
     private final CardManagementService cardManagement;
     private final AdminModerationService adminModeration;
+    private final DeckCsvService deckCsv;
 
     public VocabularyController(VocabularyApplicationService applicationService, IdentityClient identityClient,
                                 DeckManagementService deckManagement, CardManagementService cardManagement,
-                                AdminModerationService adminModeration) {
+                                AdminModerationService adminModeration, DeckCsvService deckCsv) {
         this.applicationService = applicationService;
         this.identityClient = identityClient;
         this.deckManagement = deckManagement;
         this.cardManagement = cardManagement;
         this.adminModeration = adminModeration;
+        this.deckCsv = deckCsv;
     }
 
     @GetMapping("/lookup")
@@ -179,6 +186,41 @@ public class VocabularyController {
             @RequestBody VocabularyViews.ReorderCardsRequest request,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
         return cardManagement.reorderCards(identityClient.requireStudyActor(authHeader), deckId, request);
+    }
+
+    public record CopyDeckRequest(String title) {}
+
+    @PostMapping("/decks/{deckId}/copy")
+    public ResponseEntity<VocabularyViews.DeckDetailView> copyDeck(
+            @PathVariable UUID deckId,
+            @RequestBody(required = false) CopyDeckRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        var actor = identityClient.requireStudyActor(authHeader);
+        var response = deckManagement.copy(actor, deckId, request != null ? request.title() : null);
+        return ResponseEntity.status(201).eTag(etag(response)).body(response);
+    }
+
+    @GetMapping("/decks/{deckId}/export.csv")
+    public ResponseEntity<byte[]> exportDeckCsv(
+            @PathVariable UUID deckId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        var actor = identityClient.requireStudyActor(authHeader);
+        var result = deckCsv.exportCsv(actor, deckId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv; charset=utf-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(result.filename()).build().toString())
+                .body(result.content());
+    }
+
+    @PostMapping(value = "/decks/{deckId}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public DeckCsvService.CsvImportResult importDeckCsv(
+            @PathVariable UUID deckId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "mode", defaultValue = "APPEND") String mode,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) throws IOException {
+        var actor = identityClient.requireStudyActor(authHeader);
+        return deckCsv.importCsv(actor, deckId, mode, file.getBytes());
     }
 
     private static String etag(VocabularyViews.DeckDetailView response) {
