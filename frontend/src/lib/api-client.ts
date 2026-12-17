@@ -52,7 +52,8 @@ export async function apiRequest<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const response = await apiResponse(endpoint, options);
-  if (response.status === 204) {
+  // Successful mutations can return an empty HTTP 200 as well as a 204.
+  if (response.status === 204 || response.headers.get('content-length') === '0' || response.body === null) {
     return {} as T;
   }
   return response.json() as Promise<T>;

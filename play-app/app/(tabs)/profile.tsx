@@ -25,13 +25,15 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          <Link href="/preview" asChild>
-            <Button
-              label="Design System Preview"
-              variant="secondary"
-              onPress={() => {}}
-            />
-          </Link>
+          {__DEV__ && (
+            <Link href="/preview" asChild>
+              <Button
+                label="Design System Preview"
+                variant="secondary"
+                onPress={() => {}}
+              />
+            </Link>
+          )}
 
           <Button
             label="Đăng xuất"
