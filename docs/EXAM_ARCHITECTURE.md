@@ -1,20 +1,20 @@
 # TOEIC Learning Platform — Microservices MVP Architecture (ADD + arc42 + C4)
 
-> **Current verification (24/11/2026).** [Code baseline `2e2681e`](https://github.com/chienvoxn/toeic-learning-platform-microservices/commit/2e2681eab644f805f6765bb2969126a641088020) and [CI run #7](https://github.com/chienvoxn/toeic-learning-platform-microservices/actions/runs/45244105920) (6/6 PASS). F-02 PostgreSQL, RabbitMQ and combined fixture groups passed locally on checkout `ff9955b`; their full Maven console logs are not yet archived in Git. [QA-03 A/B evidence on `ff9955b`](evidence/qa03-fault-injection-20261124-011437.txt) is archived in the baseline.
+> **Historical verification (24/11/2026).** [Code baseline `2e2681e`](https://github.com/chienvoxn/toeic-learning-platform-microservices/commit/2e2681eab644f805f6765bb2969126a641088020) and [CI run #7](https://github.com/chienvoxn/toeic-learning-platform-microservices/actions/runs/45244105920) (6/6 PASS). F-02 PostgreSQL, RabbitMQ and combined fixture groups passed locally on checkout `ff9955b`; their full Maven console logs are not yet archived in Git. [QA-03 A/B evidence on `ff9955b`](evidence/qa03-fault-injection-20261124-011437.txt) is archived in the baseline.
 
-**Status:** Five-service demo implemented. See [validation status](VALIDATION_STATUS.md) for prior checks and pending experiments. **Scope:** a bounded exam demonstration, not full original TOEIC feature parity.
+**source-verified at `develop-micro@6d3a216`.** Seven bounded contexts with one PostgreSQL database each. The scope covers the exam demonstration, Listening, imports with provenance, vocabulary study and gamification, and a read-only TOEIC assistant. CI and observations from the demo host have separate provenance. [Validation status](VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
 
 ## 1. arc42 — Introduction and goals
 
-**Business goal:** TOEIC learner registers, selects TOEIC content, practices, receives a grade, reviews material and accesses plans. Teacher may author quiz after authentication. Relevant stakeholders: Learner, Teacher, Admin, examiner, maintainer.
+**Business goal:** TOEIC learner registers, selects TOEIC content, practices, receives a grade, reviews material and accesses plans. Teacher authors quizzes, imports approved packages and prepares Listening material. Admin manages role grants and moderates content. Learners also study vocabulary and receive XP. Relevant stakeholders: Learner, Teacher, Admin, examiner, maintainer.
 
-**Constraints:** KTHDV Hướng 3: IAM (JWT, roles, permissions), core domain resources, interaction, membership, 4+ deployed core services, API Gateway, database ownership, Docker Compose. KTPM: ADD, arc42, C4 L1/L2/L3, 3+ measurable scenarios, 2+ ADR, runtime & deployment view, k6 and fault injection evidence. Each service uses `entrypoints/core/data` packages and groups technical adapters separately. Conformity with the official course boilerplate still requires confirmation.
+**Constraints:** KTHDV Hướng 3: IAM (JWT, roles, permissions), core domain resources, interaction, membership, 4+ deployed core services, API Gateway, database ownership, Docker Compose. KTPM: ADD, arc42, C4 L1/L2/L3, 3+ measurable scenarios, 2+ ADR, runtime & deployment view, k6 and fault injection evidence. Each service uses `entrypoints/core/data` packages and groups technical adapters separately. K08 · chờ Owner for the official instructor boilerplate and confirmation of conformance. K01 · chờ Owner for the original approval of the TOEIC topic.
 
 ## 2. arc42 — Architecture constraints and quality goals
 
 ### Drivers (ADD)
 
-The table below records the ADD design priority for the MVP. Authorization and submission consistency come first because they protect write operations and learner data. Availability comes next because grading is the core user journey. Quiz-list latency is the measured read-path goal. Modifiability supports subsequent changes to the persistence boundary.
+The table below records the ADD design priority for the MVP. The original QA targets stay attached to their original scenarios. The newer drivers cover moderation, auditable import, asynchronous XP and provider isolation. Authorization and submission consistency come first because they protect write operations and learner data. Availability comes next because grading is the core user journey. Quiz-list latency is the measured read-path goal. Modifiability supports subsequent changes to the persistence boundary.
 
 ### Quality Attribute Scenarios
 
@@ -31,11 +31,14 @@ The response measures are TOEIC project targets. The QA-03 window comes from the
 
 | Driver (design priority) | Quality Attribute Scenario | Tactic | Component | ADR | Test Evidence |
 |---|---|---|---|---|---|
-| D01 · Security | QA-01 | Verify signed JWT locally and require the authoring permission before a write. Check attempt ownership on reads and writes. | Identity `RbacService` / `TokenService`, Content `QuizController`, Assessment `AttemptApplicationService`. | [ADR-002](ADR_MVP.md#adr-002--jwt-access-tokens-for-identity) | Learner authoring returned 403 and the total quiz count stayed 2 → 2. The log also records role grants and non-owner access checks. [QA-01 log](evidence/qa01-security-rbac-aa43453.txt) |
-| D02 · Consistency | QA-02 | Use a pessimistic row lock and one state transition. Commit grade and outbox in the same local transaction. | `AttemptApplicationService`, `Attempt`, `AttemptRepo.lockOwn`, `OutboxStore`, `assessment_db`. | [ADR-006](ADR_MVP.md#adr-006--attempt-as-the-assessment-aggregate-root) · [ADR-003](ADR_MVP.md#adr-003--rabbitmq--transactional-outbox) | 10 identical HTTP 200 grades and one SQL outbox row. [QA-02 log](evidence/qa02-concurrent-submit.txt) |
-| D03 · Availability | QA-03 A/B | Keep scoring independent of messaging. Poll pending outbox records, use the durable queue and deduplicate activity by event ID. | `OutboxPublisher`, `OutboxRepo`, RabbitMQ, `ActivityConsumer` and `ActivityRepo`. | [ADR-003](ADR_MVP.md#adr-003--rabbitmq--transactional-outbox) | Grade persisted in each outage. Queue and SQL samples plus the activity API confirm both recovery paths. [QA-03 log](evidence/qa03-fault-injection-20261122-134619.txt) |
-| D04 · Quiz-list performance | QA-04 | Keep the public read on the Content service and its own database. Serialize a compact `QuizView`. | Nginx, `QuizController.list`, `QuizRepo` and `QuizQuestionRepo`. | [ADR-001](ADR_MVP.md#adr-001--five-business-services-vs-one-modular-monolith) · [ADR-004](ADR_MVP.md#adr-004--postgresql-per-service) | 5,793 requests at 95.76 req/s, p95 29.18 ms and zero HTTP or validation failures on the seeded local stack. [k6 summary](evidence/qa04-k6-20261122-summary.json) |
+| D01 · Security | QA-01 | Verify signed JWT locally and require the authoring permission before a write. Check attempt ownership on reads and writes. | Identity `RbacService` / `TokenService`, Content `QuizController`, Assessment `AttemptApplicationService`. | [ADR-002](ADR_MVP.md#adr-002--jwt-access-tokens-for-identity) | Historical `aa43453`: learner authoring returned 403 and the total quiz count stayed 2 → 2. The log also records role grants and non-owner access checks. [QA-01 log](evidence/qa01-security-rbac-aa43453.txt) |
+| D02 · Consistency | QA-02 | Use a pessimistic row lock and one state transition. Commit grade and outbox in the same local transaction. | `AttemptApplicationService`, `Attempt`, `AttemptRepo.lockOwn`, `OutboxStore`, `assessment_db`. | [ADR-006](ADR_MVP.md#adr-006--attempt-as-the-assessment-aggregate-root) · [ADR-003](ADR_MVP.md#adr-003--rabbitmq--transactional-outbox) | Historical log (SHA unrecorded): 10 identical HTTP 200 grades and one SQL outbox row. [QA-02 log](evidence/qa02-concurrent-submit.txt) |
+| D03 · Availability | QA-03 A/B | Keep scoring independent of messaging. Poll pending outbox records, use the durable queue and deduplicate activity by event ID. | `OutboxPublisher`, `OutboxRepo`, RabbitMQ, `ActivityConsumer` and `ActivityRepo`. | [ADR-003](ADR_MVP.md#adr-003--rabbitmq--transactional-outbox) | Historical log: grade persisted in each outage. Queue and SQL samples plus the activity API confirm both recovery paths. [QA-03 log](evidence/qa03-fault-injection-20261122-134619.txt) |
+| D04 · Quiz-list performance | QA-04 | Keep the public read on the Content service and its own database. Serialize a compact `QuizView`. | Nginx, `QuizController.list`, `QuizRepo` and `QuizQuestionRepo`. | [ADR-001](ADR_MVP.md#adr-001--five-business-services-vs-one-modular-monolith) · [ADR-004](ADR_MVP.md#adr-004--postgresql-per-service) | Historical `19aa006`: 5,793 requests at 95.76 req/s, p95 29.18 ms and zero HTTP or validation failures on the seeded local stack. [k6 summary](evidence/qa04-k6-20261122-summary.json) |
 | D05 · Persistence modifiability | M-01 · Proposed adapter replacement | Put persistence calls behind use-case-facing interfaces. | `AttemptStore`, `AttemptQuestionStore`, `OutboxStore` and the `Jpa*Store` implementations. | [ADR-007](ADR_MVP.md#adr-007--persistence-ports-for-assessment-use-cases) | Unit tests exercise orchestration with mocked stores. A real adapter replacement has yet to be measured. [Application tests](../assessment-service/src/test/java/com/toeic/assessment/core/AttemptApplicationServiceTest.java) |
+| D06 · Content governance | Verify ownership, publication and source eligibility before exposing material | Keep deck lifecycle and Content source policy explicit | Vocabulary deck core, Content provenance and import | [ADR-010](ADR_MVP.md#adr-010--deck-status-visibility-and-access) · [ADR-011](ADR_MVP.md#adr-011--source-registry-import-provenance-and-media) | DEF-A reports isolated DB and Listening jobs green at `6d3a216`. |
+| D07 · Asynchronous rewards | Redelivery of a completed vocabulary review | Deduplicate the XP award and isolate rejected messages | Vocabulary relay, Interaction Game | [ADR-009](ADR_MVP.md#adr-009--vocabulary-outbox-and-idempotent-xp) | DEF-A reports the Vocabulary DB and F02 jobs green at `6d3a216`. Vocabulary DB tests use a pinned Interaction JAR. |
+| D08 · Provider isolation | Exercise Chatbot in CI with local AI adapters | Keep LLM and embedding choices behind core ports | Chatbot | [ADR-013](ADR_MVP.md#adr-013--chatbot-persistence-and-ai-provider) | DEF-A reports Chatbot CI green at `6d3a216`. |
 
 Evidence applies to its recorded run. QA-01 records checkout `aa43453`, QA-03 records `f191b7a`, and QA-04 records `19aa006`. The archived QA-02 log records its run time and attempt ID, with no checkout SHA. These results support the decisions above at the respective run conditions.
 
@@ -43,51 +46,55 @@ Evidence applies to its recorded run. QA-01 records checkout `aa43453`, QA-03 re
 
 ```mermaid
 flowchart LR
- L["Learner"] -->|Register, practice, grade| S["TOEIC Learning Platform"]
- T["Teacher"] -->|Author questions| S
- A["Admin"] -->|Manage user role assignments| S
+  L["Learner"] -->|Practice, Listening, study and XP| S["TOEIC Learning Platform"]
+  T["Teacher"] -->|Author quizzes, import packages and prepare lessons| S
+  A["Admin"] -->|Grant roles and moderate resources| S
+  S -->|LLM and embeddings when configured| P["Gemini provider"]
 ```
 
-| External actor | Interactions |
-|---|---|
-| Learner | manage own profile, view quizzes, practice, feedback, membership |
-| Teacher | manage own profile, author and publish owned drafts |
-| Admin | manage own profile, search accounts, grant roles and moderate quiz visibility |
-
-Examiner is an assessment stakeholder who reviews the demo and evidence. The runtime role catalog contains Learner, Teacher and Admin. [Identity RBAC migration](../identity-service/src/main/resources/db/migration/V3__rbac.sql) · [Admin UI](../web/app.js)
+Learner, Teacher and Admin use the React web through Gateway. Learners can also enter the dedicated Expo web experience at `/play/`. Gemini is an optional dependency of Chatbot.
 
 ## 4. arc42 — Solution strategy
 
-- Strategic DDD separates **Identity**, **Content**, **Assessment**, **Interaction**, **Membership** bounded contexts.
-- Synchronous HTTP for immediate read results: Assessment → Content snapshot and Assessment → Membership entitlement.
-- Event-driven propagation for noncritical read activity: Assessment's **transactional outbox** → RabbitMQ → Interaction activity projection.
-- Immutable attempt question snapshots prevent future content edits from changing historical grades.
-- PostgreSQL per service (ownership boundary); cross-DB references are bare UUIDs, never physical cross-DB foreign keys.
-- Nginx as the only public API entry point, with internal routes blocked. Internal auth uses service key; external auth uses signed JWT.
+- Gateway serves the React and Expo builds and proxies public API routes. Each service owns its schema. UUIDs cross service boundaries through HTTP and events.
+- Assessment reads the quiz snapshot and entitlement and registers a local attempt. Grading and its outbox commit together. Vocabulary applies the same local transaction pattern to review and its own outbox.
+- Content owns source approval, import and Listening assets. Interaction owns progress, exercises and XP. Identity provides the signed roles and permissions that the protected APIs verify locally.
+- Chatbot uses its own persistence and provider adapters. Its TOEIC lookups are read-only.
+
+[Architectural decisions](ADR_MVP.md) · [Gateway routes](../gateway/nginx.conf).
 
 ## 5. arc42 — Building block view (C4 Level 2)
 
 ```mermaid
 flowchart TB
- subgraph Clients[Clients]
-  Browser["Browser Web UI"]
- end
- Browser --> Gateway["Nginx Gateway :8088"]
- Gateway --> I["Identity Service"]
- Gateway --> C["Content Service"]
- Gateway --> A["Assessment Service"]
- Gateway --> X["Interaction Service"]
- Gateway --> M["Membership Service"]
- I --> ID[(identity_db)]
- C --> CD[(content_db)]
- A --> AD[(assessment_db)]
- X --> XD[(interaction_db)]
- M --> MD[(membership_db)]
- A -->|internal snapshot, HTTP| C
- A -->|internal entitlement, HTTP| M
- A -.->|Outbox publishing| Q["RabbitMQ"]
- Q -.->|AttemptGraded| X
+  React["React web /"] --> G["Nginx Gateway"]
+  Expo["Expo web /play/"] --> G
+  G --> I["Identity"]
+  G --> C["Content"]
+  G --> A["Assessment"]
+  G --> M["Membership"]
+  G --> X["Interaction"]
+  G --> V["Vocabulary"]
+  G --> B["Chatbot"]
+  I --> ID[(identity-db)]
+  C --> CD[(content-db)]
+  A --> AD[(assessment-db)]
+  M --> MD[(membership-db)]
+  X --> XD[(interaction-db)]
+  V --> VD[(vocabulary-db)]
+  B --> BD[(chatbot-db with pgvector)]
+  A -->|Snapshot| C
+  A -->|Entitlement| M
+  X -->|Listening internal reads| C
+  B -->|Read-only lookup| V
+  B -->|Read-only lookup| C
+  B -->|Optional LLM and embeddings| P["Gemini"]
+  A -->|attempt.graded| R["RabbitMQ toeic.events"]
+  V -->|vocabulary.review.completed| R
+  R -->|Activity and Game queues| X
 ```
+
+The browser surfaces are served by the Gateway image. The legacy Vanilla JS code is maintained in [web/](../web/). The separate databases are defined by [Base Compose](../docker-compose.yml).
 
 ### C4 Level 3 — Assessment components
 
@@ -127,7 +134,9 @@ flowchart LR
 
 The application depends on persistence port interfaces and Spring injects the JPA implementations. `AttemptRepo.lockOwn` supplies the pessimistic write lock. The scheduled publisher reads and updates the outbox directly through `OutboxRepo`. `MessagingConfig` declares the durable exchange, queue and binding. Domain entities retain JPA mappings, and the application still calls the concrete JWT, HTTP and JDBC components shown above. [C4 component-to-package mapping](ASSESSMENT_DDD.md#ánh-xạ-c4-component--java-package--class--responsibility)
 
-### C4 component-to-package mapping for Identity, Content, Membership and Interaction
+<a id="c4-component-to-package-mapping-for-identity-content-membership-and-interaction"></a>
+
+### C4 component-to-package mapping outside Assessment
 
 Each package is relative to `com.toeic.<service>`. The `IdentityApplication`, `ContentApplication`, `MembershipApplication` and `InteractionApplication` bootstrap classes stay at their service roots for Spring component, entity and repository discovery.
 
@@ -151,6 +160,12 @@ Each package is relative to `com.toeic.<service>`. The `IdentityApplication`, `C
 | Interaction | Review and activity persistence | `data.persistence` | `ContentReviewRepository`, `ActivityRepo` |
 | Interaction | Graded-attempt consumer and RabbitMQ topology | `adapters.messaging` | `ActivityConsumer`, `ActivityMessaging` |
 | Interaction | Local JWT verification and actor access | `adapters.security` | `TokenService`, `IdentityClient` |
+| Content | Listening authoring, moderation, playback and exercises | `listening.entrypoints`, `listening.core`, `listening.data` | `ListeningController`, `LessonController`, `AdminListeningController`, `JdbcLessonRepository` |
+| Content | Package import, source matching, provenance and media registration | `importing.entrypoints`, `importing.service`, `provenance.core`, `provenance.data` | `ImportController`, `ExamImportService`, `SourceApprovalMatcher`, `SourceApprovalRegistrySyncService` |
+| Interaction | Listening progress and exercise results | `listening.entrypoints`, `listening.adapters` | `ListeningController`, `ExerciseController`, `ContentAccessClient` |
+| Interaction | Reward projection, XP ledger, goals, streak and badges | `adapters.messaging`, `game.core` | `GameEventConsumer`, `GameService`, `GameStore` |
+| Vocabulary | Study, owned decks, CSV and outbox publication | `entrypoints`, `core`, `data`, `adapters.messaging` | `DeckManagementService`, `DeckCsvService`, `VocabularyOutboxRelay` |
+| Chatbot | HTTP, application policy and retrieval, persistence, provider and service clients | `app.entrypoints`, `app.core`, `app.data`, `app.adapters` | `conversations`, `chat_service`, `retrieval`, `knowledge_repository`, `gemini_llm`, `vocabulary_client`, `content_client` |
 
 ## 6. arc42 — Runtime view
 
@@ -249,31 +264,119 @@ sequenceDiagram
 
 The publisher polls with a 3 s fixed delay. It uses mandatory routing and correlated publisher confirms: only a positive broker ACK without a returned message allows `published=true`. A NACK, `NO_ROUTE`, timeout or connection failure leaves the row pending; a failed database mark-published commit *after* a broker ACK can cause redelivery, which Interaction deduplicates by event ID. The latest QA-03 A/B run on checkout `ff9955b` observed HTTP 200 grading during both outages and matching activities after recovery: **29.36 s** (A) and **32.14 s** (B), measured *from submit to activity*. The older run reported **12.70 s** and **16.17 s** *from Compose restoration to observation*; these are different timing origins. [Latest QA-03 log](evidence/qa03-fault-injection-20261124-011437.txt) · [Archived QA-03 log](evidence/qa03-fault-injection-20261122-134619.txt) · [OutboxPublisher](../assessment-service/src/main/java/com/toeic/assessment/adapters/messaging/OutboxPublisher.java) · [ActivityConsumer](../interaction-service/src/main/java/com/toeic/interaction/adapters/messaging/ActivityConsumer.java)
 
+
+### Vocabulary review and XP
+
+```mermaid
+sequenceDiagram
+  actor L as Learner on web or Play
+  participant G as Gateway
+  participant V as Vocabulary
+  participant VD as Vocabulary DB
+  participant P as VocabularyOutboxRelay
+  participant Q as RabbitMQ
+  participant X as Interaction Game
+  participant XD as Interaction DB
+  L->>G: Complete a flashcard review
+  G->>V: Forward authenticated review
+  V->>VD: Commit review and outbox together
+  V-->>L: Return updated study state via Gateway
+  P->>VD: Poll pending outbox
+  P->>Q: Publish vocabulary.review.completed
+  alt Correlated ACK and no mandatory return
+    Q-->>P: Confirm delivery to broker routing
+    P->>VD: Mark outbox sent in separate DB write
+  else NACK, return, timeout or connection failure
+    P->>VD: Keep pending for retry
+  end
+  Q->>X: Deliver through interaction.game-events
+  alt Valid event
+    X->>XD: Deduplicate event and award key, commit XP ledger
+  else Malformed event
+    X-->>Q: Reject without requeue
+    Note over Q: Route via interaction.game-events.dlx to interaction.game-events.dlq
+  end
+  L->>G: Read game profile
+  G->>X: GET /api/v1/interactions/game/me
+  X-->>L: Return resulting XP and streak via Gateway
+```
+
+### Listening playback and progress
+
+```mermaid
+sequenceDiagram
+  actor L as Learner
+  participant G as Gateway
+  participant C as Content Listening
+  participant X as Interaction Listening
+  participant XD as Interaction DB
+  L->>G: Open published Listening lesson
+  G->>C: Forward lesson and playback requests
+  C-->>L: Return lesson and authorized playback via Gateway
+  L->>G: Save lesson progress or submit exercise
+  G->>X: Forward learner operation
+  X->>C: Read Listening data via internal API with X-Service-Key
+  X->>XD: Persist owned progress or exercise result
+  X-->>L: Return learner state via Gateway
+```
+
+Content handles media reservation, upload and lesson moderation. Uploaded playback uses scoped access. Interaction owns progress and exercise results.
+
+### Exam import, source approval and provenance
+
+```mermaid
+sequenceDiagram
+  actor T as Teacher
+  participant G as Gateway
+  participant C as Content Import
+  participant R as Source Approval Registry
+  participant D as Content DB
+  T->>G: Upload exam package
+  G->>C: Forward package and author identity
+  C->>R: Match declared source and usage
+  C->>D: Store validation outcome and import job
+  T->>G: Inspect owner preview
+  G->>C: Read import preview
+  T->>G: Commit validated import
+  G->>C: Forward authenticated commit
+  C->>R: Recheck source approval
+  C->>D: Write imported content, provenance and media records
+  C-->>T: Return commit outcome via Gateway
+```
+
+### Chatbot retrieval
+
+Chatbot accepts authenticated conversation requests through Gateway. Its core can read TOEIC information through Vocabulary and Content adapters and retrieve tips by merging pgvector and BM25 results. The selected local or Gemini adapter generates a response within the Chatbot conversation flow. [Chatbot decision](ADR_MVP.md#adr-013--chatbot-persistence-and-ai-provider).
+
 ## 7. arc42 — Deployment view (Docker Compose)
+
+**source-verified at `6d3a216`.** Base Compose defines 16 containers: seven apps, seven databases, Gateway and RabbitMQ. Java databases use PostgreSQL 17 and Chatbot uses PostgreSQL 17 with pgvector. Compose healthchecks cover the databases, broker and Chatbot. Application API checks are part of readiness.
 
 ```mermaid
 flowchart TB
- Browser[Browser localhost:8088] --> NG["gateway/nginx"]
- Monitor["RabbitMQ management UI localhost:15672"] --> Rabbit
- subgraph Docker[Docker network — internal only]
-  NG --> I[identity-service:8084]
-  NG --> C[content-service:8085]
-  NG --> A[assessment-service:8086]
-  NG --> X[interaction-service:8083]
-  NG --> M[membership-service:8082]
-  I --> Idb[(PostgreSQL identity)]
-  C --> Cdb[(PostgreSQL content)]
-  A --> Adb[(PostgreSQL assessment)]
-  X --> Xdb[(PostgreSQL interaction)]
-  M --> Mdb[(PostgreSQL membership)]
-  A --> Rabbit[RabbitMQ]
-  Rabbit --> X
- end
+  Client["Browser"] -->|Loopback 8088 by default| G
+  Operator["Operator"] -->|Loopback 15672 by default| R
+  subgraph Base["Base Compose network"]
+    G["Gateway"]
+    R["RabbitMQ"]
+    G --> I["Identity :8084"] --> ID[(identity-db)]
+    G --> C["Content :8085"] --> CD[(content-db)]
+    G --> A["Assessment :8086"] --> AD[(assessment-db)]
+    G --> X["Interaction :8083"] --> XD[(interaction-db)]
+    G --> M["Membership :8082"] --> MD[(membership-db)]
+    G --> V["Vocabulary :8087"] --> VD[(vocabulary-db)]
+    G --> B["Chatbot :8089"] --> BD[(chatbot-db pgvector)]
+    A --> R
+    V --> R
+    R --> X
+  end
 ```
+
+The [E2E override](../docker-compose.e2e.yml) adjusts Gateway and Content. The wrapper uses the isolated `toeic-e2e` project and loopback 18088/15673. **runtime-verified by DEF-A.** The live 18088 stack had 14 containers. The two absent containers were Chatbot and its database. Image SHA and digest are pending. **test-verified by DEF-A.** Full wrapper validation at `6d3a216` fails its service inventory check. [Validation evidence](VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
 
 ## 8. arc42 — Crosscutting concepts
 
-- **Security.** BCrypt for identity password storage. Services verify HMAC-SHA256, expiration, issuer and audience, and derive the actor UUID from the token. Identity and Content enforce `rbac:manage` for Admin endpoints. Content limits Teacher writes to drafts owned by the actor. The Gateway blocks internal snapshot and entitlement routes.
+- **Security.** BCrypt for identity password storage. Services verify HMAC-SHA256, expiration, issuer and audience, and derive the actor UUID from the token. Identity and Content enforce `rbac:manage` for Admin endpoints. Content limits Teacher writes to drafts owned by the actor. Gateway blocks internal snapshot, entitlement, Listening and Chatbot paths, and Chatbot health. Per-IP rate limits cover login/register, Vocabulary lookup, Vocabulary saved-card/copy/import, and Chatbot. Media routing omits query strings from access logs.
 - **Data integrity:** pessimistic lock on attempt for save/submit; idempotent submit; immutable snapshots; outbox saved inside grading transaction. No distributed transaction across Content/Membership and Assessment, because snapshot and entitlement are read before local commit. A membership changing concurrently can produce an entitlement race—acceptable for this educational MVP, not a billing guarantee.
 - **Observability:** `docker compose logs`, RabbitMQ dashboard, health by endpoint; structured traces not implemented.
 - **Data and privacy:** each database belongs to a single service. The public review GET exposes reviewer UUID. Interaction activity is queried by the user from the verified token.
@@ -281,7 +384,7 @@ flowchart TB
 
 ## 9. arc42 — Architectural decisions
 
-See [ADR-001 to ADR-008](ADR_MVP.md) for service boundaries, JWT, transactional outbox, data ownership, the demo UI, Assessment and Admin moderation.
+See [ADR-001 to ADR-013](ADR_MVP.md) for the original decisions and extensions covering Vocabulary, source approval, Expo and Chatbot.
 
 ## 10. arc42 — Quality requirements
 
@@ -289,13 +392,13 @@ Use the [six-field QA-01 to QA-04 definitions](#quality-attribute-scenarios) and
 
 ## 11. arc42 — Risks & technical debt
 
-1. **Not full production TOEIC migration**: original React web/mobile, RAG, SRS and exam bank not ported.
+1. **Defense scope.** Listening media and imports need licensed or approved fixture sources. Use synthetic demo packages and confirm lesson playback on the selected target.
 2. **Symmetric signing key shared with all services**: change to RS256/EdDSA JWKS and key rotation.
 3. **No instant token revocation**: short-lived 30min token; implement central revocation/version check if required.
 4. **Demo-only membership plan upgrade**: users can self-activate PRO when flag is true; never accept as paid entitlement.
-5. **Outbox is at-least-once, not exactly-once**: correlated broker confirms and mandatory returns are implemented, but broker ACK and SQL `published` commit are not atomic. Retry may produce duplicates; Interaction deduplicates by event ID. Multi-publisher coordination and DLQ remain out of scope.
+5. **Outbox is at-least-once, not exactly-once**: correlated broker confirms and mandatory returns are implemented, but broker ACK and SQL `published` commit are not atomic. Retry may produce duplicates; Interaction deduplicates by event ID. The Vocabulary event flow has a dedicated Game DLQ. Assessment activity has its own queue and deduplication path.
 6. **Assessment dependency boundaries**. The application and domain share the core package, and the application depends on concrete HTTP, JWT and JDBC adapters. [Assessment DDD review](ASSESSMENT_DDD.md#8-giới-hạn-và-cải-tiến-sau-mvp)
-7. **Runtime evidence scope**. QA-01 and the archived QA-02/QA-04 runs have their own recorded environments and revision metadata. New QA-03 A/B and F-02 groups were run at checkout `ff9955b`; QA-03 evidence is committed in baseline `2e2681e`, but complete F-02 console logs have not yet been archived. CI at `2e2681e` passed 6/6 jobs and does not itself run external integration/fault-injection fixtures. [Validation status](VALIDATION_STATUS.md)
+7. **Runtime evidence scope.** DEF-A reports CI QA-02/03 coverage at `6d3a216`. QA-01 needs a current authenticated 403 and matching SQL counts, and QA-04 needs a current isolated k6 measurement. Image provenance and demo smoke are pending. [Validation status](VALIDATION_STATUS.md).
 8. **Admin limits.** Content stores one visibility flag. A hidden quiz shares the draft state, and an eligible owner can edit and publish it again. The upgrade supports additive grants. Role revocation and a moderation audit trail are outside this release. [ADR-008](ADR_MVP.md#adr-008--admin-boundaries-and-versioned-quiz-visibility)
 
 ## 12. arc42 — Glossary
