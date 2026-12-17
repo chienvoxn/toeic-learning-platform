@@ -26,15 +26,15 @@ const colorVariants = {
     valueText: 'text-foreground',
   },
   emerald: {
-    iconBg: 'bg-success text-foreground border-border',
+    iconBg: 'bg-success text-success-foreground border-border',
     valueText: 'text-foreground',
   },
   amber: {
-    iconBg: 'bg-warning text-foreground border-border',
+    iconBg: 'bg-warning text-warning-foreground border-border',
     valueText: 'text-foreground',
   },
   rose: {
-    iconBg: 'bg-destructive text-foreground border-border',
+    iconBg: 'bg-destructive text-destructive-foreground border-border',
     valueText: 'text-foreground',
   },
   indigo: {
@@ -94,7 +94,7 @@ export function MetricCard({
           <span
             className={cn(
               'font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-sm border border-border',
-              trend.positive ? 'bg-success text-foreground' : 'bg-destructive text-foreground'
+              trend.positive ? 'bg-success text-success-foreground' : 'bg-destructive text-destructive-foreground'
             )}
           >
             {trend.positive ? '↑' : '↓'} {trend.value}

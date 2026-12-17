@@ -423,13 +423,13 @@ export function ExamResultDetailPage() {
                         if (summary.isGraded) {
                           if (isSelected && isCorrect) {
                             choiceContainerStyle =
-                              'border border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-success/45 text-success-foreground font-bold shadow-subtle';
                           } else if (isSelected && !isCorrect) {
                             choiceContainerStyle =
-                              'border border-border bg-destructive/40 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-destructive/40 text-destructive-foreground font-bold shadow-subtle';
                           } else if (!isSelected && isTargetCorrectChoice) {
                             choiceContainerStyle =
-                              'border border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-success/45 text-success-foreground font-bold shadow-subtle';
                           }
                         } else if (isSelected) {
                           choiceContainerStyle =

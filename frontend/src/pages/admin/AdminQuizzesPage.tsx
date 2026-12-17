@@ -401,7 +401,7 @@ export function AdminQuizzesPage() {
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
           <DialogHeader>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-md bg-warning/50 border border-border text-foreground shrink-0">
+              <div className="p-2 rounded-md bg-warning/50 border border-border text-warning-foreground shrink-0">
                 <Eye className="h-5 w-5" />
               </div>
               <div>

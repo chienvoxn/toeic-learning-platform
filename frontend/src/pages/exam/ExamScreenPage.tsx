@@ -684,7 +684,7 @@ export function ExamScreenPage() {
     return (
       <div className="max-w-lg mx-auto py-12">
         <Card variant="flat" className="p-6 sm:p-8 border border-border shadow-brutal-sm space-y-5 text-center">
-          <div className="h-14 w-14 rounded-md bg-destructive/40 border border-border text-foreground flex items-center justify-center mx-auto">
+          <div className="h-14 w-14 rounded-md bg-destructive/40 border border-border text-destructive-foreground flex items-center justify-center mx-auto">
             <ShieldAlert className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
@@ -713,7 +713,7 @@ export function ExamScreenPage() {
     return (
       <div className="max-w-lg mx-auto py-12">
         <Card variant="flat" className="p-6 sm:p-8 border border-border shadow-brutal-sm space-y-4 text-center">
-          <div className="h-12 w-12 rounded-md bg-success/40 border border-border text-foreground flex items-center justify-center mx-auto">
+          <div className="h-12 w-12 rounded-md bg-success/40 border border-border text-success-foreground flex items-center justify-center mx-auto">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-lg font-extrabold text-foreground">Bài thi đã được chấm điểm</h1>

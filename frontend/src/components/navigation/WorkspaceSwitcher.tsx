@@ -58,7 +58,7 @@ export const WORKSPACE_OPTIONS: WorkspaceOption[] = [
     icon: ShieldAlert,
     roleRequired: 'ADMIN',
     badgeVariant: 'destructive',
-    accentColor: 'text-foreground bg-destructive border-border',
+    accentColor: 'text-destructive-foreground bg-destructive border-border',
   },
 ];
 

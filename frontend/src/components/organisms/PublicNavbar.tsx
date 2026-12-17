@@ -108,7 +108,7 @@ export function PublicNavbar() {
                 onClick={logout}
                 title="Đăng xuất"
                 aria-label="Đăng xuất"
-                className="text-ink-muted hover:text-foreground hover:bg-destructive/30"
+                className="text-ink-muted hover:text-destructive-foreground hover:bg-destructive/30"
               >
                 <LogOut className="h-4 w-4" />
               </Button>

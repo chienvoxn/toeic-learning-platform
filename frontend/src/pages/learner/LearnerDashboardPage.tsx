@@ -450,7 +450,7 @@ export function LearnerDashboardPage() {
                           </div>
                         ) : (
                           <div className="text-left sm:text-right">
-                            <span className="text-xs font-bold text-foreground bg-warning/50 px-2 py-0.5 rounded-sm border border-border">
+                            <span className="text-xs font-bold text-warning-foreground bg-warning/50 px-2 py-0.5 rounded-sm border border-border">
                               Chưa nộp bài
                             </span>
                           </div>

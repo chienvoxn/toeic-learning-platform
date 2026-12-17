@@ -240,7 +240,7 @@ export function AdminLessonsSection() {
           className={`rounded-md border px-4 py-3 text-sm font-semibold ${
             actionFeedback.type === 'error'
               ? 'border-destructive bg-destructive/10 text-destructive'
-              : 'border-success bg-success/10 text-foreground'
+              : 'border-success bg-success/10 text-success-foreground'
           }`}
         >
           {actionFeedback.message}

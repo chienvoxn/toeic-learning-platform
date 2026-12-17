@@ -82,7 +82,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
       <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-md bg-warning/50 border border-border text-foreground shrink-0">
+            <div className="p-2 rounded-md bg-warning/50 border border-border text-warning-foreground shrink-0">
               <Shield className="h-5 w-5" />
             </div>
             <div>
@@ -172,7 +172,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
           </div>
 
           {rolesUnchanged && (
-            <p className="text-xs text-foreground bg-warning/45 p-2.5 rounded-md border border-border leading-relaxed">
+            <p className="text-xs text-warning-foreground bg-warning/45 p-2.5 rounded-md border border-border leading-relaxed">
               Lưu ý: Người dùng này đã sở hữu vai trò <strong>{selectedRole}</strong>. Hệ thống sẽ giữ nguyên và xác nhận lại quyền.
             </p>
           )}

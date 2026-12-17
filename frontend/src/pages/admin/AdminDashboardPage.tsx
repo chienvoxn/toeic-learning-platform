@@ -170,7 +170,7 @@ export function AdminDashboardPage() {
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-border/20 pb-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-md bg-warning/50 border border-border text-foreground shrink-0">
+                <div className="p-2.5 rounded-md bg-warning/50 border border-border text-warning-foreground shrink-0">
                   <Users className="h-5 w-5" />
                 </div>
                 <div>
@@ -247,7 +247,7 @@ export function AdminDashboardPage() {
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-border/20 pb-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-md bg-success/50 border border-border text-foreground shrink-0">
+                <div className="p-2.5 rounded-md bg-success/50 border border-border text-success-foreground shrink-0">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>

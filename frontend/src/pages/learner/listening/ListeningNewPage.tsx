@@ -468,7 +468,7 @@ function ListeningNewPageContent() {
                   />
                   {mp4Form.formState.errors.description?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {mp4Form.formState.errors.description.message}
@@ -507,7 +507,7 @@ function ListeningNewPageContent() {
                   </label>
                   {mp4Form.formState.errors.rightsConfirmed?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {mp4Form.formState.errors.rightsConfirmed.message}
@@ -581,7 +581,7 @@ function ListeningNewPageContent() {
                   />
                   {youtubeForm.formState.errors.description?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {youtubeForm.formState.errors.description.message}
@@ -620,7 +620,7 @@ function ListeningNewPageContent() {
                   </label>
                   {youtubeForm.formState.errors.rightsConfirmed?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {youtubeForm.formState.errors.rightsConfirmed.message}

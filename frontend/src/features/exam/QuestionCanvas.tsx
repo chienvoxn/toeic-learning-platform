@@ -214,7 +214,7 @@ export function QuestionCanvas({
               </span>
             </div>
             {audioError || audioMedia.status === 'error' ? (
-              <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-foreground">
+              <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-destructive-foreground">
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{audioMedia.error || 'Không thể tải tệp âm thanh cho câu hỏi này. Vui lòng kiểm tra kết nối mạng.'}</span>

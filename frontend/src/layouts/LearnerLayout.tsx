@@ -95,7 +95,7 @@ export function LearnerLayout() {
           {hasRole('ADMIN') && (
             <Link
               to="/admin/dashboard"
-              className="flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-surface hover:bg-warning/50 text-foreground text-xs font-bold border border-border transition-colors"
+              className="flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-surface hover:bg-warning/50 text-warning-foreground text-xs font-bold border border-border transition-colors"
             >
               <span className="flex items-center gap-1.5">
                 <ShieldAlert className="h-3.5 w-3.5 text-foreground" /> Quản trị

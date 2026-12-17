@@ -1649,7 +1649,7 @@ export function QuizEditPage() {
                   {isAttributionTextMissing && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-md border border-border bg-warning/40 px-3 py-2 text-foreground"
+                      className="flex items-start gap-2 rounded-md border border-border bg-warning/40 px-3 py-2 text-warning-foreground"
                     >
                       <AlertTriangle
                         className="h-4 w-4 text-foreground shrink-0 mt-0.5"
@@ -2029,7 +2029,7 @@ export function QuizEditPage() {
                     </Alert>
                   )}
                   {audioUploadSuccess && !audioUploadError && (
-                    <p className="text-xs font-semibold text-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
+                    <p className="text-xs font-semibold text-success-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
                       {audioUploadSuccess}
                     </p>
                   )}
@@ -2087,7 +2087,7 @@ export function QuizEditPage() {
                     </Alert>
                   )}
                   {imageUploadSuccess && !imageUploadError && (
-                    <p className="text-xs font-semibold text-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
+                    <p className="text-xs font-semibold text-success-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
                       {imageUploadSuccess}
                     </p>
                   )}
@@ -2161,7 +2161,7 @@ export function QuizEditPage() {
                         className={cn(
                           'h-10 w-10 rounded-md font-mono font-extrabold text-sm shrink-0 border-[1.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
                           isCorrect
-                            ? 'bg-success text-foreground border-border shadow-brutal-sm'
+                            ? 'bg-success text-success-foreground border-border shadow-brutal-sm'
                             : 'bg-background text-ink-muted border-border hover:bg-muted hover:text-foreground'
                         )}
                         title="Bấm để đánh dấu đây là đáp án đúng"

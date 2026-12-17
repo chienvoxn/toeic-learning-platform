@@ -265,7 +265,7 @@ export function LearnerPreviewModal({
                 </Button>
 
                 {showExplanation && (
-                  <div className="mt-3 p-4 rounded-md bg-success/35 border border-border text-xs text-foreground space-y-2">
+                  <div className="mt-3 p-4 rounded-md bg-success/35 border border-border text-xs text-success-foreground space-y-2">
                     <div className="flex items-center gap-2 font-extrabold">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>Đáp án đúng được cài đặt: ({currentQ.answer || 'Chưa chọn'})</span>
