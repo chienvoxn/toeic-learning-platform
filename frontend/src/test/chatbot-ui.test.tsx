@@ -141,6 +141,24 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
     expect(screen.queryByText(/lượt còn lại/i)).toBeNull();
   });
 
+  it.each([
+    ['gemini', /^Câu hỏi và tối đa 4 tin nhắn gần nhất được gửi tới Google Gemini/],
+    ['fake', /^Chế độ thử nghiệm \(không gửi nội dung chat ra ngoài\)/],
+    [undefined, /^Khi dùng Gemini, câu hỏi và tối đa 4 tin nhắn gần nhất/],
+  ] as const)('describes chat privacy when llmMode is %s', async (llmMode, notice) => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      return String(input).endsWith('/capabilities')
+        ? Response.json({ vocabulary: true, tips: false, practice: false, llmMode })
+        : Response.json({ items: [], nextCursor: null });
+    });
+
+    renderChatPage();
+
+    await screen.findByRole('button', { name: 'negotiate nghĩa là gì?' });
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(notice);
+  });
+
   it('UI-06: displays service paused banner on 502/503', async () => {
     global.fetch = vi.fn().mockResolvedValue(
       new Response(

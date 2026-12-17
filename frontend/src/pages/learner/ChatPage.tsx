@@ -164,6 +164,7 @@ export function ChatPage() {
     retry: false,
     staleTime: 60_000,
   });
+  const llmMode = capabilitiesQuery.data?.llmMode;
 
   // Conversations list query
   const conversationsQuery = useQuery({
@@ -827,6 +828,15 @@ export function ChatPage() {
             }}
             className="p-2.5 sm:p-3 border-t border-border bg-background/80 shrink-0"
           >
+            <p
+              id="chatbot-privacy-notice"
+              role="status"
+              className="mb-2 rounded-sm bg-warning/20 px-2 py-1 text-xs text-foreground"
+            >
+              {llmMode === 'fake'
+                ? 'Chế độ thử nghiệm (không gửi nội dung chat ra ngoài).'
+                : `${llmMode === 'gemini' ? 'Câu hỏi' : 'Khi dùng Gemini, câu hỏi'} và tối đa 4 tin nhắn gần nhất được gửi tới Google Gemini. Vui lòng tránh nhập thông tin cá nhân hoặc mật khẩu.`}
+            </p>
             <div className="flex items-end gap-2">
               <div className="flex-1 min-w-0">
                 <label htmlFor="chatbot-message-input" className="sr-only">
@@ -834,6 +844,7 @@ export function ChatPage() {
                 </label>
                 <textarea
                   id="chatbot-message-input"
+                  aria-describedby="chatbot-privacy-notice"
                   ref={textareaRef}
                   rows={2}
                   maxLength={MAX_MESSAGE_CHARS}
