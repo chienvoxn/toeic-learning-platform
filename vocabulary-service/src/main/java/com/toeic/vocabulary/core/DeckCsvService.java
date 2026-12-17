@@ -282,6 +282,12 @@ public class DeckCsvService {
             return null;
         }
         String trimmed = raw.trim();
+        if (trimmed.length() >= 2 && trimmed.charAt(0) == '\'') {
+            char next = trimmed.charAt(1);
+            if (next == '=' || next == '+' || next == '-' || next == '@' || next == '\t' || next == '\r') {
+                trimmed = trimmed.substring(1);
+            }
+        }
         if (CONTROL_CHARS.matcher(trimmed).find()) {
             errors.add(new CsvRowError(line, field, "CONTROL_CHAR"));
             return null;
