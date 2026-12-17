@@ -313,4 +313,54 @@ describe('AdminVocabularyModeration (VG-V4b)', () => {
       expect(vocabApi.restoreAdminVocabularyDeck).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('restores a USER deck as PRIVATE without refetching detail/audit and shows success message', async () => {
+    vi.mocked(vocabApi.getAdminVocabularyDeckDetail).mockResolvedValue({
+      deck: {
+        ...sampleDeckSummary,
+        ownerType: 'USER',
+        status: 'REMOVED',
+        version: 8,
+        totalCards: 0,
+        newCards: 0,
+        dueCards: 0,
+        dueNowCards: 0,
+        learningCards: 0,
+        reviewCards: 0,
+        longTermCards: 0,
+        displayOrder: 1,
+      },
+      cards: [],
+    });
+    vi.mocked(vocabApi.getAdminVocabularyDeckAudit).mockResolvedValue([]);
+    vi.mocked(vocabApi.restoreAdminVocabularyDeck).mockResolvedValue({
+      ...sampleDeckSummary,
+      ownerType: 'USER',
+      status: 'ACTIVE',
+      visibility: 'PRIVATE',
+      version: 9,
+    });
+
+    renderWithProviders(
+      <AdminVocabularyDetailPage />,
+      `/admin/vocabulary/${sampleDeckSummary.deckId}`
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Khôi phục/i }));
+
+    const privateRadio = screen.getByLabelText(/Riêng tư/i) as HTMLInputElement;
+    fireEvent.click(privateRadio);
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận khôi phục/i }));
+
+    expect(
+      await screen.findByText(/Đã khôi phục ở chế độ riêng tư; bộ từ không còn thuộc phạm vi kiểm duyệt\./i)
+    ).toBeInTheDocument();
+    expect(vocabApi.restoreAdminVocabularyDeck).toHaveBeenCalledWith(
+      sampleDeckSummary.deckId,
+      8,
+      { restoreAs: 'PRIVATE', note: undefined }
+    );
+    expect(vocabApi.getAdminVocabularyDeckDetail).toHaveBeenCalledTimes(1);
+    expect(vocabApi.getAdminVocabularyDeckAudit).toHaveBeenCalledTimes(1);
+  });
 });

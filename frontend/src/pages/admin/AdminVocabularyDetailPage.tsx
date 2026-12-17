@@ -75,6 +75,9 @@ export function AdminVocabularyDetailPage() {
     isStaleVersion: boolean;
     isUnauthorized: boolean;
   } | null>(null);
+  const [restoredPrivateMessage, setRestoredPrivateMessage] = useState<
+    string | null
+  >(null);
 
   const submitLockRef = useRef(false);
 
@@ -160,9 +163,18 @@ export function AdminVocabularyDetailPage() {
         restoreAs: vars.restoreAs,
         note: vars.note || undefined,
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, vars) => {
       setRestoreOpen(false);
       setActionError(null);
+      if (vars.restoreAs === 'PRIVATE') {
+        setRestoredPrivateMessage(
+          'Đã khôi phục ở chế độ riêng tư; bộ từ không còn thuộc phạm vi kiểm duyệt.'
+        );
+        await queryClient.invalidateQueries({
+          queryKey: ['admin-vocabulary-decks'],
+        });
+        return;
+      }
       await invalidateAndRefetch();
     },
     onError: async (err) => {
@@ -255,6 +267,26 @@ export function AdminVocabularyDetailPage() {
       note: trimmedNote || undefined,
     });
   };
+
+  if (restoredPrivateMessage) {
+    return (
+      <Card className="p-6 space-y-4">
+        <div
+          role="status"
+          aria-live="polite"
+          className="text-sm font-semibold text-foreground"
+        >
+          {restoredPrivateMessage}
+        </div>
+        <Link to="/admin/vocabulary">
+          <Button size="sm" variant="outline" className="gap-1.5">
+            <ArrowLeft className="h-4 w-4" />
+            <span>Quay lại danh sách kiểm duyệt</span>
+          </Button>
+        </Link>
+      </Card>
+    );
+  }
 
   if (detailQuery.isLoading) {
     return (
