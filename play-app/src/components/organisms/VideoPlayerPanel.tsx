@@ -79,6 +79,9 @@ export function VideoPlayerPanel({
   useEffect(() => {
     if (externalPauseSeq > 0 && externalPauseSeq !== lastExternalPauseSeqRef.current) {
       lastExternalPauseSeqRef.current = externalPauseSeq;
+      if (Platform.OS === 'web' && webVideoRef.current) {
+        webVideoRef.current.pause?.();
+      }
       setIsPlaying(false);
     }
   }, [externalPauseSeq]);
