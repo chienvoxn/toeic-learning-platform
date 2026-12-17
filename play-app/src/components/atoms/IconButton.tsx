@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, ViewStyle } from 'react-native';
-import { borderWidths, colors, radii, spacing } from '@/theme';
-import { PressableBrutal } from './HardShadow';
+import { colors, radii, spacing } from '@/theme';
 import { Icon, IconName } from './Icon';
+import { LipButton } from './LipButton';
 
 export interface IconButtonProps {
   name: IconName;
@@ -26,35 +26,28 @@ export function IconButton({
   style,
 }: IconButtonProps) {
   return (
-    <PressableBrutal
+    <LipButton
       onPress={onPress}
       disabled={disabled}
-      offset={2}
-      shadowColor={colors.inkPrimary}
-      borderRadius={radii.button}
+      fillColor={colors.surface}
+      borderColor={colors.borderNeutral}
+      lipColor={colors.borderLipNeutral}
+      radius={radii.button}
+      minHeight={spacing.huge}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      style={style}
-      contentStyle={[styles.button, disabled && styles.disabled]}
+      style={[styles.button, style]}
     >
       <Icon name={name} size={size} color={color} />
-    </PressableBrutal>
+    </LipButton>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
     minWidth: spacing.huge,
-    minHeight: spacing.huge,
-    backgroundColor: colors.surface,
-    borderWidth: borderWidths.thin,
-    borderColor: colors.inkPrimary,
-    borderRadius: radii.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: {
-    opacity: 0.5,
+    paddingHorizontal: spacing.none,
+    paddingVertical: spacing.none,
   },
 });
