@@ -323,4 +323,92 @@ describe('VG-V4a Teacher Vocabulary Management', () => {
       expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
     }
   });
+
+  it('recovers from 409 STALE_VERSION on card update by refetching new contentVersion', async () => {
+    const updatedCard: FlashcardDetailView = {
+      ...sampleCard1,
+      contentVersion: 12,
+    };
+    vi.mocked(vocabApi.getVocabularyDeckDetail)
+      .mockResolvedValueOnce(sampleDetail)
+      .mockResolvedValueOnce({
+        deck: sampleDeck,
+        cards: [updatedCard, sampleCard2],
+      });
+    vi.mocked(vocabApi.updateVocabularyCard)
+      .mockRejectedValueOnce(new ApiError(409, 'Stale version', { code: 'STALE_VERSION' }))
+      .mockResolvedValueOnce(updatedCard);
+
+    renderRoutes(['/teacher/vocabulary/deck-1']);
+    await screen.findByText('negotiate');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa negotiate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(vocabApi.getVocabularyDeckDetail).toHaveBeenCalledTimes(2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa negotiate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => {
+      expect(vocabApi.updateVocabularyCard).toHaveBeenNthCalledWith(
+        2,
+        'deck-1',
+        'card-1',
+        12,
+        expect.objectContaining({ englishWord: 'negotiate' })
+      );
+    });
+  });
+
+  it('recovers from 409 STALE_VERSION on publish by refetching new deck version', async () => {
+    const refreshedDeck: DeckSummaryView = {
+      ...sampleDeck,
+      version: 9,
+    };
+    vi.mocked(vocabApi.getVocabularyDeckDetail)
+      .mockResolvedValueOnce(sampleDetail)
+      .mockResolvedValueOnce({
+        deck: refreshedDeck,
+        cards: [sampleCard1, sampleCard2],
+      });
+    vi.mocked(vocabApi.publishVocabularyDeck)
+      .mockRejectedValueOnce(new ApiError(409, 'Stale version', { code: 'STALE_VERSION' }))
+      .mockResolvedValueOnce({
+        deck: { ...refreshedDeck, visibility: 'PUBLIC' },
+        cards: [sampleCard1, sampleCard2],
+      });
+
+    renderRoutes(['/teacher/vocabulary/deck-1']);
+    await screen.findByText('TOEIC Business');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng công khai' }));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Tôi xác nhận có đủ quyền hợp pháp/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đăng' }));
+
+    expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(vocabApi.getVocabularyDeckDetail).toHaveBeenCalledTimes(2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng công khai' }));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Tôi xác nhận có đủ quyền hợp pháp/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đăng' }));
+
+    await waitFor(() => {
+      expect(vocabApi.publishVocabularyDeck).toHaveBeenNthCalledWith(
+        2,
+        'deck-1',
+        9,
+        expect.objectContaining({ rightsConfirmed: true })
+      );
+    });
+  });
 });
