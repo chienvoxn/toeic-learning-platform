@@ -10,6 +10,7 @@ export interface DashboardLayoutProps {
   headerTitle: string;
   headerBadge?: string;
   navItems: NavItem[];
+  navAction?: React.ComponentProps<typeof DashboardSidebar>['navAction'];
   quickSwitchBanner?: React.ReactNode;
   userCard?: React.ReactNode;
   headerActions?: React.ReactNode;
@@ -25,6 +26,7 @@ export function DashboardLayout({
   headerTitle,
   headerBadge,
   navItems,
+  navAction,
   quickSwitchBanner,
   userCard,
   headerActions,
@@ -42,6 +44,7 @@ export function DashboardLayout({
         workspaceRole={workspaceRole}
         brandSubtitle={brandSubtitle}
         navItems={navItems}
+        navAction={navAction}
         quickSwitchBanner={quickSwitchBanner}
         userCard={userCard}
         onLogout={onLogout}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeMarkdown } from '@/features/chat/SafeMarkdown';
 import { formatChatWarning } from '@/features/chat/chatWarnings';
@@ -9,17 +9,29 @@ import {
   getChatCapabilities,
   sendChatMessage,
 } from '@/api/chatbot';
-import { ChatPage } from '@/pages/learner/ChatPage';
+import { LearnerLayout } from '@/layouts/LearnerLayout';
+
+const auth = vi.hoisted(() => ({ learner: true }));
 
 vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'u1', email: 'learner@test.com', displayName: 'Learner' },
+    user: { userId: 'u1', email: 'learner@test.com', displayName: 'Learner' },
     logout: vi.fn(),
-    hasRole: (r: string) => r === 'LEARNER',
+    hasRole: (r: string) => r === 'LEARNER' && auth.learner,
   }),
 }));
 
-function renderChatPage(initialEntry = '/learner/chat') {
+function LearnerTestPage() {
+  return (
+    <>
+      <p>{useLocation().pathname}</p>
+      <Link to="/learner/history">Mở trang lịch sử</Link>
+      <Link to="/exam/attempt">Làm bài thi</Link>
+    </>
+  );
+}
+
+function renderLearner(initialEntry = '/learner/chat') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -27,7 +39,15 @@ function renderChatPage(initialEntry = '/learner/chat') {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
-          <Route path="/learner/chat" element={<ChatPage />} />
+          <Route path="/learner" element={<LearnerLayout />}>
+            <Route path="chat" element={<></>} />
+            <Route path="dashboard" element={<LearnerTestPage />} />
+            <Route path="history" element={<LearnerTestPage />} />
+          </Route>
+          <Route path="/exam/:attemptId" element={<div>Bài thi</div>} />
+          <Route path="/teacher/dashboard" element={<div>Giảng viên</div>} />
+          <Route path="/admin/dashboard" element={<div>Quản trị</div>} />
+          <Route path="/" element={<div>Trang chủ</div>} />
           <Route path="/login" element={<div>Login Page</div>} />
         </Routes>
       </MemoryRouter>
@@ -40,11 +60,77 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
+    auth.learner = true;
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
     vi.restoreAllMocks();
+  });
+
+  it('opens from the launcher, focuses the composer, and closes with Escape or the close button', async () => {
+    global.fetch = vi.fn(async () => Response.json({ items: [] }));
+    renderLearner('/learner/dashboard');
+    const launcher = screen.getByRole('button', { name: 'Mở trợ lý TOEIC' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(launcher);
+    const input = await screen.findByRole('textbox');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('maxlength', '1000');
+    expect(screen.getByRole('dialog', { name: 'Trợ lý TOEIC' })).toBeVisible();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(launcher).toHaveFocus();
+    fireEvent.click(launcher);
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng trợ lý TOEIC' }));
+    expect(launcher).toHaveFocus();
+  });
+
+  it('opens from the sidebar without navigating and keeps the draft and log across Learner routes', async () => {
+    global.fetch = vi.fn(async () => Response.json({ items: [] }));
+    renderLearner('/learner/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: 'Trợ lý TOEIC' }));
+    const input = await screen.findByRole('textbox');
+    expect(screen.getByText('/learner/dashboard')).toBeVisible();
+    fireEvent.change(input, { target: { value: 'Bản nháp' } });
+    const log = screen.getByRole('log');
+    log.scrollTop = 40;
+    fireEvent.click(screen.getByRole('link', { name: 'Mở trang lịch sử' }));
+    expect(screen.getByText('/learner/history')).toBeVisible();
+    expect(screen.getByRole('textbox')).toBe(input);
+    expect(input).toHaveValue('Bản nháp');
+    expect(screen.getByRole('log').scrollTop).toBe(40);
+    fireEvent.click(screen.getByRole('link', { name: 'Làm bài thi' }));
+    expect(screen.getByText('Bài thi')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mở trợ lý TOEIC' })).toBeNull();
+  });
+
+  it('redirects legacy links to the dashboard and remembers open and closed states across mounts', async () => {
+    global.fetch = vi.fn(async () => Response.json({ items: [] }));
+    const legacy = renderLearner();
+    expect(await screen.findByText('/learner/dashboard')).toBeVisible();
+    await screen.findByRole('textbox');
+    legacy.unmount();
+    const reopened = renderLearner('/learner/history');
+    await screen.findByRole('textbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng trợ lý TOEIC' }));
+    reopened.unmount();
+    renderLearner('/learner/dashboard');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(['/', '/teacher/dashboard', '/admin/dashboard'])('hides the launcher on %s', path => {
+    renderLearner(path);
+    expect(screen.queryByRole('button', { name: 'Mở trợ lý TOEIC' })).toBeNull();
+  });
+
+  it('hides the launcher from users without the Learner role', () => {
+    auth.learner = false;
+    global.fetch = vi.fn(async () => Response.json({}));
+    renderLearner('/learner/dashboard');
+    expect(screen.queryByRole('button', { name: 'Mở trợ lý TOEIC' })).toBeNull();
   });
 
   it('UI-05: renders <script> and <img onerror> strictly as safe text without executing HTML', () => {
@@ -125,7 +211,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
       return new Response('{}', { status: 200 });
     }) as unknown as typeof fetch;
 
-    renderChatPage();
+    renderLearner();
 
     await waitFor(() => {
       expect(
@@ -152,7 +238,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
         : Response.json({ items: [], nextCursor: null });
     });
 
-    renderChatPage();
+    renderLearner();
 
     await screen.findByRole('button', { name: 'negotiate nghĩa là gì?' });
     expect(screen.getByRole('status')).toHaveTextContent(notice);
@@ -170,7 +256,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
       )
     );
 
-    renderChatPage();
+    renderLearner();
 
     await waitFor(() => {
       expect(
@@ -294,7 +380,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
       return new Response('{}', { status: 200 });
     }) as unknown as typeof fetch;
 
-    renderChatPage(`/learner/chat?c=${convId}`);
+    renderLearner(`/learner/chat?c=${convId}`);
 
     const input = await screen.findByLabelText('Nhập câu hỏi cho Trợ lý TOEIC');
     fireEvent.change(input, { target: { value: 'considerable nghĩa là gì?' } });
