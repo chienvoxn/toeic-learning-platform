@@ -923,3 +923,56 @@ jobs:
       - name: Stop the isolated stack
         if: always()
         run: docker compose down
+
+  chatbot-service:
+    name: Chatbot Service (Python 3.14 + pgvector)
+    runs-on: ubuntu-latest
+
+    services:
+      chatbot-db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: chatbot_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d chatbot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: chatbot-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+
+      - name: Sync dependencies and verify no langgraph
+        run: |
+          uv sync --frozen
+          if grep -q 'name = "langgraph"' uv.lock; then
+            echo "ERROR: langgraph is forbidden in chatbot-service"
+            exit 1
+          fi
+
+      - name: Lint and strict typecheck
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy --strict app
+
+      - name: Run unit and pgvector integration tests
+        env:
+          LANGSMITH_TRACING: "false"
+          CHATBOT_DB_URL: postgresql+asyncpg://test:test@127.0.0.1:5439/chatbot_test
+          CHATBOT_TEST_DB_URL: postgresql+asyncpg://test:test@127.0.0.1:5439/chatbot_test
+        run: |
+          uv run alembic upgrade head
+          uv run pytest tests/unit tests/integration -v

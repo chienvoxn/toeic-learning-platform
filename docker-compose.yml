@@ -23,6 +23,7 @@ services:
         interaction-service,
         membership-service,
         vocabulary-service,
+        chatbot-service,
       ]
     restart: unless-stopped
   identity-db:
@@ -82,6 +83,16 @@ services:
     healthcheck:
       {
         test: ["CMD-SHELL", "pg_isready -U toeic -d vocabulary_db"],
+        interval: 5s,
+        retries: 20,
+      }
+  chatbot-db:
+    image: pgvector/pgvector:pg17
+    environment: { <<: *pg, POSTGRES_DB: chatbot_db }
+    volumes: [chatbot_data:/var/lib/postgresql/data]
+    healthcheck:
+      {
+        test: ["CMD-SHELL", "pg_isready -U toeic -d chatbot_db"],
         interval: 5s,
         retries: 20,
       }
@@ -183,6 +194,42 @@ services:
     depends_on:
       vocabulary-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+  chatbot-service:
+    build: ./chatbot-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CHATBOT_DB_URL: postgresql+asyncpg://toeic:${DB_PASSWORD:?Set DB_PASSWORD in .env}@chatbot-db:5432/chatbot_db
+      CHATBOT_LLM_MODE: ${CHATBOT_LLM_MODE:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-2.5-flash}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-models/gemini-embedding-001}
+      GEMINI_EMBEDDING_DIM: ${GEMINI_EMBEDDING_DIM:-768}
+      VOCABULARY_BASE_URL: http://vocabulary-service:8087
+      CONTENT_BASE_URL: http://content-service:8085
+      CHATBOT_FEATURE_VOCAB: ${CHATBOT_FEATURE_VOCAB:-true}
+      CHATBOT_FEATURE_TIPS: ${CHATBOT_FEATURE_TIPS:-true}
+      CHATBOT_FEATURE_PRACTICE: ${CHATBOT_FEATURE_PRACTICE:-true}
+      CHATBOT_RAG_MIN_SCORE: ${CHATBOT_RAG_MIN_SCORE:-0.55}
+      CHATBOT_LLM_RATE_PER_MINUTE: ${CHATBOT_LLM_RATE_PER_MINUTE:-10}
+      CHATBOT_RETENTION_DAYS: ${CHATBOT_RETENTION_DAYS:-30}
+      CHATBOT_PURGE_INTERVAL_MINUTES: ${CHATBOT_PURGE_INTERVAL_MINUTES:-360}
+      LANGSMITH_TRACING: "false"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8089/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      chatbot-db: { condition: service_healthy }
+      vocabulary-service: { condition: service_started }
+      content-service: { condition: service_started }
+    restart: unless-stopped
 volumes:
   identity_data:
   content_data:
@@ -193,4 +240,5 @@ volumes:
   membership_data:
   interaction_data:
   vocabulary_data:
+  chatbot_data:
   rabbit_data:

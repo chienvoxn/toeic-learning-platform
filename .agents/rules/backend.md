@@ -38,6 +38,25 @@ Tất cả các service tuân thủ cấu trúc package: `com.toeic.<service>/{e
 ## 5. Kiểm thử & Thực thi
 
 - Kiểm thử đơn vị (Unit Test) cho domain và application service không phụ thuộc container hay database.
-- Lệnh kiểm thử theo từng service:
+- Lệnh kiểm thử theo từng service Java:
   - `mvn test -pl <service-name>` (ví dụ: `mvn test -pl assessment-service`).
 - Trước khi báo cáo hoàn thành: Luôn chạy kiểm thử tập trung cho service bị ảnh hưởng và xác minh không có lỗi hồi quy.
+
+## 6. Quy chuẩn Dịch vụ Python (`chatbot-service`)
+
+`chatbot-service` (Port nội bộ `8089`, DB `chatbot_db` trên `pgvector/pgvector:pg17`) là bounded context bổ sung viết bằng **Python 3.14**:
+
+- **Công nghệ & Quản lý gói**: `uv` + `uv.lock`, FastAPI, Pydantic v2, `pydantic-settings`, SQLAlchemy 2 (async + `asyncpg`), Alembic, `pgvector`, `httpx`, `PyJWT`, `langchain-core` + `langchain-google-genai`. **Tuyệt đối không dùng** `langgraph` và luôn đặt `LANGSMITH_TRACING=false`.
+- **Phân tầng (`app/{entrypoints,core,data,adapters}`)**:
+  - `core`: Domain models, use cases, intent/policy, RRF retrieval và `Protocol` ports. Tuyệt đối **không import** `fastapi`, `sqlalchemy`, `langchain`, hay `httpx`.
+  - `entrypoints`: FastAPI routers, Pydantic schemas, exception handlers (không chứa logic nghiệp vụ).
+  - `data`: Async SQLAlchemy repositories & Alembic migrations (`migrations/versions/`; không sửa migration đã áp dụng).
+  - `adapters`: JWT HS256 verification (khớp `TokenService.java`), Okapi BM25 in-memory index, Gemini LLM/Embedding adapters, HTTP clients.
+- **Bảo mật & Ranh giới**:
+  - Chatbot chỉ đọc (read-only), không đọc đáp án/snapshot/Assessment, không giải đề (`EXAM_SOLVING` trả `REFUSED`).
+  - Mọi lời gọi sang `vocabulary-service` hay `content-service` đều chuyển tiếp nguyên `Authorization: Bearer <actor_jwt>`, **không dùng** `X-Service-Key`.
+  - Không log nội dung tin nhắn, câu trả lời, JWT token hay `GEMINI_API_KEY`.
+- **Kiểm thử & Quality Gate bắt buộc (`chatbot-service/`)**:
+  - `uv run ruff check .` và `uv run ruff format --check .`
+  - `uv run mypy --strict app`
+  - `uv run pytest tests/unit` và `uv run pytest tests/integration` (luôn dùng fake LLM/embedding trong test tự động, không gọi Gemini thật).

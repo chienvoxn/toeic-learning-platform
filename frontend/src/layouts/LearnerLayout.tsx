@@ -12,6 +12,7 @@ import {
   BookOpen,
   History,
   Award,
+  Bot,
   User,
   BookOpenCheck,
   ShieldAlert,
@@ -34,6 +35,7 @@ export function LearnerLayout() {
     { label: 'Luyện nghe', path: '/learner/listening', icon: Headphones },
     { label: 'Kho đề thi TOEIC', path: '/learner/quizzes', icon: BookOpen },
     { label: 'Lịch sử luyện đề', path: '/learner/history', icon: History },
+    { label: 'Trợ lý TOEIC', path: '/learner/chat', icon: Bot },
     { label: 'Gói hội viên', path: '/learner/membership', icon: Award },
     { label: 'Tài khoản cá nhân', path: '/learner/profile', icon: User },
   ];
@@ -44,6 +46,7 @@ export function LearnerLayout() {
     if (location.pathname.startsWith('/learner/results')) return 'Kết quả bài thi & lời giải';
     if (location.pathname === '/learner/quizzes') return 'Kho đề thi TOEIC';
     if (location.pathname === '/learner/history') return 'Lịch sử luyện đề';
+    if (location.pathname.startsWith('/learner/chat')) return 'Trợ lý TOEIC';
     if (location.pathname === '/learner/membership') return 'Quản lý gói hội viên';
     if (location.pathname === '/learner/profile') return 'Tài khoản cá nhân';
     return 'Tổng quan học tập';

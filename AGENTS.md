@@ -3,7 +3,7 @@
 
 ## Stack
 
-Java 21 · Spring Boot 4.1.1 · PostgreSQL 17 · RabbitMQ 3.13 · Nginx 1.27 · Flyway migrations · JUnit 5 + Mockito · Docker Compose (14 containers per `docker-compose.yml`: gateway, RabbitMQ, 6 services, 6 PostgreSQL databases).
+Java 21 · Spring Boot 4.1.1 · Python 3.14 (FastAPI, uv, SQLAlchemy 2 async, Alembic, pgvector, langchain-core + langchain-google-genai) · PostgreSQL 17 · RabbitMQ 3.13 · Nginx 1.27 · Flyway / Alembic migrations · JUnit 5 + Mockito / pytest · Docker Compose (gateway, RabbitMQ, 6 Java services + 1 Python `chatbot-service`, 7 PostgreSQL databases — 16 containers total).
 
 Frontend:
 
@@ -12,9 +12,9 @@ Frontend:
 
 ## Architecture
 
-- Six bounded contexts: **Identity** (IAM), **Content** (quiz catalog), **Assessment** (exam execution + DDD aggregate), **Interaction** (reviews + activity), **Membership** (plan entitlement), **Vocabulary** (vocabulary study).
-- Database per Service: six PostgreSQL databases, one per service; cross-service references are bare UUIDs only.
-- Layering per service: `entrypoints/core/data/adapters` — reference: `assessment-service/`.
+- Seven bounded contexts: **Identity** (IAM), **Content** (quiz catalog), **Assessment** (exam execution + DDD aggregate), **Interaction** (reviews + activity), **Membership** (plan entitlement), **Vocabulary** (vocabulary study), **Chatbot** (read-only TOEIC assistant + hybrid RAG tips in Python).
+- Database per Service: seven PostgreSQL databases, one per service (`chatbot-db` uses `pgvector/pgvector:pg17`); cross-service references are bare UUIDs only.
+- Layering per service: `entrypoints/core/data/adapters` — reference: `assessment-service/` (Java) and `chatbot-service/app/` (Python `Protocol` ports; `core` imports no FastAPI/SQLAlchemy/LangChain/HTTPX).
 - Assessment is the most fully layered service (Aggregate, Application Service, Ports). Content and Membership have business logic in Controllers (known gap, see audit).
 - Gateway (Nginx) is the only public entrypoint; internal routes are blocked at gateway level.
 - Transactional Outbox: Assessment grades and publishes `AttemptGraded` → RabbitMQ → Interaction.
@@ -96,3 +96,4 @@ Load the applicable set for the task; for tasks spanning categories, use their c
 - Preserve evidence for architecture quality scenarios (SHA, timestamp, command, result).
 - Legacy frontend (`web/`): `node --check web/app.js` before closing task.
 - New React frontend (`frontend/`): `npm run lint`, `npm run typecheck`, `npm run build`, and relevant tests before closing task.
+- Python Chatbot service (`chatbot-service/`): `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy --strict app`, `uv run pytest tests/unit`, and `uv run pytest tests/integration` (unit/integration tests must use fake LLM/embeddings and never send real requests to Gemini).

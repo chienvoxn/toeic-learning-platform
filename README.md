@@ -120,3 +120,22 @@ Các thao tác API dùng trong demo và smoke test.
 | Lưu review / xem activity | `PUT /api/v1/interactions/contents/{id}/reviews/me`, `GET /api/v1/interactions/activities/me` |
 
 Gateway chặn các tuyến snapshot và entitlement nội bộ. Danh mục công khai trả metadata, còn chi tiết công khai trả câu hỏi và lựa chọn. Đáp án được giữ ở snapshot nội bộ và Assessment chỉ trả kết quả cho chủ sở hữu. Content dùng một cờ hiển thị cho bản nháp và đề bị ẩn, đồng thời trả mã tác giả khi có. Cấu hình JWT HS256 dùng chung khóa và cơ chế tự chuyển PRO phục vụ demo cục bộ. Outbox chỉ đánh dấu `published=true` sau correlated publisher ACK từ RabbitMQ và khi không có mandatory return. NACK, NO_ROUTE, timeout hoặc lỗi kết nối giữ sự kiện ở trạng thái pending để retry. Broker ACK và cập nhật SQL là hai bước riêng, nên hệ thống dùng at-least-once delivery và consumer idempotency theo event ID.
+
+## Chạy Trợ lý Chatbot TOEIC (M1 + M2)
+
+`chatbot-service` (Python 3.14, FastAPI, SQLAlchemy async, Alembic, `pgvector`, Hybrid Dense + Okapi BM25 RRF) chạy trên cổng nội bộ `8089` và được định tuyến qua Nginx Gateway tại `/ms/v1/chatbot/`, giao diện React tại `/learner/chat`.
+
+1. **Khởi động toàn bộ 16 containers:**
+   ```powershell
+   docker compose up -d --build
+   ```
+   *(Mặc định `CHATBOT_LLM_MODE=auto`: tự động dùng Gemini thật khi có `GEMINI_API_KEY` trong `.env`, hoặc chuyển sang chế độ giả lập định sẵn khi chưa điền key; đặt `CHATBOT_LLM_MODE=gemini` để bắt buộc fail-closed nếu thiếu key).*
+2. **Nạp kho mẹo làm bài TOEIC Part 1–7 (`PUBLISHED`) vào `chatbot-db`:**
+   ```powershell
+   docker compose exec chatbot-service uv run --no-sync python scripts/ingest_knowledge.py
+   ```
+   *(Lưu ý: Khi chuyển từ chế độ `fake` sang `GEMINI_API_KEY` thật, chạy lại lệnh trên với bản tăng `version` hoặc cập nhật lại vector để đồng bộ embedding của Gemini).*
+3. **Chạy kiểm thử Smoke E2E qua Gateway:**
+   ```powershell
+   python scripts/e2e/chatbot/chatbot_smoke.py
+   ```

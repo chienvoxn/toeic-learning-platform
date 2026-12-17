@@ -38,6 +38,7 @@ const ExamHistoryPage = lazy(() => import('@/pages/learner/ExamHistoryPage').the
 const ExamResultDetailPage = lazy(() => import('@/pages/learner/ExamResultDetailPage').then(m => ({ default: m.ExamResultDetailPage })));
 const ProfilePage = lazy(() => import('@/pages/learner/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const MembershipPage = lazy(() => import('@/pages/learner/MembershipPage').then(m => ({ default: m.MembershipPage })));
+const ChatPage = lazy(() => import('@/pages/learner/ChatPage').then(m => ({ default: m.ChatPage })));
 
 const TeacherDashboardPage = lazy(() => import('@/pages/teacher/TeacherDashboardPage').then(m => ({ default: m.TeacherDashboardPage })));
 const TeacherQuizzesPage = lazy(() => import('@/pages/teacher/TeacherQuizzesPage').then(m => ({ default: m.TeacherQuizzesPage })));
@@ -113,6 +114,7 @@ export const router = createBrowserRouter([
       { path: 'history', element: <ExamHistoryPage /> },
       { path: 'results/:attemptId', element: <ExamResultDetailPage /> },
       { path: 'membership', element: <MembershipPage /> },
+      { path: 'chat', element: <ChatPage /> },
       { path: 'profile', element: <ProfilePage /> },
     ],
   },
