@@ -888,9 +888,9 @@ export function ExamScreenPage() {
       {/* Main 2-Column Examination Viewport */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         {/* Question Canvas (70–75% on desktop) */}
-        <div className="lg:col-span-8 xl:col-span-9 flex flex-col min-w-0 gap-3">
-          {group && (
-            <div className="min-w-0 lg:sticky lg:top-16 lg:z-10">
+        <div className={`lg:col-span-8 xl:col-span-9 grid min-w-0 gap-3 items-start ${group?.documents.length ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+          {!!group?.documents.length && (
+            <div className="min-w-0 lg:sticky lg:top-16">
               <ExamGroupStimulus key={`${attempt.id}:${group.id}`} attemptId={attempt.id}
                 group={group} userKey={user?.userId ?? null} />
             </div>

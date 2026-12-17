@@ -1,55 +1,29 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/atoms/Button';
 import { Card } from '@/components/atoms/Card';
 import { useProtectedMediaUrl } from '@/hooks/useProtectedMediaUrl';
 import { evictProtectedMediaEntry } from '@/lib/protected-media';
 import type { ExamGroup } from '@/types/attempt';
+import { ExamAudioBar } from './ExamAudioBar';
 
-function GroupMedia({ path, audio, alt, userKey }: {
-  path: string;
-  audio: boolean;
-  alt: string;
-  userKey: string | null;
-}) {
-  const [requested, setRequested] = useState(!audio);
+function GroupImage({ path, alt, userKey }: { path: string; alt: string; userKey: string | null }) {
   const [decodeError, setDecodeError] = useState(false);
-  const player = useRef<HTMLAudioElement>(null);
-  const media = useProtectedMediaUrl(requested ? path : null, { userKey });
-
-  useEffect(() => {
-    const element = player.current;
-    if (!media.url || !element) return;
-    if (document.visibilityState !== 'hidden') void element.play()?.catch(() => {
-      // Native controls remain available if the browser requires another gesture.
-    });
-    const pauseWhenHidden = () => {
-      if (document.visibilityState === 'hidden') element.pause();
-    };
-    document.addEventListener('visibilitychange', pauseWhenHidden);
-    return () => {
-      document.removeEventListener('visibilitychange', pauseWhenHidden);
-      element.pause();
-    };
-  }, [media.url]);
-
-  if (!requested) return <Button type="button" onClick={() => setRequested(true)}>Phát audio</Button>;
+  const media = useProtectedMediaUrl(path, { userKey });
   if (media.status === 'error' || decodeError) {
     return (
       <div>
-        <p role="alert">Không tải được {audio ? 'âm thanh' : 'hình ảnh'}.</p>
+        <p role="alert">Không tải được hình ảnh.</p>
         <Button type="button" variant="outline" onClick={() => {
           evictProtectedMediaEntry(userKey, path);
           setDecodeError(false);
           media.retry();
-        }}>Tải lại {audio ? 'audio' : 'ảnh'}</Button>
+        }}>Tải lại ảnh</Button>
       </div>
     );
   }
-  if (!media.url) return <p role="status">Đang tải {audio ? 'âm thanh' : 'hình ảnh'}…</p>;
-  return audio
-    ? <audio ref={player} controls preload="none" src={media.url} aria-label={alt}
-        className="w-full max-w-full" onError={() => setDecodeError(true)} />
-    : <img src={media.url} alt={alt} className="max-w-full h-auto" onError={() => setDecodeError(true)} />;
+  if (!media.url) return <p role="status">Đang tải hình ảnh…</p>;
+  return <img src={media.url} alt={alt} className="mx-auto max-h-[45vh] w-full object-contain"
+    onError={() => setDecodeError(true)} />;
 }
 
 export function ExamGroupStimulus({ attemptId, group, userKey }: {
@@ -59,10 +33,13 @@ export function ExamGroupStimulus({ attemptId, group, userKey }: {
 }) {
   const [expanded, setExpanded] = useState(true);
   const documentsId = useId();
-  if (!group.documents.length) return null;
   const prefix = `/ms/v1/attempts/${encodeURIComponent(attemptId)}/groups/${encodeURIComponent(group.id)}/media`;
+  const ordered = [...group.documents].sort((a, b) => a.position - b.position);
+  const passage = ordered.filter((doc) => doc.body && !['audio', 'image', 'transcript'].includes(doc.kind.toLowerCase()));
+  const media = ordered.filter((doc) => doc.mediaId && ['audio', 'image'].includes(doc.kind.toLowerCase()));
+  if (!passage.length && !media.length) return null;
   return (
-    <Card className="min-w-0 p-3 sm:p-4 space-y-3 lg:max-h-[65vh] lg:overflow-y-auto">
+    <Card className="min-w-0 space-y-2 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-extrabold">Tài liệu nhóm câu hỏi</h2>
         <Button type="button" size="sm" variant="outline" className="lg:hidden"
@@ -70,23 +47,23 @@ export function ExamGroupStimulus({ attemptId, group, userKey }: {
           {expanded ? 'Thu gọn tài liệu' : 'Mở tài liệu'}
         </Button>
       </div>
-      <div id={documentsId} className={`${expanded ? 'block' : 'hidden'} lg:block space-y-3`}>
-        {[...group.documents].sort((a, b) => a.position - b.position).map((doc) => {
-          const kind = doc.kind.toLowerCase();
-          if (kind === 'audio' || kind === 'image') {
-            return doc.mediaId && <GroupMedia key={doc.id}
-              path={`${prefix}/${encodeURIComponent(doc.mediaId)}`}
-              audio={kind === 'audio'} alt={doc.altText || (kind === 'audio' ? 'Audio nhóm câu hỏi' : 'Ảnh của đề bài')}
-              userKey={userKey} />;
-          }
-          if (!doc.body || kind === 'transcript') return null;
-          const tabular = ['table', 'schedule', 'chart-as-text'].includes(kind);
-          return (
-            <div key={doc.id} className={`whitespace-pre-wrap break-words text-sm${tabular ? ' font-mono' : ''}`}>
-              {doc.body}
-            </div>
-          );
+      <div id={documentsId} className={`${expanded ? 'block' : 'hidden'} lg:block space-y-2`}>
+        {media.map((doc) => {
+          const path = `${prefix}/${encodeURIComponent(doc.mediaId ?? '')}`;
+          return doc.kind.toLowerCase() === 'image'
+            ? <GroupImage key={doc.id} path={path} alt={doc.altText || 'Ảnh của đề bài'} userKey={userKey} />
+            : <ExamAudioBar key={doc.id} path={path} userKey={userKey} />;
         })}
+        {!!passage.length && (
+          <div tabIndex={0} role="region" aria-label="Văn bản của nhóm câu hỏi" data-shortcut-ignore="true"
+            className="space-y-3 lg:max-h-[55vh] lg:overflow-y-auto">
+            {passage.map((doc) => (
+              <div key={doc.id} className={`whitespace-pre-wrap break-words text-sm${['table', 'schedule', 'chart-as-text'].includes(doc.kind.toLowerCase()) ? ' font-mono' : ''}`}>
+                {doc.body}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );

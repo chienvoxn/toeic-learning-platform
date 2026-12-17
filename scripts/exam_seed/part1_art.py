@@ -79,11 +79,14 @@ def office(number):
                 + desk(229, 218, 287, 94)
                 + box(445, 173, 50, 33, INK) + box(453, 179, 34, 20, BLUE)
                 + box(466, 206, 7, 11, INK)
-                + paper(252, 211, 28) + paper(256, 207, 22)
-                + person(193, 248, [(220, 227), (257, 207)], hair=True))
+                + box(251, 207, 42, 12, CREAM, 2)
+                + box(256, 202, 36, 12, "#eec772", 2)
+                + person(193, 248, [(220, 227), (257, 205)], hair=True)
+                + box(269, 204, 8, 7, BLUE, 1) + line([(280, 208), (288, 208)], width=2))
     if number == 2:
         return (box(102, 82, 158, 126, "#a9cfda") + line([(180, 84), (180, 207)])
-                + box(100, 80, 162, 79, "#ddbd86") + line([(255, 151), (278, 191)], width=2)
+                + box(100, 80, 162, 79, "#ddbd86") + line([(255, 151), (278, 191)], width=3)
+                + line([(103, 153), (258, 153)], WOOD, 4)
                 + box(367, 97, 162, 83, "#f6faf8") + chair(451, 206)
                 + person(465, 253, [(430, 225), (441, 225)], toward=-1, pose="seated")
                 + desk(365, 228, 115) + box(424, 220, 25, 8, GREEN)
@@ -101,18 +104,20 @@ def office(number):
         return (desk(426, 183, 101) + box(447, 153, 60, 29, "#8398a6")
                 + box(452, 171, 51, 7, INK) + chair(157, 213)
                 + person(178, 260, [(215, 222), (207, 226)], pose="seated", hair=True)
-                + desk(202, 233, 229, 66) + paper(273, 225, 50)
+                + desk(202, 233, 229, 66) + paper(259, 221, 68)
                 + person(376, 239, [(315, 227), (388, 237)], toward=-1, shirt=GREEN))
     if number == 5:
         stacks = "".join(chair(x + 3 * i, 230 - 8 * i, GREEN) for x in (169, 260) for i in range(3, -1, -1))
-        return (stacks + lectern(434, 210) + line([(402, 167), (402, 274)], width=5)
+        return (line([(70, 267), (505, 267)], "#9bada9", 4)
+                + stacks + lectern(434, 210) + line([(402, 167), (402, 274)], width=5)
                 + box(385, 143, 35, 26, "#e7bd77") + box(389, 270, 27, 5, INK))
     return (line([(144, 197), (144, 321)], WOOD, 10)
             + line([(486, 197), (486, 321)], WOOD, 10)
             + box(122, 181, 389, 18, "#c5956c")
-            + box(326, 303, 43, 17, "#a9adab") + circle(345, 308, 4, INK)
+            + box(325, 299, 51, 22, "#a9adab") + circle(351, 309, 6, INK)
             + case(395, 278) + line([(345, 308), (331, 320), (308, 323), (296, 314), (286, 314)], INK, 4)
-            + person(268, 300, [(298, 315), (345, 308)], pose="kneeling", shirt=GREEN))
+            + person(268, 300, [(298, 315), (343, 308)], pose="kneeling", shirt=GREEN)
+            + box(341, 304, 12, 9, BLUE, 1))
 
 
 def shelf(x, y, w):
@@ -131,8 +136,12 @@ def retail(number):
     if number == 1:
         return (shelf(332, 102, 222) + person(376, 240, [(320, 230), (286, 171)], toward=-1, shirt=GREEN)
                 + desk(222, 223, 260, 80) + carton(257, 176, 64, 47)
-                + line([(274, 200), (288, 199), (286, 171), (273, 169), (274, 200)],
+                + line([(271, 206), (292, 203), (287, 169), (268, 167), (271, 206)],
                        INK, 2, CREAM)
+                + line([(271, 175), (283, 177)], "#758c98", 2)
+                + line([(273, 181), (285, 183)], "#758c98", 2)
+                + line([(362, 191), (332, 180)], GREEN, 11)
+                + line([(332, 180), (287, 169)], SKIN, 8)
                 + person(175, 244, [(155, 243), (197, 240)], hair=True))
     if number == 2:
         trucks = ""
@@ -149,13 +158,15 @@ def retail(number):
                 + box(474, 188, 20, 9, INK)
                 + circle(323, 217, 15, "#abbec4") + circle(323, 217, 9, WOOD)
                 + circle(367, 219, 8, "#abbec4") + circle(388, 219, 8, "#abbec4")
-                + line([(305, 220), (305, 192), (341, 192), (341, 218)], "#607782", 5)
-                + box(313, 187, 15, 11, CREAM)
-                + person(232, 244, [(318, 187), (295, 219)]))
+                + line([(300, 216), (300, 187), (351, 187), (351, 215), (339, 215)], "#526f79", 6)
+                + line([(300, 216), (308, 216)], "#526f79", 6)
+                + box(316, 180, 20, 14, CREAM)
+                + person(232, 244, [(318, 185), (295, 219)]))
     if number == 4:
         return (shelf(289, 131, 255) + box(289, 243, 255, 9, WOOD)
                 + person(222, 278, [(311, 229), (273, 247)], pose="kneeling", shirt=GREEN)
-                + box(309, 217, 18, 25, "#b77d51") + box(308, 213, 20, 6, "#deb968"))
+                + box(306, 213, 25, 30, "#cb744a", 7) + box(307, 209, 23, 8, "#efd99c")
+                + box(309, 223, 19, 10, CREAM, 1))
     if number == 5:
         lockers = box(13, 0, 640, 256, "#b9d8db") + box(112, 100, 256, 209, "#517b84")
         for row in range(4):
@@ -163,8 +174,8 @@ def retail(number):
                 x, y = 122 + 48 * col, 111 + 48 * row
                 if (row, col) == (1, 3):
                     lockers += box(x, y, 44, 44, INK) + line(
-                        [(x + 41, y), (x + 62, y - 11), (x + 62, y + 35), (x + 41, y + 44),
-                         (x + 41, y)], INK, 2, GREEN)
+                        [(x + 43, y), (x + 70, y - 17), (x + 70, y + 31), (x + 43, y + 44),
+                         (x + 43, y)], INK, 3, "#ddbb71") + circle(x + 64, y + 10, 3, CREAM)
                 else:
                     lockers += door(x, y, 44, 44, "#6c969d")
         return (lockers + circle(420, 292, 23, "none") + circle(519, 292, 23, "none")
@@ -187,10 +198,11 @@ def hotel(number):
     if number == 1:
         return (person(340, 221, [(320, 197), (271, 201)], toward=-1, shirt=GREEN)
                 + desk(243, 220, 271, 81) + person(166, 239, [(211, 226), (260, 204)], hair=True)
-                + box(255, 198, 21, 9, CREAM) + case(100, 274, BLUE))
+                + box(253, 194, 29, 13, "#efc368", 2) + line([(261, 198), (274, 198)], width=2)
+                + case(100, 274, BLUE))
     if number == 2:
-        return (lectern(298, 163) + "".join(
-            chair(165 + column * 66, 206 + row * 43, GREEN)
+        return (lectern(298, 111) + "".join(
+            chair(165 + column * 66, 169 + row * 62, GREEN)
             for row in range(3) for column in range(5)))
     if number == 3:
         return (box(386, 165, 119, 61, "#8fa5ad") + line([(393, 178), (495, 178)], width=4)
@@ -199,7 +211,9 @@ def hotel(number):
                 + box(416, 207, 44, 18, BLUE, 8)
                 + person(236, 230, [(337, 211), (310, 194)], shirt="#d8e6e7")
                 + box(225, 141, 32, 15, "#f3f3e9", 6)
-                + line([(311, 194), (345, 208)], "#dbedf1", 6))
+                + line([(305, 192), (318, 197)], INK, 6)
+                + line([(316, 196), (350, 207), (339, 212), (316, 200), (316, 196)],
+                       "#5a7183", 2, "#eef6f8"))
     if number == 4:
         return (box(154, 145, 284, 127, "#91bbc8", 18)
                 + box(167, 155, 103, 56, "#638b9e", 5)
@@ -223,21 +237,33 @@ def hotel(number):
                                     pose="seated", shirt=GREEN)
             + desk(240, 226, 277, 72) + paper(277, 219, 51)
             + person(194, 247, [(263, 229), (302, 214)], hair=True)
-            + line([(300, 211), (305, 224)], INK, 3))
+            + line([(296, 208), (308, 222)], INK, 4)
+            + line([(309, 223), (318, 223), (315, 225), (324, 225)], BLUE, 2))
 
 
 SCENES = {"demo-01-office-hr": office, "demo-02-retail-logistics": retail,
           "demo-03-hotel-travel": hotel}
 
 
-def illustration(slug, ref):
+def illustration(slug, ref, revision=1):
     number = int(ref.removeprefix("p1-g").removesuffix("-image.png"))
     if number not in range(1, 7):
         raise ValueError(f"Unknown Part 1 illustration: {ref}")
     scene = SCENES[slug](number)
     floor = "".join(line([(300 + n * 22, 256), (300 + n * 91, 400)], "#bac7c6", 1)
                     for n in range(-4, 5))
-    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 600 400">'
+    # Keep hands, feet and context in frame while giving the action more space.
+    framing = {
+        "demo-01-office-hr": [(108, 80, 459), (86, 45, 458), (58, 55, 504),
+                              (102, 63, 444), (118, 58, 408), (96, 78, 444)],
+        "demo-02-retail-logistics": [(109, 55, 456), (112, 38, 444), (145, 76, 408),
+                                     (137, 59, 432), (96, 55, 456), (104, 74, 474)],
+        "demo-03-hotel-travel": [(85, 58, 462), (120, 64, 438), (170, 77, 396),
+                                (128, 55, 456), (163, 64, 408), (136, 68, 408)],
+    }
+    x, y, width = framing[slug][number - 1] if revision > 1 else (0, 0, 600)
+    view = f"{x} {y} {width} {width * 2 / 3:g}"
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="{view}">'
             '<rect width="600" height="400" fill="#e8e4d9"/>'
             '<polygon points="0,0 54,0 54,255 0,284" fill="#c5d3d1"/>'
             '<polygon points="600,0 555,0 555,255 600,284" fill="#cad8d6"/>'

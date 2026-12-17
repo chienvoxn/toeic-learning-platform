@@ -52,9 +52,23 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def prepare_manifest(manifest, assets_root):
-    manifest = deepcopy(manifest)
+def asset_directory(assets_root, manifest, revision=None):
     directory = assets_root / manifest["slug"]
+    if revision is not None:
+        if revision < manifest["revision"]:
+            raise ValueError("Revision cannot be older than the source manifest")
+        if revision != manifest["revision"]:
+            directory /= f"r{revision}"
+    if not directory.resolve().is_relative_to(assets_root.resolve()):
+        raise ValueError("Demo directory must stay inside the assets root")
+    return directory
+
+
+def prepare_manifest(manifest, assets_root, revision=None):
+    directory = asset_directory(assets_root, manifest, revision)
+    manifest = deepcopy(manifest)
+    if revision is not None:
+        manifest["revision"] = revision
     index = read_json(directory / "assets.json")["assets"]
     entries = {entry["assetRef"]: entry for entry in index}
     if len(entries) != len(index):
@@ -208,6 +222,7 @@ def main():
     parser.add_argument("--assets-dir", required=True, type=Path)
     parser.add_argument("--gateway", default="http://127.0.0.1:18088")
     parser.add_argument("--only")
+    parser.add_argument("--revision", type=int)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--resolve-only", action="store_true",
@@ -218,11 +233,10 @@ def main():
         assets_root = args.assets_dir.resolve()
         if assets_root.is_relative_to(ROOT):
             raise ValueError("--assets-dir must be outside the repository")
-        bundles = [prepare_manifest(manifest, assets_root) for manifest in manifests(args.only)]
-        for manifest, _ in bundles:
-            directory = assets_root / manifest["slug"]
-            if not directory.resolve().is_relative_to(assets_root):
-                raise ValueError("Demo directory must stay inside --assets-dir")
+        sources = list(manifests(args.only))
+        bundles = [prepare_manifest(manifest, assets_root, args.revision) for manifest in sources]
+        for source, (manifest, _) in zip(sources, bundles, strict=True):
+            directory = asset_directory(assets_root, source, args.revision)
             print(f"Resolved manifest: {write_resolved(manifest, directory)}")
         if args.resolve_only:
             return 0
