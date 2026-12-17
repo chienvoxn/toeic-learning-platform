@@ -277,7 +277,18 @@ describe('VG-UI5 Tap-to-Lookup & Save-to-Flashcards', () => {
 
   it('calls web <video> element pause() when externalPauseSeq increments on web and does not auto-play on close', () => {
     const originalOs = Platform.OS;
+    const win = globalThis.window as unknown as Record<string, unknown> | undefined;
+    const origAdd = win?.addEventListener;
+    const origRemove = win?.removeEventListener;
     Platform.OS = 'web';
+    if (win) {
+      if (typeof win.addEventListener !== 'function') {
+        win.addEventListener = jest.fn();
+      }
+      if (typeof win.removeEventListener !== 'function') {
+        win.removeEventListener = jest.fn();
+      }
+    }
     try {
       const pauseMock = jest.fn();
       const playMock = jest.fn();
@@ -302,13 +313,14 @@ describe('VG-UI5 Tap-to-Lookup & Save-to-Flashcards', () => {
         );
       }
 
-      const { UNSAFE_getByType } = render(<WebVideoHarness />);
-      const videoEl = UNSAFE_getByType('video' as unknown as React.ComponentType<unknown>);
-      if (typeof videoEl.props.ref === 'function') {
-        videoEl.props.ref({ pause: pauseMock, play: playMock, paused: false });
-      } else if (videoEl.props.ref) {
-        videoEl.props.ref.current = { pause: pauseMock, play: playMock, paused: false };
-      }
+      render(<WebVideoHarness />, {
+        createNodeMock: (element: { type: unknown }) => {
+          if (element.type === 'video') {
+            return { pause: pauseMock, play: playMock, paused: false };
+          }
+          return null;
+        },
+      } as Parameters<typeof render>[1]);
 
       fireEvent.press(screen.getByLabelText('Tra từ: schedule'), {
         stopPropagation: jest.fn(),
@@ -318,6 +330,10 @@ describe('VG-UI5 Tap-to-Lookup & Save-to-Flashcards', () => {
       expect(playMock).not.toHaveBeenCalled();
     } finally {
       Platform.OS = originalOs;
+      if (win) {
+        win.addEventListener = origAdd;
+        win.removeEventListener = origRemove;
+      }
     }
   });
 });
