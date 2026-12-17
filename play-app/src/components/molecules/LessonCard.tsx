@@ -3,6 +3,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Badge, Icon, LipSurface, Text } from '@/components/atoms';
 import { borderWidths, colors, radii, spacing } from '@/theme';
 
+const LEVEL_LABELS: Record<string, string> = {
+  BEGINNER: 'Cơ bản',
+  INTERMEDIATE: 'Trung cấp',
+  ADVANCED: 'Nâng cao',
+};
+
 export interface LessonCardProps {
   id: string;
   title: string;
@@ -25,7 +31,8 @@ export function LessonCard({
   onPress,
 }: LessonCardProps) {
   const sourceLabel = sourceType === 'YOUTUBE' ? 'YouTube' : 'Video MP4';
-  const a11yLabel = `${title}, nguồn ${sourceLabel}${level ? `, trình độ ${level}` : ''}`;
+  const levelLabel = level ? LEVEL_LABELS[level] ?? level : null;
+  const a11yLabel = `${title}, nguồn ${sourceLabel}${levelLabel ? `, trình độ ${levelLabel}` : ''}`;
 
   return (
     <LipSurface testID={`lesson-card-${id}`}>
@@ -61,7 +68,7 @@ export function LessonCard({
 
         <View style={styles.badges}>
           <Badge label={sourceLabel} tone={sourceType === 'YOUTUBE' ? 'warning' : 'primary'} />
-          {level ? <Badge label={level} tone="reward" /> : null}
+          {levelLabel ? <Badge label={levelLabel} tone="reward" /> : null}
           {topic ? <Badge label={topic} tone="neutral" /> : null}
           {hasTranscript ? <Badge label="Transcript" tone="success" /> : null}
           {hasExercises ? <Badge label="Bài tập +XP" tone="reward" /> : null}

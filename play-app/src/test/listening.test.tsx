@@ -6,7 +6,7 @@ import {
   resolveStreamUrl,
   startLessonPlayback,
 } from '@/api/listeningApi';
-import { ScoreSummary } from '@/components/molecules';
+import { LessonCard, ScoreSummary } from '@/components/molecules';
 import { LessonList, VideoPlayerPanel } from '@/components/organisms';
 import ListeningLessonScreen from '../../app/listening/[lessonId]';
 
@@ -62,6 +62,22 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('VG-G5 Listening', () => {
+  const levels = [
+    ['BEGINNER', 'Cơ bản'],
+    ['INTERMEDIATE', 'Trung cấp'],
+    ['ADVANCED', 'Nâng cao'],
+  ] as const;
+
+  for (const [level, label] of levels) {
+    it(`localizes the ${level} lesson level in the badge and accessible name`, () => {
+      const { getByRole, getByText } = render(
+        <LessonCard id="sample" title="Bài nghe mẫu" sourceType="YOUTUBE" level={level} onPress={jest.fn()} />,
+      );
+
+      expect(getByText(label)).toBeTruthy();
+      expect(getByRole('button', { name: `Bài nghe mẫu, nguồn YouTube, trình độ ${label}` })).toBeTruthy();
+    });
+  }
 
   it('renders LessonList loading, error, empty, and items states', () => {
     const onRetry = jest.fn();
