@@ -2,6 +2,7 @@ package com.toeic.vocabulary.entrypoints;
 
 import com.toeic.vocabulary.adapters.security.IdentityClient;
 import com.toeic.vocabulary.adapters.security.TokenService;
+import com.toeic.vocabulary.core.CardManagementService;
 import com.toeic.vocabulary.core.DeckManagementService;
 import com.toeic.vocabulary.core.DeckManagementService.LifecycleAction;
 import com.toeic.vocabulary.core.DeckStatus;
@@ -25,12 +26,14 @@ public class VocabularyController {
     private final VocabularyApplicationService applicationService;
     private final IdentityClient identityClient;
     private final DeckManagementService deckManagement;
+    private final CardManagementService cardManagement;
 
     public VocabularyController(VocabularyApplicationService applicationService, IdentityClient identityClient,
-                                DeckManagementService deckManagement) {
+                                DeckManagementService deckManagement, CardManagementService cardManagement) {
         this.applicationService = applicationService;
         this.identityClient = identityClient;
         this.deckManagement = deckManagement;
+        this.cardManagement = cardManagement;
     }
 
     @GetMapping("/lookup")
@@ -68,9 +71,12 @@ public class VocabularyController {
     @GetMapping("/decks/{deckId}")
     public ResponseEntity<VocabularyViews.DeckDetailView> getDeckDetail(
             @PathVariable UUID deckId,
+            @RequestParam(required = false, defaultValue = "false") boolean includeDeleted,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
-        return withVersion(applicationService.getDeckDetail(actor, deckId));
+        return withVersion(includeDeleted
+                ? applicationService.getDeckDetail(actor, deckId, true)
+                : applicationService.getDeckDetail(actor, deckId));
     }
 
     @PostMapping("/decks")
@@ -123,6 +129,52 @@ public class VocabularyController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
         deckManagement.transition(identityClient.requireStudyActor(authHeader), deckId, match, LifecycleAction.DELETE, null);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/decks/{deckId}/cards")
+    public ResponseEntity<VocabularyViews.FlashcardDetailView> createCard(
+            @PathVariable UUID deckId,
+            @RequestBody VocabularyViews.CardInput request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        var response = cardManagement.createCard(identityClient.requireStudyActor(authHeader), deckId, request);
+        return ResponseEntity.status(201).body(response);
+    }
+
+    @PatchMapping("/decks/{deckId}/cards/{cardId}")
+    public ResponseEntity<VocabularyViews.FlashcardDetailView> editCard(
+            @PathVariable UUID deckId,
+            @PathVariable UUID cardId,
+            @RequestBody VocabularyViews.CardInput request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String match,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        var response = cardManagement.editCard(identityClient.requireStudyActor(authHeader), deckId, cardId, match, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/decks/{deckId}/cards/{cardId}")
+    public ResponseEntity<Void> deleteCard(
+            @PathVariable UUID deckId,
+            @PathVariable UUID cardId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        cardManagement.deleteCard(identityClient.requireStudyActor(authHeader), deckId, cardId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/decks/{deckId}/cards/{cardId}/restore")
+    public ResponseEntity<VocabularyViews.FlashcardDetailView> restoreCard(
+            @PathVariable UUID deckId,
+            @PathVariable UUID cardId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        var response = cardManagement.restoreCard(identityClient.requireStudyActor(authHeader), deckId, cardId);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/decks/{deckId}/cards/order")
+    public List<VocabularyViews.FlashcardDetailView> reorderCards(
+            @PathVariable UUID deckId,
+            @RequestBody VocabularyViews.ReorderCardsRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        return cardManagement.reorderCards(identityClient.requireStudyActor(authHeader), deckId, request);
     }
 
     private static String etag(VocabularyViews.DeckDetailView response) {

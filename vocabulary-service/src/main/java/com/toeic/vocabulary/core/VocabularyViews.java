@@ -77,6 +77,21 @@ public final class VocabularyViews {
             Long version
     ) {}
 
+    public record CardInput(
+            String englishWord,
+            String ipa,
+            String partOfSpeech,
+            String vietnameseMeaning,
+            String exampleSentenceEn,
+            String exampleSentenceVi,
+            String toeicTip,
+            Integer position
+    ) {}
+
+    public record ReorderCardsRequest(
+            List<UUID> orderedCardIds
+    ) {}
+
     public record IntervalPreviewView(
             String humanLabel,
             long intervalDurationSeconds

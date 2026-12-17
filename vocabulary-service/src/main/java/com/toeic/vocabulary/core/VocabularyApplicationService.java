@@ -134,6 +134,10 @@ public class VocabularyApplicationService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VocabularyViews.DeckDetailView getDeckDetail(Actor actor, UUID deckId) {
+        return getDeckDetail(actor, deckId, false);
+    }
+
+    public VocabularyViews.DeckDetailView getDeckDetail(Actor actor, UUID deckId, boolean includeDeleted) {
         UUID learnerId = actor.userId();
         if (actor.hasRole("LEARNER") && isSavedDeck(learnerId, deckId)) {
             return getSavedDeckDetail(learnerId, deckId);
@@ -149,7 +153,12 @@ public class VocabularyApplicationService {
         if (deck.getStatus() == DeckStatus.REMOVED && !moderation) {
             return removedDeckDetail(learnerId, deck);
         }
-        return deckDetail(learnerId, deck);
+        boolean canIncludeDeleted = includeDeleted && (learnerId.equals(deck.getOwnerId())
+                || (actor.hasRole("ADMIN") && deck.getOwnerId() == null));
+        List<Flashcard> cards = canIncludeDeleted
+                ? flashcardStore.findAllByDeckIdOrderByPosition(deck.getDeckId())
+                : flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId());
+        return buildDeckDetail(learnerId, deck, cards, false);
     }
 
     VocabularyViews.DeckSummaryView deckSummary(UUID learnerId, Deck deck) {
@@ -446,6 +455,9 @@ public class VocabularyApplicationService {
 
         Flashcard flashcard = flashcardStore.findById(request.cardId())
                 .orElseThrow(() -> new CardNotFoundException("Card not found: " + request.cardId()));
+        if (flashcard.getDeletedAt() != null) {
+            throw deckUnavailable();
+        }
         Deck studyDeck = deckStore.lockForStudy(learnerId, request.cardId()).orElseThrow(VocabularyApplicationService::deckUnavailable);
         try {
             checkStudyAccess(learnerId, studyDeck);
