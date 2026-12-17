@@ -1,0 +1,4044 @@
+{
+  "manifestVersion": 1,
+  "slug": "demo-02-retail-logistics",
+  "title": "TOEIC Demo 02 — Retail and Logistics",
+  "tier": "FREE",
+  "revision": 1,
+  "theme": "Retail, warehousing and logistics, customer service, manufacturing, complaints and returns",
+  "sections": [
+    {
+      "part": 1,
+      "groups": [
+        {
+          "groupKey": "p1-g01",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g01-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "At a returns counter, a clerk is peeling a long receipt off a cardboard carton; a customer waits with empty hands. Shelves behind them are full.",
+              "altText": "Two people at a store counter.",
+              "assetRef": "p1-g01-image.png"
+            },
+            {
+              "docKey": "p1-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A clerk is removing a receipt from a carton.\nM1: (B) A customer is carrying two cartons.\nM1: (C) Some shelves are being emptied.\nM1: (D) A price sign is being hung above a doorway.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 1,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "A",
+              "explanation": "Nhân viên đang bóc biên lai khỏi thùng. Khách không cầm thùng, và các kệ vẫn đầy."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g02",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g02-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Three empty hand trucks stand in a row against a loading bay wall; the bay door is shut and no one is present.",
+              "altText": "Equipment in a loading area.",
+              "assetRef": "p1-g02-image.png"
+            },
+            {
+              "docKey": "p1-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A loading door is being raised.\nM1: (B) Some hand trucks are lined up against a wall.\nM1: (C) Some boxes are stacked on a cart.\nM1: (D) A driver is walking down a ramp.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 2,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Ba xe đẩy xếp thành hàng sát tường. Cửa đã đóng và khu vực không có người."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g03",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g03-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "A technician holds a caliper around the rim of a metal ring at a workbench. Spare rings lie flat beside a closed toolbox.",
+              "altText": "A person at a workbench.",
+              "assetRef": "p1-g03-image.png"
+            },
+            {
+              "docKey": "p1-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A technician is measuring a metal part.\nM1: (B) A toolbox is being carried across the room.\nM1: (C) Some rings are hanging above a bench.\nM1: (D) A technician is wiping the work surface.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 3,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "A",
+              "explanation": "Thước kẹp áp vào vành kim loại cho thấy người thợ đang đo chi tiết."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g04",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g04-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "A supermarket employee kneels beside a bottom shelf and slides a jar onto it. The aisle is otherwise empty.",
+              "altText": "A worker in a supermarket aisle.",
+              "assetRef": "p1-g04-image.png"
+            },
+            {
+              "docKey": "p1-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A shopper is pushing a cart.\nM1: (B) A worker is placing a jar on a shelf.\nM1: (C) A worker is adjusting an overhead light.\nM1: (D) Some jars are being taken out of a basket.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 4,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Nhân viên đang đưa lọ lên kệ dưới cùng. Trong lối đi không có khách hay giỏ đựng hàng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g05",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g05-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "An outdoor parcel locker with a single open compartment. All other compartments are closed; a bicycle rests nearby and no parcels are visible.",
+              "altText": "A parcel collection point.",
+              "assetRef": "p1-g05-image.png"
+            },
+            {
+              "docKey": "p1-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A bicycle is being loaded onto a truck.\nM1: (B) Packages are piled beside the locker.\nM1: (C) One of the locker doors is open.\nM1: (D) All the compartments are closed.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 5,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "C",
+              "explanation": "Một ngăn tủ đang mở. Các ngăn khác đóng và không có kiện hàng nào cạnh tủ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g06",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g06-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Two warehouse workers stretch clear film around a stack of cartons on a wooden pallet. A parked forklift is empty.",
+              "altText": "A warehouse staging area.",
+              "assetRef": "p1-g06-image.png"
+            },
+            {
+              "docKey": "p1-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: (A) A forklift is carrying a stack of cartons.\nM1: (B) Two workers are unloading a truck.\nM1: (C) A pallet has been propped against a wall.\nM1: (D) Some cartons are being wrapped in plastic.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 6,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "D",
+              "explanation": "Hai nhân viên đang quấn màng nhựa quanh chồng thùng. Xe nâng đang đỗ và không chở hàng."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groups": [
+        {
+          "groupKey": "p2-g01",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Who approved the replacement shipment?\nM1: (A) The service supervisor did.\nM1: (B) At the dispatch desk.\nM1: (C) It should arrive tomorrow.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 7,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Câu hỏi Who cần xác định người duyệt, ở đây là trưởng bộ phận dịch vụ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g02",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Where should I leave this damaged scanner?\nM1: (A) On the repair shelf behind you.\nM1: (B) Because it stopped charging.\nM1: (C) I checked the battery twice.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 8,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Vị trí cần tìm là kệ sửa chữa phía sau người nghe."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g03",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: When will the fitting rooms reopen?\nM1: (A) There are four of them.\nM1: (B) Right next to the shoe department.\nM1: (C) As soon as the cleaners finish.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 9,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Thời điểm được nêu qua điều kiện đội vệ sinh làm xong."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g04",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Why was the northbound truck delayed?\nM1: (A) At the north gate.\nM1: (B) The driver has the route sheet.\nM1: (C) Its rear lights needed repairs.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 10,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Việc sửa đèn sau giải thích nguyên nhân giao xe trễ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g05",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: What did the supplier send instead of lids?\nM1: (A) Through the side entrance.\nM1: (B) A case of mixing bowls.\nM1: (C) The lids are on the top shelf.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 11,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Người nói cần biết mặt hàng nhận nhầm, là thùng bát trộn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g06",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: How do I print another copy of the receipt?\nM1: (A) Two copies came with the order.\nM1: (B) Select Reprint on the sales screen.\nM1: (C) Yes, the ink is almost gone.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 12,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Lệnh Reprint chỉ cách in lại biên lai."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g07",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Do you carry these gloves in medium?\nM1: (A) The carrier dropped them off.\nM1: (B) The label is printed in blue.\nM1: (C) Let me check the stockroom.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 13,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Việc kiểm tra kho là phản hồi phù hợp khi chưa biết còn cỡ M hay không."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g08",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Would you rather collect the order or have it shipped?\nM1: (A) It was packaged this morning.\nM1: (B) Collection would be quicker for me.\nM1: (C) The clerk took my order.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 14,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Người trả lời chọn đến lấy hàng vì nhanh hơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g09",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Could you hold the line while I look up your claim?\nM1: (A) Of course, I'll wait.\nM1: (B) No, the cables aren't long enough.\nM1: (C) It's in the bottom drawer.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 15,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Hold the line là chờ trên điện thoại, nên lời đồng ý chờ phù hợp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g10",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The packing machine is making that noise again.\nM1: (A) Those boxes are already packed.\nM1: (B) The break room is much quieter.\nM1: (C) I'll ask maintenance to take a look.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 16,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Gọi bảo trì là phản ứng phù hợp khi máy lại phát tiếng bất thường."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g11",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g11-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We still need your signature, don't we?\nM1: (A) The sign is by the register.\nM1: (B) I took the forms upstairs.\nM1: (C) Yes, let me sign now.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g11-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 17,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Câu hỏi đuôi xác nhận còn thiếu chữ ký và người nói đồng ý ký ngay."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g12",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g12-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Which register handles exchanges after six?\nM1: (A) The one beside the exit.\nM1: (B) The exchange took ten minutes.\nM1: (C) She works five evenings a week.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 18,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Người đáp chỉ rõ quầy gần cửa ra."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g13",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g13-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: How long is the warranty on this lamp?\nM1: (A) The cord is about two meters long.\nM1: (B) Two years from the date of purchase.\nM1: (C) I'll turn it off before I go.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g13-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 19,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Câu hỏi nói về thời hạn bảo hành, tính từ ngày mua."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g14",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g14-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Has the courier taken the samples yet?\nM1: (A) They're still on my desk.\nM1: (B) Only the safety technician did.\nM1: (C) That courier covers three districts.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g14-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 20,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Mẫu vẫn trên bàn nên có thể hiểu người giao nhận chưa lấy."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g15",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g15-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: What if we move the end-of-season display closer to the entrance?\nM1: (A) The season ends next Friday.\nM1: (B) Let's try it before the store opens.\nM1: (C) The door was installed last year.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g15-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 21,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Câu hỏi đưa ra đề xuất, và người đáp đồng ý thử trước giờ mở cửa."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g16",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g16-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Didn't Priya order more tape yesterday?\nM1: (A) The tape dispenser is over there.\nM1: (B) She ordered labels, actually.\nM1: (C) I wrapped it before lunch.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g16-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 22,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Người đáp đính chính mặt hàng Priya đã đặt."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g17",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g17-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Who can show me how to use the label maker?\nM1: (A) The evening shift lead can.\nM1: (B) They use waterproof ink.\nM1: (C) The calibration takes five minutes.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g17-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 23,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Trưởng ca tối là người có thể hướng dẫn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g18",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g18-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The total on this invoice looks high.\nM1: (A) The receipt tray is full.\nM1: (B) Let's compare it with the quote.\nM1: (C) The shelf is too high for me.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g18-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 24,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Đối chiếu báo giá giúp làm rõ vì sao tổng tiền có vẻ cao."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g19",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g19-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Are we unloading at dock four or dock seven?\nM1: (A) The truck weighs seven tons.\nM1: (B) The dock doors were repainted.\nM1: (C) Seven, since four is occupied.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g19-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 25,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Câu trả lời chọn cửa số bảy và giải thích cửa bốn đang bận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g20",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g20-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Where can I find the dimensions for the new inserts?\nM1: (A) They're made from recycled paper.\nM1: (B) On page two of the technical drawing.\nM1: (C) The new ones should fit snugly.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g20-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 26,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Bản vẽ kỹ thuật trang hai là nơi tra kích thước."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g21",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g21-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: How come the refund hasn't appeared on my card?\nM1: (A) Your bank may still be processing it.\nM1: (B) The card goes in with the chip up.\nM1: (C) I bought the jacket in person.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g21-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 27,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Thời gian xử lý của ngân hàng có thể giải thích khoản hoàn tiền chưa hiện."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g22",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g22-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: When should I call the customer back?\nM1: (A) At the number printed on the box.\nM1: (B) She called to ask about the repair.\nM1: (C) After the workshop confirms the repair date.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g22-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 28,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Người đáp nêu thời điểm gọi lại, sau khi xưởng xác nhận lịch."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g23",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g23-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Why don't we use the smaller boxes for these orders?\nM1: (A) Good idea. We'll save some space.\nM1: (B) Because the new store is smaller.\nM1: (C) They deliver three times a week.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g23-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 29,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Why don't we ở đây là lời đề xuất, được đáp lại bằng sự đồng ý."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g24",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g24-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Can this item go back on the sales floor?\nM1: (A) The floor was swept an hour ago.\nM1: (B) I can check the sales figures.\nM1: (C) Only if the seal is intact.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g24-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 30,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Tình trạng niêm phong quyết định có thể bày bán lại hay không."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g25",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g25-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Should I file the claim now or wait until we get the photos?\nM1: (A) The form requires a photo attachment.\nM1: (B) The new cabinet has two drawers.\nM1: (C) I emailed the claim number yesterday.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p2-g25-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 31,
+              "prompt": "Choose the best response.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Biểu mẫu cần ảnh đính kèm, ngụ ý nên đợi ảnh rồi nộp."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groups": [
+        {
+          "groupKey": "p3-g01",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I bought this lamp here on Monday, and the switch already sticks.\nM1: Do you have the receipt or the card you paid with?\nW1: I have the receipt on my phone. Can I get the same lamp in brass?\nM1: Yes. The one on display is brass, and there's a sealed one in the stockroom.\nW1: I'd prefer the sealed one. This was meant to be a gift.\nM1: I'll have someone bring it up while I process the exchange.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 32,
+              "prompt": "What problem does the customer report?",
+              "choices": {
+                "A": "A switch is sticking.",
+                "B": "A receipt is missing.",
+                "C": "A lamp is the wrong voltage.",
+                "D": "A gift box is torn."
+              },
+              "correct": "A",
+              "explanation": "Công tắc đèn bị kẹt ngay sau khi mua."
+            },
+            {
+              "examPosition": 33,
+              "prompt": "What does the customer request?",
+              "choices": {
+                "A": "A refund to a different card",
+                "B": "A brass lamp in sealed packaging",
+                "C": "A replacement switch",
+                "D": "A display model at a discount"
+              },
+              "correct": "B",
+              "explanation": "Khách chọn mẫu bằng đồng thau còn nguyên hộp."
+            },
+            {
+              "examPosition": 34,
+              "prompt": "What will the man do while the lamp is being brought out?",
+              "choices": {
+                "A": "Check a sale price",
+                "B": "Process an exchange",
+                "C": "Wrap the display lamp",
+                "D": "Print a gift receipt"
+              },
+              "correct": "B",
+              "explanation": "Nhân viên sẽ xử lý đổi hàng trong lúc chờ lấy đèn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g02",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The cartons for Dovren Market have arrived, but the driver came early.\nM1: We could handle him at eight, but his trailer needs the raised dock.\nW1: Which raised dock is free before nine? He has another stop at nine fifteen.\nM1: The schedule on the wall should tell us which one to use.\nW1: I'll take him there and ask him to wait for the dock light.\nM1: Thanks. I'll get a pallet jack ready.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g02-audio.mp3"
+            },
+            {
+              "docKey": "p3-g02-schedule",
+              "kind": "schedule",
+              "body": "Dock | Type | Availability\n1 | Ground level | 8:00 AM\n2 | Raised | 9:30 AM\n3 | Raised | 8:30 AM\n4 | Ground level | 8:45 AM",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 35,
+              "prompt": "Why are the speakers changing their plans?",
+              "choices": {
+                "A": "A pallet jack broke down.",
+                "B": "A store canceled an order.",
+                "C": "A driver arrived early.",
+                "D": "A dock light failed."
+              },
+              "correct": "C",
+              "explanation": "Tài xế đến sớm hơn dự kiến."
+            },
+            {
+              "examPosition": 36,
+              "prompt": "Look at the schedule. Which dock will the woman use?",
+              "choices": {
+                "A": "Dock 1",
+                "B": "Dock 2",
+                "C": "Dock 3",
+                "D": "Dock 4"
+              },
+              "correct": "C",
+              "explanation": "Cửa 3 là cửa nâng duy nhất trống trước chín giờ."
+            },
+            {
+              "examPosition": 37,
+              "prompt": "What will the man prepare?",
+              "choices": {
+                "A": "A pallet jack",
+                "B": "A route map",
+                "C": "A delivery receipt",
+                "D": "A safety vest"
+              },
+              "correct": "A",
+              "explanation": "Người nam nói sẽ chuẩn bị xe nâng tay."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g03",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We've had three calls about the tracking page today.\nM1: Are customers seeing the same error?\nW1: Yes. It says a label has been created even after delivery.\nM1: Then I'd keep the old tracking link handy.\nW1: You mean the one on the carrier's own site?\nM1: Exactly. It lists actual delivery scans. I'll report the issue with our page.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 38,
+              "prompt": "What are customers calling about?",
+              "choices": {
+                "A": "A repeated delivery fee",
+                "B": "An unreadable shipping label",
+                "C": "An incorrect shipment status",
+                "D": "A missing delivery address"
+              },
+              "correct": "C",
+              "explanation": "Trang theo dõi vẫn báo mới tạo nhãn dù hàng đã giao."
+            },
+            {
+              "examPosition": 39,
+              "prompt": "What does the man imply when he says, “I'd keep the old tracking link handy”?",
+              "choices": {
+                "A": "The carrier is about to change its fees.",
+                "B": "The old link must be deleted immediately.",
+                "C": "The woman should use another page for accurate updates.",
+                "D": "The tracking numbers need to be printed."
+              },
+              "correct": "C",
+              "explanation": "Trang của hãng vận chuyển có dữ liệu quét giao hàng thực tế."
+            },
+            {
+              "examPosition": 40,
+              "prompt": "What does the man offer to do?",
+              "choices": {
+                "A": "Deliver a package",
+                "B": "Answer the next three calls",
+                "C": "Report a website issue",
+                "D": "Send new labels to customers"
+              },
+              "correct": "C",
+              "explanation": "Người nam sẽ báo sự cố trên trang của công ty."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g04",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The last batch of bottle caps passed inspection, but we're almost out of blue resin.\nM1: Can we run the white caps next? The tooling is already installed.\nW1: We could, but the white resin needs two hours in the dryer first.\nM1: I'll ask Lina to load the dryer before she goes to lunch.\nW1: Good. We'll finish the blue batch before changing colors.\nM1: I'll also tell the team to set aside the first white samples for inspection.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 41,
+              "prompt": "What does the factory produce in this conversation?",
+              "choices": {
+                "A": "Paper labels",
+                "B": "Bottle caps",
+                "C": "Glass jars",
+                "D": "Packing trays"
+              },
+              "correct": "B",
+              "explanation": "Hai người trao đổi về các lô nắp chai."
+            },
+            {
+              "examPosition": 42,
+              "prompt": "What must happen before production switches to white?",
+              "choices": {
+                "A": "A different tool must be installed.",
+                "B": "The white resin must be dried.",
+                "C": "The blue caps must be delivered.",
+                "D": "A new operator must be trained."
+              },
+              "correct": "B",
+              "explanation": "Nhựa trắng cần sấy hai giờ trước khi sử dụng."
+            },
+            {
+              "examPosition": 43,
+              "prompt": "What does the man ask the team to do with the first white samples?",
+              "choices": {
+                "A": "Send them to the customer",
+                "B": "Mix them with blue samples",
+                "C": "Set them aside for inspection",
+                "D": "Store them in the dryer"
+              },
+              "correct": "C",
+              "explanation": "Các mẫu đầu tiên được giữ riêng để kiểm tra."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g05",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I'm setting up the weekend sale, but the window display only has room for one product line.\nM1: Let's feature the item with the largest discount. It's in the promotion sheet.\nW1: Do we have enough stock to promote it?\nM1: Yes, a second case came in this morning.\nW1: Great. I'll put the sign in the window before opening.\nM1: I'll take the remaining units out to the main aisle.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g05-audio.mp3"
+            },
+            {
+              "docKey": "p3-g05-table",
+              "kind": "table",
+              "body": "Product | Discount\nLunch bags | 20%\nKitchen timers | 15%\nDesk organizers | 35%\nTravel mugs | 25%",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 44,
+              "prompt": "What is the woman preparing?",
+              "choices": {
+                "A": "A weekend promotion",
+                "B": "A product recall",
+                "C": "A supplier meeting",
+                "D": "An inventory audit"
+              },
+              "correct": "A",
+              "explanation": "Người nữ đang chuẩn bị chương trình giảm giá cuối tuần."
+            },
+            {
+              "examPosition": 45,
+              "prompt": "Look at the table. Which product will be shown in the window?",
+              "choices": {
+                "A": "Lunch bags",
+                "B": "Travel mugs",
+                "C": "Kitchen timers",
+                "D": "Desk organizers"
+              },
+              "correct": "D",
+              "explanation": "Khay sắp xếp bàn có mức giảm cao nhất, 35%."
+            },
+            {
+              "examPosition": 46,
+              "prompt": "What will the man move to the main aisle?",
+              "choices": {
+                "A": "A display sign",
+                "B": "A spare register",
+                "C": "Empty cases",
+                "D": "Additional merchandise"
+              },
+              "correct": "D",
+              "explanation": "Người nam sẽ đưa số sản phẩm còn lại ra lối đi chính."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g06",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I'm calling about the toaster I returned last week. The credit is less than I expected.\nM1: May I have the return number from your confirmation?\nW1: It's R-402. There should be two toasters on it.\nM1: I see both here. One reached our depot on Tuesday, but the second parcel just arrived this morning.\nW1: So the rest of the credit is still coming?\nM1: Yes. I'll email you once the second toaster has been checked in.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 47,
+              "prompt": "Why is the woman calling?",
+              "choices": {
+                "A": "To change a collection address",
+                "B": "To request a return label",
+                "C": "To order a second toaster",
+                "D": "To ask about a partial refund"
+              },
+              "correct": "D",
+              "explanation": "Khách gọi vì mới nhận một phần tiền hoàn."
+            },
+            {
+              "examPosition": 48,
+              "prompt": "What explains the difference in the refund?",
+              "choices": {
+                "A": "One item was bought on sale.",
+                "B": "A repair charge was added.",
+                "C": "A refund was sent to another card.",
+                "D": "The returned items arrived separately."
+              },
+              "correct": "D",
+              "explanation": "Hai máy nướng đến kho vào hai thời điểm khác nhau."
+            },
+            {
+              "examPosition": 49,
+              "prompt": "When will the man email the customer?",
+              "choices": {
+                "A": "When a courier is assigned",
+                "B": "After both toasters are repaired",
+                "C": "When a new confirmation number is issued",
+                "D": "After the second item is checked in"
+              },
+              "correct": "D",
+              "explanation": "Email sẽ được gửi sau khi kho ghi nhận máy thứ hai."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g07",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The afternoon pick list is longer than usual. Could someone from receiving help until three?\nM1: I can send Felix, but he hasn't used the handheld scanner before.\nW1: That's fine. He can sort the orders by route while I do the scanning.\nM1: Which station should he report to?\nW1: The sorting bench beside the cold room. I'll meet him there.\nM1: I'll send him after he signs off on the morning delivery.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 50,
+              "prompt": "What does the woman need?",
+              "choices": {
+                "A": "More scanners for receiving",
+                "B": "A technician for the cold room",
+                "C": "A shorter delivery route",
+                "D": "Extra help with afternoon orders"
+              },
+              "correct": "D",
+              "explanation": "Danh sách lấy hàng dài hơn thường lệ nên cô cần thêm người hỗ trợ."
+            },
+            {
+              "examPosition": 51,
+              "prompt": "Why will Felix sort orders instead of scanning them?",
+              "choices": {
+                "A": "He has no experience with the scanner.",
+                "B": "His scanner is being repaired.",
+                "C": "He is assigned to the cold room.",
+                "D": "His delivery route changed."
+              },
+              "correct": "A",
+              "explanation": "Felix chưa sử dụng máy quét cầm tay."
+            },
+            {
+              "examPosition": 52,
+              "prompt": "What will Felix finish before going to the sorting bench?",
+              "choices": {
+                "A": "Charge a scanner",
+                "B": "Print a new pick list",
+                "C": "Sign off on a delivery",
+                "D": "Count orders by route"
+              },
+              "correct": "C",
+              "explanation": "Felix phải xác nhận lô hàng buổi sáng trước."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g08",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We promised Varnel Home the replacement filters by three on Thursday afternoon.\nM1: The economy option is cheap, but it won't make that deadline.\nW1: Use the cheapest service that arrives in time. The carton will be ready Wednesday at ten.\nM1: I'll book the pickup now. Should I invoice the store for the extra freight?\nW1: No, the wrong filters were our mistake.\nM1: Understood. I'll charge the shipment to our service budget.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g08-audio.mp3"
+            },
+            {
+              "docKey": "p3-g08-table",
+              "kind": "table",
+              "body": "Wednesday pickup | Thursday delivery | Price\nEconomy Ground | 6:00 PM | $12\nRegional Next Day | 1:00 PM | $19\nMorning Priority | 10:00 AM | $28\nSame Day Direct | Delivered Wednesday | $42",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 53,
+              "prompt": "Why are replacement filters being sent?",
+              "choices": {
+                "A": "A carton was lost in transit.",
+                "B": "The store ordered extra stock.",
+                "C": "A customer requested faster shipping.",
+                "D": "The original filters were incorrect."
+              },
+              "correct": "D",
+              "explanation": "Công ty đã giao nhầm loại bộ lọc."
+            },
+            {
+              "examPosition": 54,
+              "prompt": "Look at the table. Which service will the man book?",
+              "choices": {
+                "A": "Economy Ground",
+                "B": "Morning Priority",
+                "C": "Same Day Direct",
+                "D": "Regional Next Day"
+              },
+              "correct": "D",
+              "explanation": "Regional Next Day là phương án rẻ nhất trong các lựa chọn đến trước hạn."
+            },
+            {
+              "examPosition": 55,
+              "prompt": "Which budget will cover the shipment?",
+              "choices": {
+                "A": "The retail store's freight budget",
+                "B": "The seller's customer service budget",
+                "C": "The carrier's claims budget",
+                "D": "The factory's materials budget"
+              },
+              "correct": "B",
+              "explanation": "Người nam sẽ tính chi phí vào ngân sách dịch vụ của bên bán."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g09",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The warranty counter has been busy since the new blender launched.\nM1: Is the motor failing?\nW1: No, most callers want help unlocking the jug. The diagram in the manual is tiny.\nM1: That sounds like something we can fix without touching the blender.\nW1: Exactly. I'll record a short video showing the release button.\nM1: Then I'll add a link to the confirmation email for every new order.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 56,
+              "prompt": "What difficulty do buyers report?",
+              "choices": {
+                "A": "Starting a blender motor",
+                "B": "Finding a spare power cord",
+                "C": "Removing a blender jug",
+                "D": "Filling in a warranty card"
+              },
+              "correct": "C",
+              "explanation": "Khách chủ yếu cần giúp mở khóa cối xay."
+            },
+            {
+              "examPosition": 57,
+              "prompt": "What does the man mean by “without touching the blender”?",
+              "choices": {
+                "A": "Better instructions may solve the problem.",
+                "B": "Technicians are forbidden to inspect the product.",
+                "C": "Buyers should keep the blender unplugged.",
+                "D": "The company is discontinuing the blender."
+              },
+              "correct": "A",
+              "explanation": "Vấn đề nằm ở hướng dẫn, có thể giải quyết bằng video."
+            },
+            {
+              "examPosition": 58,
+              "prompt": "Where will a video link appear?",
+              "choices": {
+                "A": "In an order confirmation email",
+                "B": "On a label inside the jug",
+                "C": "On a warranty claim form",
+                "D": "In a message to technicians"
+              },
+              "correct": "A",
+              "explanation": "Người nam sẽ thêm liên kết vào email xác nhận đơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g10",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I checked the measurements on the third batch of drawer rails. They're slightly too short.\nM1: Did we cut that batch after replacing the blade?\nW1: Yes, but the first two batches were fine with the old blade.\nM1: Then let's recheck the stop setting before cutting anything else.\nW1: I'll put a hold label on the third batch so nobody uses it.\nM1: Thanks. I'll bring a gauge over to check the stop.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 59,
+              "prompt": "What issue did the woman find?",
+              "choices": {
+                "A": "Some rails were cut too short.",
+                "B": "A gauge was missing.",
+                "C": "The old blade had cracked.",
+                "D": "The drawer handles were loose."
+              },
+              "correct": "A",
+              "explanation": "Lô thanh ray thứ ba ngắn hơn kích thước yêu cầu."
+            },
+            {
+              "examPosition": 60,
+              "prompt": "What changed before the affected batch was cut?",
+              "choices": {
+                "A": "A new material was delivered.",
+                "B": "A blade was replaced.",
+                "C": "A gauge was recalibrated.",
+                "D": "A machine was moved."
+              },
+              "correct": "B",
+              "explanation": "Họ đã thay lưỡi cắt trước khi gia công lô này."
+            },
+            {
+              "examPosition": 61,
+              "prompt": "Why will the woman attach a hold label?",
+              "choices": {
+                "A": "To identify the correct blade size",
+                "B": "To prevent the batch from being used",
+                "C": "To record the machine's next service",
+                "D": "To assign the rails to an order"
+              },
+              "correct": "B",
+              "explanation": "Nhãn giữ lô ngăn người khác dùng thanh ray lỗi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g11",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g11-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I have a shelf unit to exchange, but I can't bring it to the store myself.\nM1: We can collect it. Do you still have the original carton?\nW1: Yes. I can be home Wednesday after four or Thursday before noon.\nM1: Our pickup calendar shows one slot that fits. Would you like me to reserve it?\nW1: Please do. Should I take the unit apart first?\nM1: Yes, and tape the bag of screws to one of the shelves so it can't slide around.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g11-audio.mp3"
+            },
+            {
+              "docKey": "p3-g11-schedule",
+              "kind": "schedule",
+              "body": "Day | Available slots\nWednesday | 11:00 AM, 3:00 PM\nThursday | 10:00 AM, 2:00 PM",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 62,
+              "prompt": "Why does the woman need a pickup?",
+              "choices": {
+                "A": "The store sent her an extra carton.",
+                "B": "She wants to buy a second unit.",
+                "C": "She cannot take the unit to the store.",
+                "D": "The unit is missing its screws."
+              },
+              "correct": "C",
+              "explanation": "Khách không thể tự mang kệ đến cửa hàng."
+            },
+            {
+              "examPosition": 63,
+              "prompt": "Look at the schedule. Which pickup slot fits the woman's availability?",
+              "choices": {
+                "A": "Thursday at 10:00 AM",
+                "B": "Wednesday at 11:00 AM",
+                "C": "Wednesday at 3:00 PM",
+                "D": "Thursday at 2:00 PM"
+              },
+              "correct": "A",
+              "explanation": "Mười giờ sáng thứ Năm là khung duy nhất trước trưa thứ Năm hoặc sau bốn giờ thứ Tư."
+            },
+            {
+              "examPosition": 64,
+              "prompt": "What should the woman do with the screws?",
+              "choices": {
+                "A": "Hand them to the driver separately.",
+                "B": "Attach the bag to a shelf.",
+                "C": "Return them to the store in person.",
+                "D": "Leave them installed in the frame."
+              },
+              "correct": "B",
+              "explanation": "Nhân viên dặn dán túi vít vào một tấm kệ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g12",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g12-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Did you see the queue by the service desk at lunchtime?\nM1: Yes. Half the people were only there to collect online orders.\nW1: We could send pickups to the side counter. It's vacant until two.\nM1: That would give the desk more time for returns and complaints.\nW1: I'll print signs to direct pickup customers starting tomorrow.\nM1: And I'll ask the online team to update the pickup instructions.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 65,
+              "prompt": "What prompted the discussion?",
+              "choices": {
+                "A": "A complaint about online prices",
+                "B": "A lack of staff at closing time",
+                "C": "A long line at the service desk",
+                "D": "A change to the refund policy"
+              },
+              "correct": "C",
+              "explanation": "Hàng chờ ở quầy dịch vụ dài vào giờ trưa."
+            },
+            {
+              "examPosition": 66,
+              "prompt": "What change does the woman propose?",
+              "choices": {
+                "A": "Sending returned items directly to a warehouse",
+                "B": "Using a separate counter for order collection",
+                "C": "Opening the store earlier for pickup customers",
+                "D": "Closing the service desk until two"
+              },
+              "correct": "B",
+              "explanation": "Cô đề xuất dùng quầy bên cạnh cho khách đến lấy đơn."
+            },
+            {
+              "examPosition": 67,
+              "prompt": "What will the man ask another team to update?",
+              "choices": {
+                "A": "Instructions for collecting orders",
+                "B": "Signs for the store entrance",
+                "C": "The list of return exclusions",
+                "D": "The schedule for checkout staff"
+              },
+              "correct": "A",
+              "explanation": "Nhóm trực tuyến sẽ được yêu cầu sửa hướng dẫn nhận đơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g13",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g13-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The shipment from Naywick Components is here, but the carton count doesn't match the delivery note.\nM1: How many cartons arrived?\nW1: Thirty-six. The note says forty, and the driver's scanner is already showing the delivery as complete.\nM1: Before the truck leaves, have the driver confirm the shortage on our copy.\nW1: Right. I'll also photograph the pallet labels to send with the claim.\nM1: Good. I'll tell production to use the reserve stock for this afternoon's run.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g13-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 68,
+              "prompt": "What discrepancy does the woman notice?",
+              "choices": {
+                "A": "The driver has the wrong address.",
+                "B": "The cartons have duplicate labels.",
+                "C": "A pallet contains surplus components.",
+                "D": "Four cartons are missing."
+              },
+              "correct": "D",
+              "explanation": "Phiếu ghi 40 thùng nhưng thực nhận 36."
+            },
+            {
+              "examPosition": 69,
+              "prompt": "What does the man want the driver to confirm?",
+              "choices": {
+                "A": "The shortage on the buyer's copy of the note",
+                "B": "The address of the component supplier",
+                "C": "The cost of making a second delivery",
+                "D": "The time entered in the scanner"
+              },
+              "correct": "A",
+              "explanation": "Tài xế cần xác nhận số thiếu trên bản phiếu của bên nhận."
+            },
+            {
+              "examPosition": 70,
+              "prompt": "How will production handle the shortage that afternoon?",
+              "choices": {
+                "A": "It will return the entire delivery.",
+                "B": "It will use reserve stock.",
+                "C": "It will move the run to another site.",
+                "D": "It will take components from the next delivery."
+              },
+              "correct": "B",
+              "explanation": "Sản xuất sẽ dùng hàng dự trữ cho ca chiều."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "groups": [
+        {
+          "groupKey": "p4-g01",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Attention, shoppers. The checkout lanes at the west end of the store will close at seven tonight while our technicians replace the card readers. You can still pay for your purchases at the lanes near the garden entrance. If you're picking up an order, please keep using the service desk at the main entrance. The west lanes will reopen at nine tomorrow morning for our regular opening.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 71,
+              "prompt": "Why will some checkout lanes close at seven?",
+              "choices": {
+                "A": "The garden entrance will close.",
+                "B": "A delivery needs to be unloaded.",
+                "C": "Their card readers will be replaced.",
+                "D": "The store will take inventory."
+              },
+              "correct": "C",
+              "explanation": "Kỹ thuật viên sẽ thay thiết bị đọc thẻ ở các quầy phía tây."
+            },
+            {
+              "examPosition": 72,
+              "prompt": "Where can shoppers pay after seven?",
+              "choices": {
+                "A": "At the main service desk",
+                "B": "At the west entrance",
+                "C": "In the pickup area",
+                "D": "Near the garden entrance"
+              },
+              "correct": "D",
+              "explanation": "Các quầy gần lối vào khu vườn vẫn nhận thanh toán."
+            },
+            {
+              "examPosition": 73,
+              "prompt": "When will the west lanes reopen?",
+              "choices": {
+                "A": "At the store's regular opening tomorrow",
+                "B": "An hour after closing tonight",
+                "C": "At noon tomorrow",
+                "D": "At seven the following evening"
+              },
+              "correct": "A",
+              "explanation": "Quầy mở lại lúc chín giờ sáng hôm sau, cùng giờ mở cửa thường lệ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g02",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Hello, Ms. Sen. This is Amos from Torven Parcel Care. I checked your claim about the damaged bookcase. We can arrange a replacement, but the warehouse needs the batch number before it can find a matching finish. You'll see it on a sticker underneath the top panel. Please reply to our last email with a photo of that sticker. Once we have it, I'll check stock and confirm a delivery date.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 74,
+              "prompt": "Why is the speaker calling?",
+              "choices": {
+                "A": "To advertise a bookcase sale",
+                "B": "To collect an overdue payment",
+                "C": "To cancel a warehouse order",
+                "D": "To follow up on a damage claim"
+              },
+              "correct": "D",
+              "explanation": "Người gọi đã xem khiếu nại về kệ sách bị hỏng và đang xử lý đổi hàng."
+            },
+            {
+              "examPosition": 75,
+              "prompt": "Where is the batch number located?",
+              "choices": {
+                "A": "Beside the delivery address",
+                "B": "Under the top panel",
+                "C": "On the assembly manual",
+                "D": "Inside the last email"
+              },
+              "correct": "B",
+              "explanation": "Tem mã lô nằm dưới tấm trên cùng."
+            },
+            {
+              "examPosition": 76,
+              "prompt": "What should Ms. Sen send?",
+              "choices": {
+                "A": "A copy of her payment card",
+                "B": "A signed claim form",
+                "C": "A photo of a sticker",
+                "D": "A picture of the whole room"
+              },
+              "correct": "C",
+              "explanation": "Khách cần gửi ảnh tem để kho nhận diện lô và màu hoàn thiện."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g03",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Welcome to the first shift on Line Two. Before we start today's production run, please check the sample bin at your station. The lid should have a green sticker with today's date. If the date has passed, leave the bin closed and call the floor coordinator. Last week, one team set its machine using an outdated sample, so we had to reject a whole tray of parts. The new labels are designed to make the date easier to spot.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 77,
+              "prompt": "Who is the intended audience?",
+              "choices": {
+                "A": "Delivery drivers",
+                "B": "Retail customers",
+                "C": "Equipment vendors",
+                "D": "Production workers"
+              },
+              "correct": "D",
+              "explanation": "Lời nhắc dành cho công nhân ca đầu trên dây chuyền số hai."
+            },
+            {
+              "examPosition": 78,
+              "prompt": "What should workers do if a sample is out of date?",
+              "choices": {
+                "A": "Remove its sticker.",
+                "B": "Notify the floor coordinator.",
+                "C": "Use it for the first tray only.",
+                "D": "Adjust the machine immediately."
+              },
+              "correct": "B",
+              "explanation": "Người nói yêu cầu giữ hộp đóng và gọi điều phối viên."
+            },
+            {
+              "examPosition": 79,
+              "prompt": "Why does the speaker mention last week?",
+              "choices": {
+                "A": "To illustrate a consequence of using an old sample",
+                "B": "To announce a change in last week's schedule",
+                "C": "To identify where new bins were purchased",
+                "D": "To explain why a coordinator is absent"
+              },
+              "correct": "A",
+              "explanation": "Mẫu cũ từng khiến cả khay sản phẩm bị loại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g04",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: A quick update for the afternoon dispatch team. The lift at the west loading bay is out of service, so today's bulky orders must leave from an east bay. The first one is due out at two. Use the earliest available east bay that can accept a long trailer. Please move the waiting pallets there now. The repair crew is expected tomorrow morning, so keep the west bay clear overnight.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g04-audio.mp3"
+            },
+            {
+              "docKey": "p4-g04-schedule",
+              "kind": "schedule",
+              "body": "Bay | Long trailers accepted | Available from\nEast 1 | No | 1:00 PM\nEast 2 | Yes | 2:30 PM\nEast 3 | Yes | 1:40 PM\nWest 1 | Yes | Closed",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 80,
+              "prompt": "Why will bulky orders leave from a different area?",
+              "choices": {
+                "A": "A trailer arrived a day early.",
+                "B": "The west bay is full of returned goods.",
+                "C": "A lift is out of service.",
+                "D": "The repair crew is practicing a drill."
+              },
+              "correct": "C",
+              "explanation": "Thiết bị nâng ở khu phía tây bị hỏng."
+            },
+            {
+              "examPosition": 81,
+              "prompt": "Look at the schedule. Which bay should the team use for the first order?",
+              "choices": {
+                "A": "East 1",
+                "B": "East 2",
+                "C": "East 3",
+                "D": "West 1"
+              },
+              "correct": "C",
+              "explanation": "East 3 nhận rơ-moóc dài và trống từ 1:40, kịp giờ xuất hàng."
+            },
+            {
+              "examPosition": 82,
+              "prompt": "What does the speaker ask the team to move?",
+              "choices": {
+                "A": "A broken lift",
+                "B": "A long trailer",
+                "C": "Waiting pallets",
+                "D": "Spare tools"
+              },
+              "correct": "C",
+              "explanation": "Nhóm cần chuyển các pallet đang chờ sang cửa mới."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g05",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Is your store short on space behind the counter? Nuvrell Fixtures now offers a narrow cabinet with shelves you can reposition without tools. The cabinet comes assembled, so it's ready to use when it arrives. If you're unsure it will fit, download our printable floor template before placing an order. For orders received by Friday, we'll also include a set of removable label holders at no charge.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 83,
+              "prompt": "What is being advertised?",
+              "choices": {
+                "A": "A checkout counter",
+                "B": "A narrow storage cabinet",
+                "C": "A set of assembly tools",
+                "D": "A label printer"
+              },
+              "correct": "B",
+              "explanation": "Quảng cáo giới thiệu tủ hẹp với các kệ có thể đổi vị trí."
+            },
+            {
+              "examPosition": 84,
+              "prompt": "What can customers download to check the fit?",
+              "choices": {
+                "A": "A floor template",
+                "B": "An inventory sheet",
+                "C": "An assembly video",
+                "D": "A delivery receipt"
+              },
+              "correct": "A",
+              "explanation": "Mẫu in đặt trên sàn giúp kiểm tra tủ có vừa chỗ hay không."
+            },
+            {
+              "examPosition": 85,
+              "prompt": "What is offered with orders received by Friday?",
+              "choices": {
+                "A": "Free installation",
+                "B": "A longer warranty",
+                "C": "Free label holders",
+                "D": "A second cabinet shelf"
+              },
+              "correct": "C",
+              "explanation": "Đơn đặt trước hoặc trong thứ Sáu được tặng bộ giá giữ nhãn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g06",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Good morning. Today's supplier visit begins in the meeting room on the second floor. At eleven, we'll go downstairs for a demonstration of our new packaging press. Please put on safety glasses before entering the production area; extras are available by the elevator. We had planned to finish with a tour of the components warehouse, but stocktaking is underway there. Instead, our purchasing manager will join us for a question-and-answer session.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 86,
+              "prompt": "What will visitors see at eleven?",
+              "choices": {
+                "A": "A packaging press demonstration",
+                "B": "A stocktaking exercise",
+                "C": "A supplier presentation upstairs",
+                "D": "A display of safety glasses"
+              },
+              "correct": "A",
+              "explanation": "Phần trình diễn máy ép bao bì diễn ra lúc mười một giờ."
+            },
+            {
+              "examPosition": 87,
+              "prompt": "Where can visitors get extra safety glasses?",
+              "choices": {
+                "A": "At the warehouse entrance",
+                "B": "Inside the meeting room",
+                "C": "At the purchasing desk",
+                "D": "By the elevator"
+              },
+              "correct": "D",
+              "explanation": "Kính dự phòng đặt cạnh thang máy."
+            },
+            {
+              "examPosition": 88,
+              "prompt": "Why was the warehouse tour dropped?",
+              "choices": {
+                "A": "An inventory count is in progress.",
+                "B": "A purchasing manager is unavailable.",
+                "C": "The elevator is being repaired.",
+                "D": "The components have already shipped."
+              },
+              "correct": "A",
+              "explanation": "Kho đang kiểm kê nên đổi sang phiên hỏi đáp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g07",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: This is a reminder for customer service staff. Starting Monday, callers who request a callback can choose a morning or afternoon window. Enter the window before adding any notes in the case record. When a caller gives a specific time, explain that we can guarantee only the window. The new system will assign cases by language preference, so make sure that field is filled in even if a customer used the same language on a previous call.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 89,
+              "prompt": "What change will begin on Monday?",
+              "choices": {
+                "A": "Staff will stop recording case notes.",
+                "B": "Callers can select a callback window.",
+                "C": "Customers can schedule in-store appointments.",
+                "D": "Agents will confirm exact callback times."
+              },
+              "correct": "B",
+              "explanation": "Khách có thể chọn khung giờ gọi lại buổi sáng hoặc chiều."
+            },
+            {
+              "examPosition": 90,
+              "prompt": "What should staff enter before writing case notes?",
+              "choices": {
+                "A": "The selected time window",
+                "B": "The customer's order history",
+                "C": "The agent's extension number",
+                "D": "The customer's preferred language"
+              },
+              "correct": "A",
+              "explanation": "Lời nhắc yêu cầu nhập khung giờ trước phần ghi chú."
+            },
+            {
+              "examPosition": 91,
+              "prompt": "What information will the system use to assign cases?",
+              "choices": {
+                "A": "The length of the previous call",
+                "B": "The customer's preferred language",
+                "C": "The type of product purchased",
+                "D": "The agent's years of service"
+              },
+              "correct": "B",
+              "explanation": "Hệ thống phân hồ sơ theo ngôn ngữ khách ưu tiên."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g08",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Let's look at returns for last month. We flagged any reason that accounted for at least twenty-five cases, but only one of those reasons also increased from the previous month. That's the one we'll investigate first. I've asked the team to review the comments for patterns before Friday's meeting. If the comments mention a particular product repeatedly, please include the item number in the meeting notes.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g08-audio.mp3"
+            },
+            {
+              "docKey": "p4-g08-table",
+              "kind": "table",
+              "body": "Return reason | Previous month | Last month\nDamaged in transit | 34 | 28\nWrong size | 21 | 29\nChanged mind | 27 | 27\nMissing accessory | 9 | 15",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 92,
+              "prompt": "What is the speaker discussing?",
+              "choices": {
+                "A": "Factory output targets",
+                "B": "New shipping charges",
+                "C": "Product launch dates",
+                "D": "Monthly return figures"
+              },
+              "correct": "D",
+              "explanation": "Người nói đang phân tích lý do trả hàng theo tháng."
+            },
+            {
+              "examPosition": 93,
+              "prompt": "Look at the table. Which reason will receive priority?",
+              "choices": {
+                "A": "Damaged in transit",
+                "B": "Changed mind",
+                "C": "Wrong size",
+                "D": "Missing accessory"
+              },
+              "correct": "C",
+              "explanation": "Sai kích cỡ là lý do duy nhất vừa đạt ít nhất 25 ca vừa tăng so với tháng trước."
+            },
+            {
+              "examPosition": 94,
+              "prompt": "What should staff record if a product is repeatedly mentioned?",
+              "choices": {
+                "A": "Its lowest sale price",
+                "B": "Its item number",
+                "C": "Its supplier's phone number",
+                "D": "Its assembly time"
+              },
+              "correct": "B",
+              "explanation": "Ghi mã sản phẩm vào biên bản nếu nhiều ý kiến nhắc đến cùng một mặt hàng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g09",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: You've reached the stockroom at Velmora Outfitters. If you're calling about a store transfer due today, please leave the sending store's code and the number of cartons. Our evening clerk will return urgent calls after four. For regular stock inquiries, use the staff inventory portal, which shows the latest count from each branch. The portal was updated this morning to include items being held for online pickup separately from items available for sale.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 95,
+              "prompt": "Where would this message be heard?",
+              "choices": {
+                "A": "At a checkout lane",
+                "B": "On a stockroom phone line",
+                "C": "During an online sales presentation",
+                "D": "On a delivery driver's radio"
+              },
+              "correct": "B",
+              "explanation": "Đây là lời chào hộp thư thoại của kho cửa hàng."
+            },
+            {
+              "examPosition": 96,
+              "prompt": "What should a caller report about a transfer?",
+              "choices": {
+                "A": "The number of cartons",
+                "B": "The dimensions of each item",
+                "C": "The name of the evening clerk",
+                "D": "The date of the last stock count"
+              },
+              "correct": "A",
+              "explanation": "Người gọi cần để lại mã cửa hàng gửi và số thùng."
+            },
+            {
+              "examPosition": 97,
+              "prompt": "What does the updated portal distinguish?",
+              "choices": {
+                "A": "Online payment and in-store payment",
+                "B": "Damaged cartons and damaged products",
+                "C": "Urgent calls and regular stock inquiries",
+                "D": "Held pickup items and stock available for sale"
+              },
+              "correct": "D",
+              "explanation": "Cổng nội bộ tách hàng giữ cho đơn online khỏi hàng còn bán được."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g10",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Before we end this month's operations meeting, I want to thank the packing team for testing the new dividers. Damage reports fell on the glassware orders that used them. Our trial involved just one route, though, so let's hold off on placing a large order for dividers. Next week, use them on the coastal route as well. Mel will gather the carrier's feedback on handling time before we decide whether to make them standard.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 98,
+              "prompt": "What did the packing team test?",
+              "choices": {
+                "A": "A faster coastal delivery route",
+                "B": "New dividers for fragile orders",
+                "C": "An electronic claim form",
+                "D": "A reusable shipping label"
+              },
+              "correct": "B",
+              "explanation": "Nhóm thử vách ngăn mới cho đơn đồ thủy tinh."
+            },
+            {
+              "examPosition": 99,
+              "prompt": "Why does the speaker say, “our trial involved just one route”?",
+              "choices": {
+                "A": "To suggest that only one route handles glassware",
+                "B": "To announce that the trial must be canceled",
+                "C": "To explain why damage reports were unavailable",
+                "D": "To explain why a larger purchase should wait"
+              },
+              "correct": "D",
+              "explanation": "Phạm vi thử nghiệm còn hẹp nên người nói muốn kiểm chứng thêm trước khi đặt số lượng lớn."
+            },
+            {
+              "examPosition": 100,
+              "prompt": "What feedback will Mel collect?",
+              "choices": {
+                "A": "How long handling takes",
+                "B": "How much the dividers cost",
+                "C": "How many glassware orders were placed",
+                "D": "How often the coastal route changes"
+              },
+              "correct": "A",
+              "explanation": "Mel sẽ hỏi hãng vận chuyển về thời gian xử lý hàng."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "groups": [
+        {
+          "groupKey": "p5-g01",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 101,
+              "prompt": "Please store the spare barcode labels _____ the top drawer of the packing desk.",
+              "choices": {
+                "A": "at",
+                "B": "in",
+                "C": "of",
+                "D": "through"
+              },
+              "correct": "B",
+              "explanation": "Dùng in cho vật ở bên trong ngăn kéo."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g02",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 102,
+              "prompt": "The manufacturing team checks the _____ of each valve before it is packed.",
+              "choices": {
+                "A": "diameter",
+                "B": "deadline",
+                "C": "discount",
+                "D": "diagram"
+              },
+              "correct": "A",
+              "explanation": "Diameter là đường kính, đại lượng có thể đo trên từng van."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g03",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 103,
+              "prompt": "The new casters allow even fully loaded carts to roll _____.",
+              "choices": {
+                "A": "smooth",
+                "B": "smoothness",
+                "C": "smoothest",
+                "D": "smoothly"
+              },
+              "correct": "D",
+              "explanation": "Trạng từ smoothly bổ nghĩa cho động từ roll."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g04",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 104,
+              "prompt": "Customers may _____ a return by signing in and selecting the order number.",
+              "choices": {
+                "A": "classify",
+                "B": "oversee",
+                "C": "initiate",
+                "D": "predict"
+              },
+              "correct": "C",
+              "explanation": "Initiate a return nghĩa là bắt đầu quy trình trả hàng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g05",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 105,
+              "prompt": "Neither of the two cash drawers _____ properly after the technician reconnected it.",
+              "choices": {
+                "A": "were opening",
+                "B": "have opened",
+                "C": "open",
+                "D": "opened"
+              },
+              "correct": "D",
+              "explanation": "Opened phù hợp với chủ ngữ số ít neither và sự việc đã xảy ra."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g06",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 106,
+              "prompt": "To avoid running out of packing tape, each branch keeps a two-week _____ on hand.",
+              "choices": {
+                "A": "supply",
+                "B": "refund",
+                "C": "wage",
+                "D": "receipt"
+              },
+              "correct": "A",
+              "explanation": "A two-week supply là lượng vật tư dự trữ đủ dùng trong hai tuần."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g07",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 107,
+              "prompt": "The driver may leave _____ the receiving clerk has signed the delivery note.",
+              "choices": {
+                "A": "once",
+                "B": "despite",
+                "C": "during",
+                "D": "unless"
+              },
+              "correct": "A",
+              "explanation": "Once nêu điều kiện để tài xế rời đi sau khi phiếu được ký."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g08",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 108,
+              "prompt": "Because these jars break easily, please mark the carton _____.",
+              "choices": {
+                "A": "vacant",
+                "B": "fragile",
+                "C": "remote",
+                "D": "brief"
+              },
+              "correct": "B",
+              "explanation": "Fragile là nhãn chỉ hàng dễ vỡ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g09",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 109,
+              "prompt": "The spare scanners are _____, so please return them to our office after the count.",
+              "choices": {
+                "A": "our",
+                "B": "us",
+                "C": "ours",
+                "D": "we"
+              },
+              "correct": "C",
+              "explanation": "Ours là đại từ sở hữu có thể đứng độc lập sau are."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g10",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 110,
+              "prompt": "The store will _____ the delivery fee for customers who pick up their orders themselves.",
+              "choices": {
+                "A": "widen",
+                "B": "outline",
+                "C": "waive",
+                "D": "enclose"
+              },
+              "correct": "C",
+              "explanation": "Waive a fee nghĩa là miễn một khoản phí."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g11",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 111,
+              "prompt": "Of all the containers we tested, this model was the _____ to clean.",
+              "choices": {
+                "A": "easiest",
+                "B": "easier",
+                "C": "easily",
+                "D": "ease"
+              },
+              "correct": "A",
+              "explanation": "Of all yêu cầu dạng so sánh nhất easiest."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g12",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 112,
+              "prompt": "The quality inspector _____ a minor defect in the coating during a routine check.",
+              "choices": {
+                "A": "renewed",
+                "B": "delivered",
+                "C": "detected",
+                "D": "allocated"
+              },
+              "correct": "C",
+              "explanation": "Detect a defect nghĩa là phát hiện lỗi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g13",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 113,
+              "prompt": "Please wait here while I _____ whether your replacement is ready.",
+              "choices": {
+                "A": "checked",
+                "B": "checking",
+                "C": "to check",
+                "D": "check"
+              },
+              "correct": "D",
+              "explanation": "Sau chủ ngữ I trong mệnh đề while dùng động từ chia ở hiện tại check."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g14",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 114,
+              "prompt": "The two branches will _____ orders into one shipment to reduce freight charges.",
+              "choices": {
+                "A": "withdraw",
+                "B": "advertise",
+                "C": "dismiss",
+                "D": "consolidate"
+              },
+              "correct": "D",
+              "explanation": "Consolidate orders là gộp các đơn để vận chuyển chung."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g15",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 115,
+              "prompt": "The refund will appear on _____ next statement from the card issuer.",
+              "choices": {
+                "A": "yours",
+                "B": "your",
+                "C": "you",
+                "D": "yourself"
+              },
+              "correct": "B",
+              "explanation": "Tính từ sở hữu your đứng trước cụm danh từ next statement."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g16",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 116,
+              "prompt": "The contractor will _____ the conveyor belt to remove the slack that caused it to slip.",
+              "choices": {
+                "A": "fold",
+                "B": "tighten",
+                "C": "polish",
+                "D": "stack"
+              },
+              "correct": "B",
+              "explanation": "Tighten the belt nghĩa là siết dây băng để giảm độ chùng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g17",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 117,
+              "prompt": "A copy of each inspection report _____ to the production manager every Friday.",
+              "choices": {
+                "A": "is sent",
+                "B": "sends",
+                "C": "are sent",
+                "D": "have sent"
+              },
+              "correct": "A",
+              "explanation": "Chủ ngữ a copy số ít nhận hành động nên dùng bị động is sent."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g18",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 118,
+              "prompt": "Please _____ the carrier's reference number in any correspondence about the shipment.",
+              "choices": {
+                "A": "lend",
+                "B": "cite",
+                "C": "rent",
+                "D": "achieve"
+              },
+              "correct": "B",
+              "explanation": "Cite a reference number là nêu mã tham chiếu khi trao đổi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g19",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 119,
+              "prompt": "_____ the shipment was originally due on Monday, the supplier delivered it on Friday of the previous week.",
+              "choices": {
+                "A": "Unless",
+                "B": "So that",
+                "C": "Although",
+                "D": "As if"
+              },
+              "correct": "C",
+              "explanation": "Although nối hai vế tương phản giữa hạn dự kiến và ngày giao thực tế."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g20",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 120,
+              "prompt": "The spare parts arrived in a padded _____ rather than a cardboard box.",
+              "choices": {
+                "A": "envelope",
+                "B": "aisle",
+                "C": "fixture",
+                "D": "pallet jack"
+              },
+              "correct": "A",
+              "explanation": "Padded envelope là phong bì có lớp đệm, phù hợp để đựng phụ tùng nhỏ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g21",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 121,
+              "prompt": "The workshop has received more repair requests this month than _____ did last month.",
+              "choices": {
+                "A": "its",
+                "B": "itself",
+                "C": "they",
+                "D": "it"
+              },
+              "correct": "D",
+              "explanation": "It thay cho chủ ngữ số ít the workshop trong mệnh đề so sánh."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g22",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 122,
+              "prompt": "The supervisor will _____ defective products from usable stock before the inventory count.",
+              "choices": {
+                "A": "segregate",
+                "B": "derive",
+                "C": "borrow",
+                "D": "recruit"
+              },
+              "correct": "A",
+              "explanation": "Segregate A from B là tách hàng lỗi khỏi hàng dùng được."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g23",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 123,
+              "prompt": "By the time the auditors arrive tomorrow, we _____ the shipping records into the new filing system.",
+              "choices": {
+                "A": "were entering",
+                "B": "had entered",
+                "C": "have been entering",
+                "D": "will have entered"
+              },
+              "correct": "D",
+              "explanation": "Tương lai hoàn thành diễn tả việc nhập xong trước mốc tương lai."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g24",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 124,
+              "prompt": "We issued a prepaid label so the customer could send the defective unit back at our _____.",
+              "choices": {
+                "A": "leisure",
+                "B": "disposal",
+                "C": "requesting",
+                "D": "expense"
+              },
+              "correct": "D",
+              "explanation": "At our expense nghĩa là bên bán chịu chi phí gửi trả."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g25",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 125,
+              "prompt": "_____ assigned to the new fulfillment team must attend scanner training on Tuesday.",
+              "choices": {
+                "A": "Whatever",
+                "B": "Every",
+                "C": "Anyone",
+                "D": "Each of"
+              },
+              "correct": "C",
+              "explanation": "Anyone làm chủ ngữ và được bổ nghĩa bởi cụm rút gọn assigned to the team."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g26",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 126,
+              "prompt": "The service team offered a temporary replacement as a gesture of _____ while the customer's unit was being repaired.",
+              "choices": {
+                "A": "goodwill",
+                "B": "capacity",
+                "C": "storage",
+                "D": "turnover"
+              },
+              "correct": "A",
+              "explanation": "A gesture of goodwill là cử chỉ thiện chí để hỗ trợ khách trong lúc chờ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g27",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 127,
+              "prompt": "The carrier will pick up the crates immediately _____ the loading area is cleared.",
+              "choices": {
+                "A": "until",
+                "B": "after",
+                "C": "during",
+                "D": "despite"
+              },
+              "correct": "B",
+              "explanation": "Immediately after nêu hành động xảy ra ngay sau khi khu vực được dọn trống."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g28",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 128,
+              "prompt": "The supplier's revised quotation _____ the cost of custom packaging, which must be ordered and paid for separately.",
+              "choices": {
+                "A": "settles",
+                "B": "excludes",
+                "C": "absorbs",
+                "D": "estimates"
+              },
+              "correct": "B",
+              "explanation": "Excludes phù hợp vì bao bì phải đặt và thanh toán riêng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g29",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 129,
+              "prompt": "The new store layout makes it _____ for shoppers to find the returns counter.",
+              "choices": {
+                "A": "more easily",
+                "B": "easier",
+                "C": "easiest than",
+                "D": "ease"
+              },
+              "correct": "B",
+              "explanation": "Cấu trúc make it + tính từ + to V cần easier ở đây."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g30",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 130,
+              "prompt": "Plastic sleeves were added to _____ the instruction sheets from moisture during shipping.",
+              "choices": {
+                "A": "transfer",
+                "B": "register",
+                "C": "shield",
+                "D": "retrieve"
+              },
+              "correct": "C",
+              "explanation": "Shield A from B nghĩa là bảo vệ A khỏi tác nhân B."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "groups": [
+        {
+          "groupKey": "p6-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g01-email",
+              "kind": "email",
+              "body": "To: Branch managers\nFrom: Elin Park, customer service lead\nSubject: Updated process for online exchanges\n\nStarting June 3, customers who request an online exchange may bring their purchases to any branch. Please [131] that the order number matches the item before accepting it. Once the exchange is entered, the system automatically checks [132] at the original warehouse and nearby branches. [133]\n\nIf you cannot locate a replacement, offer the customer a refund. Any refund must be issued to the payment method that was [134] used for the purchase.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 131,
+              "prompt": "Choose the word that completes blank [131].",
+              "choices": {
+                "A": "verify",
+                "B": "promise",
+                "C": "estimate",
+                "D": "announce"
+              },
+              "correct": "A",
+              "explanation": "Verify là xác minh mã đơn trước khi nhận hàng."
+            },
+            {
+              "examPosition": 132,
+              "prompt": "Which word belongs in blank [132]?",
+              "choices": {
+                "A": "availability",
+                "B": "available",
+                "C": "availably",
+                "D": "avail"
+              },
+              "correct": "A",
+              "explanation": "Sau checks cần danh từ availability, chỉ tình trạng còn hàng."
+            },
+            {
+              "examPosition": 133,
+              "prompt": "Which sentence fits blank [133]?",
+              "choices": {
+                "A": "Customers must renew their passwords every June.",
+                "B": "The warehouse was built beside the original branch.",
+                "C": "It then shows where the replacement can be obtained.",
+                "D": "Credit card readers are being replaced at two stores."
+              },
+              "correct": "C",
+              "explanation": "Câu này nối kết quả kiểm tra tồn kho với hướng xử lý nếu không tìm được hàng."
+            },
+            {
+              "examPosition": 134,
+              "prompt": "Complete the instructions at blank [134].",
+              "choices": {
+                "A": "original",
+                "B": "originally",
+                "C": "origin",
+                "D": "originate"
+              },
+              "correct": "B",
+              "explanation": "Trạng từ originally bổ nghĩa cho used và nói đến phương thức thanh toán ban đầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g02-notice",
+              "kind": "notice",
+              "body": "NOTICE FOR WAREHOUSE STAFF\n\nOn August 12, maintenance will repaint the markings on the east loading bays. All inbound drivers must [135] to the west gate from 7:00 A.M. until noon. [136]\n\nBefore opening the gate, the clerk will confirm that each vehicle is on the [137] schedule. If a driver arrives without a booking, send them to the waiting area. At noon, the maintenance lead will check the paint. The east bays will reopen [138] the new markings are dry.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 135,
+              "prompt": "Which verb completes blank [135]?",
+              "choices": {
+                "A": "discuss",
+                "B": "deliver",
+                "C": "report",
+                "D": "notify"
+              },
+              "correct": "C",
+              "explanation": "Report to the west gate nghĩa là trình diện hoặc đến điểm tiếp nhận ở cổng tây."
+            },
+            {
+              "examPosition": 136,
+              "prompt": "Which sentence best completes blank [136]?",
+              "choices": {
+                "A": "The west gate was last painted in three different colors.",
+                "B": "A receiving clerk will meet drivers there and assign them a dock.",
+                "C": "Delivery fees will fall when fuel prices decrease.",
+                "D": "All outbound orders were invoiced yesterday."
+              },
+              "correct": "B",
+              "explanation": "Clerk trong câu chèn là người được nhắc tiếp ở đoạn sau."
+            },
+            {
+              "examPosition": 137,
+              "prompt": "Which word completes the phrase in blank [137]?",
+              "choices": {
+                "A": "deliver",
+                "B": "delivered",
+                "C": "delivery",
+                "D": "deliverable"
+              },
+              "correct": "C",
+              "explanation": "Delivery schedule là lịch giao xe hoặc lịch tiếp nhận hàng."
+            },
+            {
+              "examPosition": 138,
+              "prompt": "What connector goes in blank [138]?",
+              "choices": {
+                "A": "unless",
+                "B": "despite",
+                "C": "while",
+                "D": "once"
+              },
+              "correct": "D",
+              "explanation": "Once đặt điều kiện mở lại là khi vạch sơn mới đã khô."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g03-article",
+              "kind": "article",
+              "body": "Leravik Housewares has redesigned the handle on its folding step stool. The previous handle lay flat against the frame, making it [139] for some users to grasp while wearing gloves. The new handle stands slightly away from the frame. [140]\n\nDuring a two-week trial, store employees used the redesigned stools to restock shelves. Their feedback was [141] positive, although several employees suggested widening the grip. The company incorporated that change before placing its first large production order. The revised stools should arrive in stores [142] the end of next month.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 139,
+              "prompt": "What adjective completes blank [139]?",
+              "choices": {
+                "A": "difficult",
+                "B": "immediate",
+                "C": "available",
+                "D": "visible"
+              },
+              "correct": "A",
+              "explanation": "Cụm difficult to grasp diễn tả tay cầm khó nắm khi đeo găng."
+            },
+            {
+              "examPosition": 140,
+              "prompt": "Which sentence belongs at blank [140]?",
+              "choices": {
+                "A": "The shelf displays were removed before the original launch.",
+                "B": "The frame is shipped separately from the assembly manual.",
+                "C": "The company will close some stores during the trial.",
+                "D": "The extra space lets users slip their fingers behind it."
+              },
+              "correct": "D",
+              "explanation": "Khoảng hở mới giải quyết vấn đề khó luồn ngón tay vào tay cầm."
+            },
+            {
+              "examPosition": 141,
+              "prompt": "What word completes blank [141]?",
+              "choices": {
+                "A": "general",
+                "B": "generalize",
+                "C": "generally",
+                "D": "generality"
+              },
+              "correct": "C",
+              "explanation": "Generally bổ nghĩa cho positive và phù hợp với nhận xét tích cực nhìn chung."
+            },
+            {
+              "examPosition": 142,
+              "prompt": "Which preposition completes blank [142]?",
+              "choices": {
+                "A": "onto",
+                "B": "by",
+                "C": "among",
+                "D": "since"
+              },
+              "correct": "B",
+              "explanation": "By the end of next month nghĩa là chậm nhất vào cuối tháng sau."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g04-email",
+              "kind": "email",
+              "body": "To: Ona Bell\nFrom: Terren Ives, service desk\nSubject: Repair estimate for your label printer\n\nOur technician inspected your label printer and found a worn feed roller. We can replace it for $48, including labor. The price is [143] for 14 days. We will begin the repair only after receiving your [144]. [145]\n\nOnce we hear from you, we'll order the roller. It normally arrives within two business days, and the repair can usually be completed the next morning. We'll contact you as soon as the printer is ready for [146].",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 143,
+              "prompt": "Choose the adjective for blank [143].",
+              "choices": {
+                "A": "valid",
+                "B": "suitable",
+                "C": "loose",
+                "D": "portable"
+              },
+              "correct": "A",
+              "explanation": "A price is valid for 14 days nghĩa là báo giá có hiệu lực 14 ngày."
+            },
+            {
+              "examPosition": 144,
+              "prompt": "Which noun completes blank [144]?",
+              "choices": {
+                "A": "attendance",
+                "B": "destination",
+                "C": "subscription",
+                "D": "authorization"
+              },
+              "correct": "D",
+              "explanation": "Authorization là sự đồng ý cần có trước khi sửa máy."
+            },
+            {
+              "examPosition": 145,
+              "prompt": "Which sentence belongs in blank [145]?",
+              "choices": {
+                "A": "The old roller was discarded during last year's stock count.",
+                "B": "To approve the estimate, reply to this email with your full name.",
+                "C": "A new printer has already been delivered to you.",
+                "D": "The service desk sells paper in six colors."
+              },
+              "correct": "B",
+              "explanation": "Câu này hướng dẫn khách cách gửi xác nhận để xưởng bắt đầu."
+            },
+            {
+              "examPosition": 146,
+              "prompt": "Which word fits the pickup context at blank [146]?",
+              "choices": {
+                "A": "prediction",
+                "B": "expansion",
+                "C": "comparison",
+                "D": "collection"
+              },
+              "correct": "D",
+              "explanation": "Ready for collection nghĩa là máy đã sẵn sàng để khách đến lấy."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "groups": [
+        {
+          "groupKey": "p7-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g01-notice",
+              "kind": "notice",
+              "body": "KASTELIN MARKET — TEMPORARY ENTRANCE\n\nFrom June 10 through June 13, the main entrance will close while its automatic doors are replaced. Customers may enter through the garden department on Firling Lane from 8 A.M. to 8 P.M. The parking area beside that entrance has a ramp. Customers collecting large purchases should still drive to the loading bay and ring the bell. Drop-offs at the parcel return locker will be unavailable throughout the work.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 147,
+              "prompt": "What is the purpose of the notice?",
+              "choices": {
+                "A": "To introduce a parcel return service",
+                "B": "To list items sold in the garden department",
+                "C": "To explain how to enter the store during repairs",
+                "D": "To announce an extension of opening hours"
+              },
+              "correct": "C",
+              "explanation": "Thông báo hướng dẫn khách dùng lối vào tạm trong thời gian thay cửa."
+            },
+            {
+              "examPosition": 148,
+              "prompt": "Where should customers collect large items?",
+              "choices": {
+                "A": "In the garden department",
+                "B": "At the parcel return locker",
+                "C": "At the loading bay",
+                "D": "Beside the main doors"
+              },
+              "correct": "C",
+              "explanation": "Khách đến cửa xuất hàng và bấm chuông để nhận món lớn."
+            },
+            {
+              "examPosition": 149,
+              "prompt": "What service is unavailable from June 10 through June 13?",
+              "choices": {
+                "A": "Buying items from the garden department",
+                "B": "Dropping off parcels in a return locker",
+                "C": "Parking near the temporary entrance",
+                "D": "Collecting bulky purchases"
+              },
+              "correct": "B",
+              "explanation": "Tủ trả kiện hàng ngừng nhận trong suốt thời gian thi công."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g02-email",
+              "kind": "email",
+              "body": "To: Ivo Reed\nFrom: Mina Dale, Norlith Fabrication\nSubject: Sample trays\n\nThanks for sending the two sample trays. The taller one fits our workbench, but its blue finish marks easily when we wipe it with disinfectant. Could you send another tray in the same size, with the gray finish from the shorter model? We'll test it on our afternoon shift before placing an order. I can keep both current samples until we finish testing and then return them together, if that works for you.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 150,
+              "prompt": "Who most likely is Ivo Reed?",
+              "choices": {
+                "A": "A production worker on the afternoon shift",
+                "B": "A representative of a tray supplier",
+                "C": "A technician who repairs workbenches",
+                "D": "A courier collecting used trays"
+              },
+              "correct": "B",
+              "explanation": "Ivo đã gửi mẫu khay và được đề nghị cung cấp mẫu khác, nên nhiều khả năng đại diện bên bán."
+            },
+            {
+              "examPosition": 151,
+              "prompt": "What change is requested for the new sample?",
+              "choices": {
+                "A": "A different finish",
+                "B": "A lower height",
+                "C": "A larger workbench",
+                "D": "A removable handle"
+              },
+              "correct": "A",
+              "explanation": "Mina muốn giữ kích thước khay cao nhưng đổi lớp hoàn thiện sang màu xám."
+            },
+            {
+              "examPosition": 152,
+              "prompt": "What will happen before an order is placed?",
+              "choices": {
+                "A": "A workbench will be disinfected by the supplier.",
+                "B": "The two current samples will be sold.",
+                "C": "The shorter model will be installed at every station.",
+                "D": "A sample will be tested during a shift."
+              },
+              "correct": "D",
+              "explanation": "Xưởng sẽ thử khay mới trong ca chiều trước khi đặt hàng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g03-advertisement",
+              "kind": "advertisement",
+              "body": "MAVRIN REPAIR CLINIC\n\nBring a broken desk lamp to our Saturday clinic and learn basic maintenance with a technician. The 40-minute session covers checking plugs, inspecting switches and cleaning lamp fittings. Registration is free, but seats must be booked by Thursday. Bring your own lamp and its detachable cord, if it has one. We provide tools for use during the session. Replacement parts are available for purchase at the clinic.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 153,
+              "prompt": "What is offered at the clinic?",
+              "choices": {
+                "A": "Free electrical tools to take home",
+                "B": "Guided lamp maintenance",
+                "C": "A discount on new desk lamps",
+                "D": "A mail-in repair service"
+              },
+              "correct": "B",
+              "explanation": "Buổi hướng dẫn giúp người tham dự học cách bảo dưỡng đèn bàn."
+            },
+            {
+              "examPosition": 154,
+              "prompt": "What must participants do by Thursday?",
+              "choices": {
+                "A": "Pay for replacement parts",
+                "B": "Deliver their lamp to the shop",
+                "C": "Send a photo of the switch",
+                "D": "Reserve a seat"
+              },
+              "correct": "D",
+              "explanation": "Hạn đặt chỗ là thứ Năm."
+            },
+            {
+              "examPosition": 155,
+              "prompt": "What is NOT included free of charge?",
+              "choices": {
+                "A": "Replacement parts",
+                "B": "Use of tools during the session",
+                "C": "Registration",
+                "D": "Instruction from a technician"
+              },
+              "correct": "A",
+              "explanation": "Linh kiện thay thế có bán tại buổi hướng dẫn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g04-chat",
+              "kind": "chat",
+              "body": "09:08 Sam: The sample shipment for Narvik Looms was booked for today's 4 P.M. collection. May I still add a box?\n09:09 Aya: The carrier needs the final weight by 1. Could you finish packing by noon?\n09:10 Sam: Yes, but I don't have the right foam inserts here.\n09:11 Aya: The sample room has a spare set. I'll bring it over after the morning briefing.\n09:13 Sam: Thanks. I'll weigh all the boxes together once the extra one is sealed.\n09:14 Aya: Send me the figure, and I'll amend the carrier's booking.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 156,
+              "prompt": "Why does Sam contact Aya?",
+              "choices": {
+                "A": "To ask about adding a box to a shipment",
+                "B": "To request a late arrival at a briefing",
+                "C": "To find out where a sample was delivered",
+                "D": "To cancel a carrier booking"
+              },
+              "correct": "A",
+              "explanation": "Sam hỏi có thể bổ sung hộp vào chuyến lấy hàng đã đặt hay không."
+            },
+            {
+              "examPosition": 157,
+              "prompt": "What will Aya bring to Sam?",
+              "choices": {
+                "A": "Shipping labels",
+                "B": "A scale",
+                "C": "A sample catalogue",
+                "D": "Foam inserts"
+              },
+              "correct": "D",
+              "explanation": "Aya sẽ mang bộ miếng chèn xốp dự phòng."
+            },
+            {
+              "examPosition": 158,
+              "prompt": "What does “amend” most nearly mean in Aya's last message?",
+              "choices": {
+                "A": "Explain",
+                "B": "Modify",
+                "C": "Confirm",
+                "D": "Reject"
+              },
+              "correct": "B",
+              "explanation": "Aya sẽ sửa thông tin đặt chuyến để cập nhật trọng lượng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g05",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g05-article",
+              "kind": "article",
+              "body": "RILVORA SUPPLY TRIES SMALLER PARCELS\n\nRilvora Supply found that many returns from its stores reached its warehouse with damage that had occurred on the return journey. Customers generally sent small items back in the large cartons in which their orders had arrived, with little padding. [1] The retailer asked six branches to test sturdy return envelopes with a layer of cushioning. [2] After four weeks, the number of items damaged in transit had fallen by a third at those branches. [3] The envelopes are now available at all branches for small items weighing up to one kilogram. [4] Bulky items still require cartons.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 159,
+              "prompt": "What problem prompted the trial?",
+              "choices": {
+                "A": "Customers could not find their receipts.",
+                "B": "Items were being damaged during return shipping.",
+                "C": "Branch employees had run out of cartons.",
+                "D": "The warehouse was refusing lightweight parcels."
+              },
+              "correct": "B",
+              "explanation": "Nhiều món bị hư trên đường khách gửi về kho."
+            },
+            {
+              "examPosition": 160,
+              "prompt": "Where would “The team tracked damage reports at the test sites throughout the trial.” best fit?",
+              "choices": {
+                "A": "[1]",
+                "B": "[3]",
+                "C": "[4]",
+                "D": "[2]"
+              },
+              "correct": "D",
+              "explanation": "Vị trí [2] nằm sau phần giới thiệu các chi nhánh thử nghiệm và trước kết quả theo dõi."
+            },
+            {
+              "examPosition": 161,
+              "prompt": "Which item is eligible for the new envelopes?",
+              "choices": {
+                "A": "A large item weighing 800 grams",
+                "B": "A small item weighing 1.5 kilograms",
+                "C": "A bulky item weighing 2 kilograms",
+                "D": "A small item weighing 800 grams"
+              },
+              "correct": "D",
+              "explanation": "Phong bì chỉ dùng cho món nhỏ tối đa một kilogram."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g06",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g06-form",
+              "kind": "form",
+              "body": "DELIVERY EXCEPTION RECORD — DRELNEX DISTRIBUTION\nShipment: DL-317\nExpected arrival: 10:15 A.M., September 5\nActual arrival: 11:05 A.M., September 5\nDeclared / received: 18 cartons / 18 cartons\nCondition on arrival: One carton wet at the bottom. External seal intact.\nAction: Set carton aside for inspection. Driver acknowledged exception on receipt.\nNext step: Do not move the carton to stock until the quality team clears it. Notify purchasing only if contents are damaged.\nRecorded by: L. Kwan, receiving clerk",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 162,
+              "prompt": "What did the clerk record about the shipment?",
+              "choices": {
+                "A": "One carton arrived wet.",
+                "B": "Two cartons were missing.",
+                "C": "A carton arrived open.",
+                "D": "The shipment arrived before the expected time."
+              },
+              "correct": "A",
+              "explanation": "Biểu mẫu ghi một thùng bị ướt đáy nhưng niêm phong còn nguyên."
+            },
+            {
+              "examPosition": 163,
+              "prompt": "What happened before the driver left?",
+              "choices": {
+                "A": "The quality team cleared the carton.",
+                "B": "The driver acknowledged the exception.",
+                "C": "The clerk notified purchasing.",
+                "D": "The wet carton was put into stock."
+              },
+              "correct": "B",
+              "explanation": "Tài xế xác nhận bất thường trên biên nhận."
+            },
+            {
+              "examPosition": 164,
+              "prompt": "When should the purchasing team be notified?",
+              "choices": {
+                "A": "Whenever a shipment is late",
+                "B": "As soon as the seal is opened",
+                "C": "Only after the carton is placed into stock",
+                "D": "If the contents are found to be damaged"
+              },
+              "correct": "D",
+              "explanation": "Chỉ báo bộ phận mua hàng nếu hàng trong thùng bị hỏng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g07",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g07-email",
+              "kind": "email",
+              "body": "To: Front counter team\nFrom: Pavel Neri\nSubject: Ticket printer trial\n\nBeginning Wednesday, leave the regular queue display on, but direct customers seeking a refund to the new ticket printer beside the counter. While the display normally calls tickets in order, it will give refund tickets priority from 8 to 10 A.M. That's when our second refund clerk is on duty. Please enter any printer issues in the branch log before closing. At the end of the week, I'll compare wait times with those from last week's records.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 165,
+              "prompt": "Who should use the new printer during the trial?",
+              "choices": {
+                "A": "Customers asking for refunds",
+                "B": "Shoppers requesting gift wrap",
+                "C": "Customers collecting prepaid orders",
+                "D": "Sales staff printing price labels"
+              },
+              "correct": "A",
+              "explanation": "Máy mới được dùng để lấy số cho khách trả hàng cần hoàn tiền."
+            },
+            {
+              "examPosition": 166,
+              "prompt": "Why is priority given between eight and ten?",
+              "choices": {
+                "A": "Fewer customers can enter the store then.",
+                "B": "The new printer shuts down at ten.",
+                "C": "An additional clerk is available then.",
+                "D": "Price labels are printed after ten."
+              },
+              "correct": "C",
+              "explanation": "Khung này có thêm nhân viên xử lý hoàn tiền."
+            },
+            {
+              "examPosition": 167,
+              "prompt": "How will Pavel assess the trial?",
+              "choices": {
+                "A": "By checking the number of labels printed",
+                "B": "By interviewing the morning cashier",
+                "C": "By comparing wait times across two weeks",
+                "D": "By counting refund requests from different branches"
+              },
+              "correct": "C",
+              "explanation": "Pavel sẽ so thời gian chờ trong tuần thử nghiệm với số liệu tuần trước."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g08",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g08-schedule",
+              "kind": "schedule",
+              "body": "QUALITY TRAINING — FENRAV COMPONENTS\nTuesday schedule:\n8:30–9:15 | Gauge care | Tool room | Required for new operators\n9:30–10:30 | Visual defect checks | Training room | Open to all staff\n10:45–11:30 | Updating inspection records | Training room | Requires attendance at Visual defect checks\n1:00–2:00 | Handling rejected parts | Line B | Open to all staff\n\nProtective glasses are required for all sessions in production areas. Sign in at the session location five minutes before the start.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 168,
+              "prompt": "Where is the session required for new operators held?",
+              "choices": {
+                "A": "On Line B",
+                "B": "In the tool room",
+                "C": "At the receiving desk",
+                "D": "In the training room"
+              },
+              "correct": "B",
+              "explanation": "Gauge care là buổi bắt buộc và diễn ra tại phòng dụng cụ."
+            },
+            {
+              "examPosition": 169,
+              "prompt": "Which session has a prerequisite?",
+              "choices": {
+                "A": "Gauge care",
+                "B": "Handling rejected parts",
+                "C": "Visual defect checks",
+                "D": "Updating inspection records"
+              },
+              "correct": "D",
+              "explanation": "Người tham gia phải học Visual defect checks trước buổi cập nhật hồ sơ."
+            },
+            {
+              "examPosition": 170,
+              "prompt": "At what time should staff sign in for the afternoon session?",
+              "choices": {
+                "A": "12:45",
+                "B": "1:00",
+                "C": "1:05",
+                "D": "12:55"
+              },
+              "correct": "D",
+              "explanation": "Buổi chiều bắt đầu lúc 1:00 và cần ký tên trước năm phút."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g09",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g09-email",
+              "kind": "email",
+              "body": "To: Kellan Ro\nFrom: Nessa Holt, Ovrinel Distribution\nSubject: Pallets for the Friday dispatch\n\nOur original carrier canceled the Friday trip, so I booked a vehicle with another firm. Its cargo platform sits lower than our dock, so the pallets will have to be loaded outside using the portable ramp. Could you move them to the painted waiting zone after the morning deliveries are unloaded? The driver will bring straps, but please check that every pallet is wrapped before moving it out.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 171,
+              "prompt": "What is unusual about the replacement vehicle?",
+              "choices": {
+                "A": "It has no cargo straps.",
+                "B": "It must be unloaded in the morning.",
+                "C": "Its cargo platform is lower than the dock.",
+                "D": "It is unable to carry wrapped pallets."
+              },
+              "correct": "C",
+              "explanation": "Sàn chở hàng thấp hơn cửa xuất nên cần dùng dốc di động."
+            },
+            {
+              "examPosition": 172,
+              "prompt": "Why should Kellan wait before moving the pallets?",
+              "choices": {
+                "A": "Morning deliveries need to be unloaded first.",
+                "B": "The driver must check the labels first.",
+                "C": "The dispatch paint is still wet.",
+                "D": "A new ramp will arrive in the afternoon."
+              },
+              "correct": "A",
+              "explanation": "Yêu cầu là chuyển pallet sau khi dỡ xong các chuyến giao buổi sáng."
+            },
+            {
+              "examPosition": 173,
+              "prompt": "What precaution should Kellan take?",
+              "choices": {
+                "A": "Remove the straps from the vehicle.",
+                "B": "Paint a new loading zone.",
+                "C": "Check that each pallet is wrapped.",
+                "D": "Separate pallets by customer name."
+              },
+              "correct": "C",
+              "explanation": "Kellan cần kiểm tra màng quấn trên từng pallet trước khi chuyển."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g10",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g10-notice",
+              "kind": "notice",
+              "body": "SOLEVAIN OUTLET — PRICE ADJUSTMENTS\n\nIf an item you bought from us goes on sale within seven calendar days, bring your receipt to the service desk for a refund of the difference. The lower price must still be in effect when you make your request. Clearance items are excluded. Online shoppers can submit a request through their order history. Approved refunds go to the original payment method.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 174,
+              "prompt": "What determines whether the lower price can be applied at the service desk?",
+              "choices": {
+                "A": "The customer must have paid in cash.",
+                "B": "It must still be offered when the customer requests it.",
+                "C": "It must differ by at least ten dollars.",
+                "D": "The item must have been ordered online."
+              },
+              "correct": "B",
+              "explanation": "Giá giảm phải còn hiệu lực tại thời điểm khách yêu cầu điều chỉnh."
+            },
+            {
+              "examPosition": 175,
+              "prompt": "Which purchases are excluded from this policy?",
+              "choices": {
+                "A": "Items bought with a debit card",
+                "B": "Clearance merchandise",
+                "C": "Items ordered online",
+                "D": "Items purchased less than a week earlier"
+              },
+              "correct": "B",
+              "explanation": "Chính sách loại trừ hàng thanh lý."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g11",
+          "kind": "double",
+          "documents": [
+            {
+              "docKey": "p7-g11-notice",
+              "kind": "notice",
+              "body": "BELTRAVEN HOME — DAMAGED DELIVERY POLICY\n\nReport visible damage to the service desk within five calendar days of delivery. For a large item, include a photo of the damage and the carton label. We offer free pickup of large damaged items on Tuesdays and Thursdays. Customers who purchased an item in a store may also return it at the same branch. Replacements are dispatched after the returned item reaches our warehouse.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g11-email",
+              "kind": "email",
+              "body": "To: Beltraven Home Service Desk\nFrom: Jori Mace\nDate: Tuesday, October 8\nSubject: Online order BH-704\n\nThe sideboard was delivered on Friday, October 4. Both photos are attached; one shows the split side panel and the other shows the label. I can't move the carton without help, so I would like you to collect it. I'm out of town today but can be home all day Thursday. I'd like another sideboard in the same finish. I'm hosting a dinner next weekend; would you let me know when the replacement might arrive?",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 176,
+              "prompt": "What does the policy require for a large damaged item?",
+              "choices": {
+                "A": "A technician's written report",
+                "B": "A copy of the store's inventory sheet",
+                "C": "Photos of the damage and carton label",
+                "D": "A signed statement from the driver"
+              },
+              "correct": "C",
+              "explanation": "Chính sách yêu cầu ảnh chỗ hỏng và nhãn thùng."
+            },
+            {
+              "examPosition": 177,
+              "prompt": "Which service does Jori request?",
+              "choices": {
+                "A": "Pickup of the damaged item",
+                "B": "A discount on another model",
+                "C": "Repair of the split panel at home",
+                "D": "A refund in a store"
+              },
+              "correct": "A",
+              "explanation": "Jori không tự chuyển được thùng nên xin dịch vụ lấy hàng."
+            },
+            {
+              "examPosition": 178,
+              "prompt": "Which pickup day is consistent with the policy and Jori's availability?",
+              "choices": {
+                "A": "Thursday",
+                "B": "Tuesday",
+                "C": "Wednesday",
+                "D": "Friday"
+              },
+              "correct": "A",
+              "explanation": "Công ty lấy thứ Ba hoặc thứ Năm, và Jori chỉ có mặt vào thứ Năm."
+            },
+            {
+              "examPosition": 179,
+              "prompt": "Why does Jori ask about the delivery date?",
+              "choices": {
+                "A": "The original order is missing several cartons.",
+                "B": "A refund must be approved that week.",
+                "C": "The store will close for inventory.",
+                "D": "There is an upcoming dinner at home."
+              },
+              "correct": "D",
+              "explanation": "Jori sắp tổ chức bữa tối nên muốn biết khi nào nhận được tủ thay thế."
+            },
+            {
+              "examPosition": 180,
+              "prompt": "What must happen before the new sideboard is dispatched?",
+              "choices": {
+                "A": "The carton label must be replaced.",
+                "B": "Jori must visit the nearest branch.",
+                "C": "The damaged one must reach the warehouse.",
+                "D": "The driver must assemble the original sideboard."
+              },
+              "correct": "C",
+              "explanation": "Chính sách quy định kho phải nhận lại món hỏng trước khi gửi món thay thế."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g12",
+          "kind": "double",
+          "documents": [
+            {
+              "docKey": "p7-g12-schedule",
+              "kind": "schedule",
+              "body": "MEROVIN COMPONENTS — SHARED INSPECTION LAB\n\nBench A | Visual finish checks | 8:00–11:00 A.M.\nBench B | Digital dimension checks | 8:00 A.M.–noon\nBench C | Digital dimension checks | 1:00–4:00 P.M.\nBench D | Load testing | 10:00 A.M.–3:00 P.M.\n\nReserve a bench for one hour by messaging the lab coordinator. Make all reservations at least one working day in advance. For digital dimension checks, the lab supplies gauges, but users must bring a part drawing.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g12-chat",
+              "kind": "chat",
+              "body": "Wednesday 3:40 PM — Gale: The brackets arrive tomorrow at noon. Can we check the hole spacing before they go to assembly at four?\n3:42 — Ren: If we request a bench today, there's still time. You'll need a drawing; supplier revision C is on the shared drive.\n3:43 — Gale: I'll bring that version. I only need the first hour available after the brackets arrive.\n3:44 — Ren: I'll message the lab coordinator now and forward the confirmation.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 181,
+              "prompt": "How long is a bench reservation?",
+              "choices": {
+                "A": "Two hours",
+                "B": "Half a day",
+                "C": "One hour",
+                "D": "One working day"
+              },
+              "correct": "C",
+              "explanation": "Mỗi lượt đặt kéo dài một giờ; một ngày là thời gian đặt trước tối thiểu."
+            },
+            {
+              "examPosition": 182,
+              "prompt": "What will Gale bring to the lab?",
+              "choices": {
+                "A": "A digital gauge",
+                "B": "A reservation printout",
+                "C": "A load testing fixture",
+                "D": "A revision C drawing"
+              },
+              "correct": "D",
+              "explanation": "Gale sẽ mang bản vẽ phiên bản C, còn thiết bị đo do phòng lab cấp."
+            },
+            {
+              "examPosition": 183,
+              "prompt": "Which bench should Ren reserve?",
+              "choices": {
+                "A": "Bench C",
+                "B": "Bench A",
+                "C": "Bench B",
+                "D": "Bench D"
+              },
+              "correct": "A",
+              "explanation": "Đo khoảng cách lỗ cần kiểm tra kích thước; Bench C là bàn phù hợp có lịch buổi chiều."
+            },
+            {
+              "examPosition": 184,
+              "prompt": "When will inspection most likely begin?",
+              "choices": {
+                "A": "Thursday at noon",
+                "B": "Thursday at 1:00 P.M.",
+                "C": "Wednesday at 4:00 P.M.",
+                "D": "Thursday at 10:00 A.M."
+              },
+              "correct": "B",
+              "explanation": "Chi tiết tới trưa thứ Năm và giờ đầu tiên bàn C mở là 1:00 P.M."
+            },
+            {
+              "examPosition": 185,
+              "prompt": "What will Ren forward to Gale?",
+              "choices": {
+                "A": "An assembly change notice",
+                "B": "The supplier's invoice",
+                "C": "The booking confirmation",
+                "D": "A finish inspection report"
+              },
+              "correct": "C",
+              "explanation": "Ren sẽ gửi lại xác nhận đặt chỗ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g13",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g13-invoice",
+              "kind": "invoice",
+              "body": "TAVORIEL RETAIL SYSTEMS\nInvoice TS-209 | Customer: Veslin Shoes, Hill Branch\nItem | Quantity delivered | Unit price\nHandheld labeler, model H4 | 2 | $48\nShelf label rolls, narrow | 6 | $5\nSign clips | 12 | $1\nGoods total: $138\nDelivery: $8\nAmount paid: $146",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g13-email",
+              "kind": "email",
+              "body": "To: Tavoriel Returns\nFrom: Emer Shan, Veslin Shoes\nSubject: TS-209 — rolls do not fit\n\nBoth labelers work, but the rolls are narrower than their guides. We opened one roll while testing; the other five are still sealed. Could you exchange the sealed rolls for the wide ones? We can keep the opened one for an older machine at our other branch. I can hand the return box to your driver when they deliver our sign stands on Thursday.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g13-email-3",
+              "kind": "email",
+              "body": "To: Emer Shan\nFrom: Ness Orin, Tavoriel Returns\nSubject: Re: TS-209 — rolls do not fit\n\nThe wide rolls cost $6 each. We will waive the price difference on the sealed rolls because our sizing guide was incomplete. I've added the replacements to Thursday's delivery. Please write exchange code EX-36 on the outside of the carton you hand to our driver. No new invoice will be issued.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 186,
+              "prompt": "What was the original delivery charge?",
+              "choices": {
+                "A": "$5",
+                "B": "$12",
+                "C": "$48",
+                "D": "$8"
+              },
+              "correct": "D",
+              "explanation": "Dòng Delivery trên hóa đơn ghi $8."
+            },
+            {
+              "examPosition": 187,
+              "prompt": "Why is Emer requesting an exchange?",
+              "choices": {
+                "A": "The rolls are too narrow for the new labelers.",
+                "B": "The sign clips are missing from the shipment.",
+                "C": "Both labelers stopped working.",
+                "D": "The older branch machine requires wider labels."
+              },
+              "correct": "A",
+              "explanation": "Các cuộn hẹp hơn bộ phận dẫn giấy trên máy mới."
+            },
+            {
+              "examPosition": 188,
+              "prompt": "How many rolls will the driver bring for the exchange?",
+              "choices": {
+                "A": "One",
+                "B": "Two",
+                "C": "Six",
+                "D": "Five"
+              },
+              "correct": "D",
+              "explanation": "Có năm cuộn nguyên niêm phong được đổi; một cuộn đã mở sẽ được giữ lại."
+            },
+            {
+              "examPosition": 189,
+              "prompt": "How much extra will Veslin Shoes pay for the exchange?",
+              "choices": {
+                "A": "$5",
+                "B": "$6",
+                "C": "Nothing",
+                "D": "$30"
+              },
+              "correct": "C",
+              "explanation": "Bên bán miễn phần chênh giá nên khách không phải trả thêm."
+            },
+            {
+              "examPosition": 190,
+              "prompt": "What must Emer write on the return carton?",
+              "choices": {
+                "A": "TS-209",
+                "B": "EX-36",
+                "C": "H4",
+                "D": "Hill Branch"
+              },
+              "correct": "B",
+              "explanation": "Nhân viên trả hàng dặn ghi mã đổi EX-36 bên ngoài thùng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g14",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g14-email",
+              "kind": "email",
+              "body": "To: Receiving team\nFrom: Nori Vale, supply coordinator\nSubject: Shortage on Salverin's order\n\nSalverin Kitchens received 24 of the 30 stainless mixing bowls they ordered. The larger bowls for their second outlet arrived in full, so only the six medium bowls need replacing. Check our stock report before promising a date. Salverin needs the bowls at its original outlet by Friday at noon.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g14-table",
+              "kind": "table",
+              "body": "WEDNESDAY STOCK REPORT — STORE SUPPLIES\nItem | Free stock | Next incoming delivery\nMixing bowl, medium | 4 | Thursday, 9:00 A.M. (20)\nMixing bowl, large | 12 | Friday, 3:00 P.M. (40)\nMixing bowl, deep | 8 | Wednesday, 2:00 P.M. (10)\nColander, medium | 15 | Thursday, 2:00 P.M. (20)",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g14-chat",
+              "kind": "chat",
+              "body": "Wednesday 11:00 — Rian: We have space on Thursday's van. It's scheduled to reach Salverin at 10:30 Friday morning.\n11:02 — Nori: Please reserve six spaces on the van. Hold the four free medium bowls and pick two more after Thursday's stock check.\n11:03 — Rian: Will the van still leave at one on Thursday?\n11:03 — Nori: Yes. Please use the original outlet's delivery label from last week's shipment.\n11:04 — Rian: Done. I'll ask Salverin's receiving clerk to confirm the van's arrival.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 191,
+              "prompt": "What did Salverin Kitchens report?",
+              "choices": {
+                "A": "The larger bowls arrived damaged.",
+                "B": "Six medium bowls were missing.",
+                "C": "An outlet received the wrong delivery label.",
+                "D": "The colanders were delivered to the original outlet."
+              },
+              "correct": "B",
+              "explanation": "Email cho biết thiếu sáu bát cỡ vừa."
+            },
+            {
+              "examPosition": 192,
+              "prompt": "Why must the team wait for Thursday's incoming shipment?",
+              "choices": {
+                "A": "The van carries only newly delivered stock.",
+                "B": "Current free stock cannot fill the shortage.",
+                "C": "The original outlet closes on Wednesday.",
+                "D": "Only the large bowls are due on Thursday."
+              },
+              "correct": "B",
+              "explanation": "Kho còn bốn bát cỡ vừa trong khi cần sáu, nên phải chờ lô mới."
+            },
+            {
+              "examPosition": 193,
+              "prompt": "How many bowls will be picked from the incoming stock?",
+              "choices": {
+                "A": "Two",
+                "B": "Four",
+                "C": "Six",
+                "D": "Twenty"
+              },
+              "correct": "A",
+              "explanation": "Nori giữ bốn chiếc có sẵn và lấy thêm hai chiếc từ lô mới."
+            },
+            {
+              "examPosition": 194,
+              "prompt": "When is the van expected to reach the customer?",
+              "choices": {
+                "A": "Friday at 10:30 A.M.",
+                "B": "Thursday at 9:00 A.M.",
+                "C": "Thursday at 1:00 P.M.",
+                "D": "Friday at noon"
+              },
+              "correct": "A",
+              "explanation": "Tin nhắn cho biết thời điểm đến dự kiến là 10:30 sáng thứ Sáu."
+            },
+            {
+              "examPosition": 195,
+              "prompt": "What will Rian ask the receiving clerk to confirm?",
+              "choices": {
+                "A": "That the larger bowls should be replaced",
+                "B": "That Wednesday's count was correct",
+                "C": "That the price per bowl has changed",
+                "D": "That the van has arrived"
+              },
+              "correct": "D",
+              "explanation": "Rian sẽ nhờ nhân viên nhận hàng xác nhận xe đã tới."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g15",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g15-notice",
+              "kind": "notice",
+              "body": "ELDREV RETAIL DEPOT — CARTON PILOT\nMay 6–17\n\nWe will compare a new folding carton with the standard carton on parcels under 3 kg. Staff at Pack Station 2 will use the folding carton on orders shipping to Zone B. All other orders use the standard carton. Note the packaging type and filling time on each station log. The depot will compare these logs with reports from the delivery carrier before ordering more cartons.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g15-email",
+              "kind": "email",
+              "body": "To: Rula Tev, depot coordinator\nFrom: Jalen Sato, Pack Station 2\nDate: May 9\nSubject: Carton pilot\n\nThe new design closes faster, and so far none of the Zone B orders has needed extra filler. We found the side tabs particularly easy to handle. However, the sealing tape often wrinkles across the overlapping seam. Could we use the wider roll already stocked at Station 3 for the rest of the trial? I'll note the switch in our log.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g15-email-3",
+              "kind": "email",
+              "body": "To: Jalen Sato\nFrom: Rula Tev\nDate: May 9\nSubject: Re: Carton pilot\n\nYou're welcome to switch to the wider tape tomorrow. Please mark the date in the log so we can compare the two runs. Keep the carton design and order selection the same. The carrier will send its preliminary condition report on May 16. Let's meet on May 20, when both that report and the station logs will be available.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 196,
+              "prompt": "Which parcel qualifies for the new carton?",
+              "choices": {
+                "A": "A 2 kg Zone B order packed at Station 2",
+                "B": "A 2 kg Zone B order packed at Station 3",
+                "C": "A 4 kg Zone B order packed at Station 2",
+                "D": "A 2 kg Zone C order packed at Station 2"
+              },
+              "correct": "A",
+              "explanation": "Mẫu mới dùng tại trạm 2 cho đơn vùng B dưới 3 kg."
+            },
+            {
+              "examPosition": 197,
+              "prompt": "What concern does Jalen raise?",
+              "choices": {
+                "A": "Tape wrinkles across a seam.",
+                "B": "Extra filler is needed for every parcel.",
+                "C": "Side tabs are difficult to fold.",
+                "D": "The new carton closes too slowly."
+              },
+              "correct": "A",
+              "explanation": "Jalen thấy băng keo thường nhăn ở chỗ hai mép chồng nhau."
+            },
+            {
+              "examPosition": 198,
+              "prompt": "When can Jalen first try the wider tape?",
+              "choices": {
+                "A": "May 6",
+                "B": "May 16",
+                "C": "May 10",
+                "D": "May 20"
+              },
+              "correct": "C",
+              "explanation": "Rula trả lời ngày 9 tháng 5 và cho phép đổi vào ngày hôm sau."
+            },
+            {
+              "examPosition": 199,
+              "prompt": "Why does Rula ask Jalen to record the date he switches tape?",
+              "choices": {
+                "A": "To calculate the delivery date for wider tape",
+                "B": "To distinguish results from before and after the switch",
+                "C": "To identify which parcels are over the weight limit",
+                "D": "To confirm the carrier received the condition report"
+              },
+              "correct": "B",
+              "explanation": "Mốc đổi băng keo giúp so sánh kết quả của hai giai đoạn."
+            },
+            {
+              "examPosition": 200,
+              "prompt": "What will be available for the May 20 meeting in addition to station logs?",
+              "choices": {
+                "A": "An invoice for a full carton order",
+                "B": "The next month's shipping schedule",
+                "C": "The carrier's condition report",
+                "D": "A revised design for a new carton"
+              },
+              "correct": "C",
+              "explanation": "Báo cáo tình trạng kiện từ hãng vận chuyển dự kiến có ngày 16 tháng 5, trước buổi họp."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
