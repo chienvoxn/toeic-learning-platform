@@ -14,9 +14,10 @@ Lệnh cần một tài khoản Admin E2E còn hoạt động trong `%LOCALAPPDA
 nếu dùng đường dẫn khác. Seed dùng `valid_demo_package_v5.zip` trong cùng thư mục khi cần
 chuẩn bị bản xem trước cho Teacher A.
 
-Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong thư mục E2E riêng.
-Để ghi bản mật khẩu cục bộ vào thư mục demo của Orchestrator, truyền `--account-sheet` cho
-`python scripts/e2e/seed_demo.py` với đường dẫn tuyệt đối ngoài checkout. Giữ tệp này riêng tư.
+Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong thư mục demo
+cục bộ của Orchestrator. Nếu thư mục demo chưa có, bản Markdown nằm trong thư mục E2E riêng.
+Có thể truyền `--account-sheet` cho `python scripts/e2e/seed_demo.py` để chọn đường dẫn
+tuyệt đối ngoài checkout. Giữ tệp này riêng tư.
 
 | Tài khoản | Vai trò | Điểm bắt đầu |
 | --- | --- | --- |
@@ -46,7 +47,7 @@ Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong 
    riêng tư, lưu trữ và thùng rác. Tạo một bộ thử riêng để nhập CSV hợp lệ, thử CSV sai header
    rồi xuất CSV. Mở Listening Studio để xem transcript và hai câu hỏi của Demo Listening Meeting.
    Mở màn hình nhập gói và dùng ZIP mẫu để trình diễn thao tác tải lên và mở bản xem trước.
-   Seed in ID bản xem trước đã chuẩn bị của Teacher A để đối chiếu.
+   Có thể mở thẳng URL bản xem trước của Teacher A mà seed in ra.
 2. **Admin · 2 phút.** Mở `/admin/vocabulary`, chọn bộ đã gỡ và mở audit của Demo Moderation
    Removed. Mở Demo Moderation Restored để chỉ ra cả sự kiện gỡ lẫn khôi phục.
 3. **Learner Active · 4 phút.** Mở thư viện và lịch sử. Xem kết quả quiz Part 1, đề Part 2 có
@@ -68,6 +69,7 @@ Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong 
   lại từ 0 XP sau khi đã học bằng Learner Fresh, đăng ký một Learner mới bằng giao diện Play.
 - Trạng thái thùng rác tuân theo cửa sổ khôi phục 30 ngày. Dùng một bộ thử riêng cho thao tác
   thay đổi trạng thái trong buổi demo nếu cần giữ bộ minh họa cho lượt sau.
+- Sau lần seed đầu, đợi khoảng 10 phút để thẻ đã được đánh giá **Again** đến hạn theo lịch SRS.
 - Ba bài Listening dùng chung clip MP4 và transcript mẫu để thao tác tra từ. Transcript mẫu
   phục vụ tương tác giao diện. Phần audio riêng dùng quiz Part 2 vì API tải lên của Listening
   Studio chỉ nhận MP4.

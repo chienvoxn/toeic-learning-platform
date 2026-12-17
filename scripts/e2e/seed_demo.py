@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from compose import GATEWAY, OPENER, ROOT, Rejected, locked, private_directory, require, safe_write
 
@@ -25,9 +25,8 @@ ATTEMPTS = "/ms/v1/attempts"
 IMPORTS = "/ms/v1/contents/imports"
 DATA = Path(__file__).with_name("demo-data")
 MEDIA = LESSONS.rsplit("/", 1)[0] + "/media"
-ASSETS = Path(os.environ.get(
-    "TOEIC_DEMO_ASSETS", "D:/Orchestrator/data/artifacts/toeic-learning-platform-micro-1/demo/assets",
-))
+DEMO_DIRECTORY = Path("D:/Orchestrator/data/artifacts/toeic-learning-platform-micro-1/demo")
+ASSETS = Path(os.environ.get("TOEIC_DEMO_ASSETS", str(DEMO_DIRECTORY / "assets")))
 ACCOUNTS = (
     ("admin", "ADMIN", "Demo Admin"),
     ("teacher-a", "TEACHER", "Demo Teacher A"),
@@ -464,7 +463,8 @@ class Seed:
         vocab = self.api.get(VOCAB + "/progress/me", token)
         return {"fresh XP": fresh["totalXp"], "active XP": profile["totalXp"],
                 "active level": profile["level"], "active streak": profile["currentStreak"],
-                "active badges": len(profile["badges"]), "active reviews": vocab["totalReviews"]}
+                "active badges": len(profile["badges"]), "active reviews": vocab["totalReviews"],
+                "active cards due now": vocab["dueNowCards"]}
 
     def import_preview(self, receipt):
         teacher = self.tokens["teacher-a"]
@@ -474,7 +474,7 @@ class Seed:
             stored = json.loads(receipt.read_text(encoding="utf-8"))
             require(stored.get("fixture") == import_id, "Unexpected import receipt.")
             try:
-                job = self.api.get(f"{IMPORTS}/{stored['importId']}", teacher)
+                job = self.api.get(f"{IMPORTS}/{UUID(stored['importId'])}", teacher)
             except ApiError as error:
                 if error.status != 404:
                     raise
@@ -489,7 +489,7 @@ class Seed:
             return {"exam package previews ready": 0, "exam packages already committed": 1}
         require(job["state"] == "VALIDATED", f"Demo import returned state {job['state']}.")
         self.api.get(f"{IMPORTS}/{job['importId']}/preview", teacher)
-        print(f"Teacher A exam package preview ID: {job['importId']}")
+        print(f"Teacher A exam package preview: {GATEWAY}/teacher/quizzes/import/{job['importId']}")
         return {"exam package previews ready": 1, "exam packages already committed": 0}
 
 
@@ -501,7 +501,8 @@ def run(dry_run=False, account_sheet=None):
     directory = private_directory()
     with locked(directory):
         accounts = ensure_accounts(Api(), directory / "accounts.json")
-        write_account_sheet(account_sheet or directory / "DEMO-ACCOUNTS-LOCAL.md", accounts)
+        sheet_directory = DEMO_DIRECTORY if DEMO_DIRECTORY.is_dir() else directory
+        write_account_sheet(account_sheet or sheet_directory / "DEMO-ACCOUNTS-LOCAL.md", accounts)
         tokens = {name: token for name, (_, token) in accounts.items()}
         tokens.update({name + "-id": account["userId"] for name, (account, _) in accounts.items()})
         seed = Seed(Api(), tokens)
