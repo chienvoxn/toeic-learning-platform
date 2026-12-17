@@ -1,0 +1,4044 @@
+{
+  "manifestVersion": 1,
+  "slug": "demo-01-office-hr",
+  "title": "Office & HR — TOEIC Practice Test 01",
+  "tier": "FREE",
+  "revision": 1,
+  "theme": "Office operations, human resources and recruitment, meeting schedules, project management, and internal announcements",
+  "sections": [
+    {
+      "part": 1,
+      "groups": [
+        {
+          "groupKey": "p1-g01",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g01-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g01-image.png",
+              "imagePrompt": "A woman places a stack of name badges on the near end of a reception counter. A man stands behind the counter holding nothing. One monitor sits on the far end. No drawers are open.",
+              "altText": "An office reception area."
+            },
+            {
+              "docKey": "p1-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) A woman is setting some badges on a counter.\n(B) A monitor is being carried through a doorway.\n(C) A man is opening a drawer.\n(D) Some chairs are lined up behind the counter.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 1,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "A",
+              "explanation": "Người phụ nữ đang đặt các thẻ tên lên quầy."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g02",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g02-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g02-image.png",
+              "imagePrompt": "A man in a meeting room is lowering a window shade by pulling its cord. Another person sits with hands on a closed notebook. A whiteboard behind them is blank.",
+              "altText": "A meeting room with two people."
+            },
+            {
+              "docKey": "p1-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) A woman is handing out notebooks.\n(B) Two people are moving a table.\n(C) A man is adjusting a window shade.\n(D) Someone is writing on a whiteboard.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 2,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "C",
+              "explanation": "Người đàn ông đang kéo dây để hạ rèm cửa sổ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g03",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g03-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g03-image.png",
+              "imagePrompt": "An empty office kitchenette. Exactly three mugs hang from hooks under a shelf. A tray rests beside a closed microwave. No cups are on the tray.",
+              "altText": "A kitchenette in an office."
+            },
+            {
+              "docKey": "p1-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) A cabinet door is standing open.\n(B) Some cups have been stacked on a tray.\n(C) A tray has been placed inside a microwave.\n(D) Several mugs are hanging beneath a shelf.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 3,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "D",
+              "explanation": "Các cốc được treo vào móc dưới kệ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g04",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g04-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g04-image.png",
+              "imagePrompt": "A seated employee and a standing colleague look at the same paper spread flat on a desk. The standing colleague points at the sheet. A printer sits idle against the wall.",
+              "altText": "Two employees beside a desk."
+            },
+            {
+              "docKey": "p1-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) Both people are sitting at a desk.\n(B) Some documents are being pinned to a wall.\n(C) A worker is loading paper into a printer.\n(D) Two people are looking at a document.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 4,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "D",
+              "explanation": "Cả hai nhân viên đều đang nhìn tờ giấy trên bàn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g05",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g05-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g05-image.png",
+              "imagePrompt": "An empty training room with lightweight chairs nested in two stacks against the back wall. A floor lamp is beside an empty lectern. No tables are present.",
+              "altText": "A training room viewed from the entrance."
+            },
+            {
+              "docKey": "p1-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) A worker is folding a chair.\n(B) Some chairs have been stacked against a wall.\n(C) A lamp has been set on a lectern.\n(D) Several tables are arranged in a circle.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 5,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Các ghế được xếp chồng sát tường."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g06",
+          "kind": "photo",
+          "documents": [
+            {
+              "docKey": "p1-g06-image",
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "assetRef": "p1-g06-image.png",
+              "imagePrompt": "A technician kneels and plugs a cable into a socket in a floor box below a conference table. The top of the table is empty. A closed equipment case sits nearby.",
+              "altText": "A person beside a conference table."
+            },
+            {
+              "docKey": "p1-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "(A) A technician is wiping the tabletop.\n(B) A person is connecting a cable below a table.\n(C) Two cables are hanging from a wall.\n(D) A case is being lifted onto a table.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p1-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 6,
+              "prompt": "Which statement best describes the photograph?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Kỹ thuật viên đang cắm dây vào ổ dưới bàn."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groups": [
+        {
+          "groupKey": "p2-g01",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Who will show the new hires around?\nW1: (A) Mara from Facilities offered to.\nW1: (B) I started here last March.\nW1: (C) The stairs are around the corner.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 7,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Mara đã tình nguyện dẫn nhân viên mới đi tham quan."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g02",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: When does the interview panel need my notes?\nM1: (A) I took them by hand.\nM1: (B) Before the debrief at four.\nM1: (C) There are three people on it.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 8,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Hạn nộp là trước buổi họp tổng kết lúc bốn giờ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g03",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Where can I leave my visitor badge?\nW1: (A) Visitors need an invitation.\nW1: (B) I’ll be here until five.\nW1: (C) There’s a return tray by the exit.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 9,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Khay trả thẻ nằm cạnh lối ra."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g04",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Why was the room booking canceled?\nM1: (A) Let me send you the room number.\nM1: (B) The client asked to meet online.\nM1: (C) It seats twelve comfortably.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 10,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Khách muốn họp trực tuyến nên phòng không còn cần."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g05",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: How did you get access to the archive?\nW1: (A) The archive closes at six.\nW1: (B) I requested it through the help desk.\nW1: (C) It’s mostly old contracts.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 11,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Người nói làm thủ tục xin quyền qua bộ phận hỗ trợ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g06",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: What should we cover in the kickoff?\nM1: (A) We moved it to Friday.\nM1: (B) I ordered enough folders.\nM1: (C) Let’s start with who owns each task.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 12,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Phân công phụ trách từng việc là nội dung mở đầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g07",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Did the recruiter call you back?\nW1: (A) She left a message while I was out.\nW1: (B) Yes, the application is due today.\nW1: (C) I’ll pick up the phone at the front desk.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 13,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Tin nhắn thoại xác nhận nhà tuyển dụng đã gọi lại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g08",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Can you stay for the budget discussion?\nM1: (A) We stayed at a hotel nearby.\nM1: (B) Only until my next call at eleven.\nM1: (C) The budget includes travel.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 14,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Người nói có thể ở lại đến cuộc gọi lúc 11 giờ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g09",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Have the labels for the mailboxes arrived?\nW1: (A) They’re in a carton under my desk.\nW1: (B) Use the large print setting.\nW1: (C) I think the mail goes out at three.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 15,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Thùng dưới bàn cho biết nhãn đã tới."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g10",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Is this the latest seating plan?\nM1: (A) No, there’s a newer version in the shared folder.\nM1: (B) I sat by the window yesterday.\nM1: (C) We can fit one more chair in here.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 16,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Thư mục chung chứa bản cập nhật hơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g11",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g11-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Will you send one invitation or two?\nW1: (A) Both start with a short presentation.\nW1: (B) One should be enough for both sessions.\nW1: (C) I accepted the invitation yesterday.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g11-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 17,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Phản hồi chọn gửi một lời mời cho cả hai buổi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g12",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g12-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Shall we review the timeline now or after lunch?\nM1: (A) The lunch order is on the counter.\nM1: (B) We reviewed the expense policy.\nM1: (C) After lunch, when Joel gets back.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 18,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Người nói chọn sau bữa trưa khi Joel quay lại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g13",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g13-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Would you rather train on Tuesday or Thursday?\nW1: (A) Thursday works better for my team.\nW1: (B) I trained two new coordinators.\nW1: (C) The training room has a screen.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g13-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 19,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Người nói chọn thứ Năm vì hợp lịch nhóm hơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g14",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g14-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Could you put these forms in alphabetical order?\nM1: (A) I already ordered two boxes of paper.\nM1: (B) Sure, should I sort them by last name?\nM1: (C) The form asks for a work address.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g14-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 20,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Câu hỏi về họ xác nhận sẵn sàng sắp xếp biểu mẫu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g15",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g15-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Why don’t we give applicants a sample task?\nW1: (A) I applied for the position last week.\nW1: (B) It’s assigned to the marketing team.\nW1: (C) Good idea. It would help us compare their work.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g15-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 21,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Người đáp đồng tình và nêu lợi ích khi so sánh ứng viên."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g16",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g16-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Please remind me to close the survey tomorrow.\nM1: (A) The office was closed yesterday.\nM1: (B) We received forty responses.\nM1: (C) I’ll set a reminder for nine.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g16-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 22,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Lập lời nhắc lúc chín giờ đáp ứng yêu cầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g17",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g17-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: I don’t think everyone got the revised agenda.\nW1: (A) The meeting ended on time.\nW1: (B) I like the revised layout.\nW1: (C) I’ll check who was on the mailing list.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g17-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 23,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Kiểm tra danh sách gửi là bước xử lý phù hợp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g18",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g18-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The projector is still in the supply room.\nM1: (A) I’ll bring it up before the presentation.\nM1: (B) I gave the presentation last month.\nM1: (C) We have plenty of supplies.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g18-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 24,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Người đáp sẽ lấy máy chiếu trước buổi trình bày."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g19",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g19-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: There’s nowhere to meet on this floor at two.\nW1: (A) I’ll meet the electrician downstairs at four.\nW1: (B) The small room upstairs is free then.\nW1: (C) They’re replacing the carpet on this floor.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g19-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 25,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Phòng tầng trên còn trống đúng giờ cần."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g20",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g20-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: You’ve booked the panel room, haven’t you?\nM1: (A) I read the book last weekend.\nM1: (B) The panel has already checked the scoring guide.\nM1: (C) Yes, it’s reserved from nine to noon.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g20-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 26,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Khung giờ đã giữ xác nhận việc đặt phòng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g21",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g21-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: The printed copies are for the interns, aren’t they?\nW1: (A) They’re next to the copier.\nW1: (B) I printed them on both sides.\nW1: (C) Actually, they’re for the interviewers.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g21-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 27,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Người đáp đính chính đối tượng nhận bản in."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g22",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g22-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Why is the back entrance locked today?\nM1: (A) The card reader is being replaced.\nM1: (B) The entrance is behind the loading area.\nM1: (C) My card is in the top drawer.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g22-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 28,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Cửa bị khóa vì thiết bị đọc thẻ đang được thay."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g23",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g23-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Do you know who signed off on the overtime request?\nW1: (A) The request is due by Friday.\nW1: (B) I signed up for a morning shift.\nW1: (C) Check the approval column in the worksheet.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g23-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 29,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Cột phê duyệt cho biết người đã duyệt."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g24",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g24-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Would you mind taking the minutes this time?\nM1: (A) Not at all. I’ve got my laptop with me.\nM1: (B) The next meeting starts at half past.\nM1: (C) It takes about twenty minutes to get there.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g24-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 30,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Not at all thể hiện đồng ý ghi biên bản."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g25",
+          "kind": "item",
+          "documents": [
+            {
+              "docKey": "p2-g25-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: How soon could the accounts for the interns be ready?\nW1: (A) We usually take on six interns.\nW1: (B) By Wednesday if we get their names today.\nW1: (C) I work in the accounting office.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "assetRef": "p2-g25-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 31,
+              "prompt": "Which response best fits the remark or question?",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Thứ Tư là thời điểm có thể hoàn tất nếu nhận tên hôm nay."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groups": [
+        {
+          "groupKey": "p3-g01",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Did you review Vera Noll’s application?\nM1: Yes, but I couldn’t find her writing sample.\nW1: She emailed it separately this morning.\nM1: That explains it. I only opened yesterday’s message.\nW1: Could you score it before we invite her in?\nM1: Sure. I’ll use the checklist from the other applications.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 32,
+              "prompt": "What is missing from the file the man reviewed?",
+              "choices": {
+                "A": "A reference letter",
+                "B": "A signed contract",
+                "C": "A writing sample",
+                "D": "An education record"
+              },
+              "correct": "C",
+              "explanation": "Anh chưa thấy bài viết mẫu."
+            },
+            {
+              "examPosition": 33,
+              "prompt": "Why did the man miss the submission?",
+              "choices": {
+                "A": "It arrived in a separate message.",
+                "B": "It had the wrong file extension.",
+                "C": "It was submitted on paper.",
+                "D": "It was sent to another company."
+              },
+              "correct": "A",
+              "explanation": "Bài mẫu đến trong thư riêng sáng nay."
+            },
+            {
+              "examPosition": 34,
+              "prompt": "What will the man do next?",
+              "choices": {
+                "A": "Evaluate the submission",
+                "B": "Schedule an interview",
+                "C": "Update the checklist",
+                "D": "Write an offer letter"
+              },
+              "correct": "A",
+              "explanation": "Anh sẽ chấm bài mẫu trước khi mời ứng viên."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g02",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We need to move Friday’s planning meeting to Thursday afternoon. Mina leaves early Friday.\nM1: We still have fourteen participants, right?\nW1: Yes, and Mina needs to join from home.\nM1: I’ll look for a video-equipped room with enough seats.\nW1: Tell me which room you get.\nM1: I will. Could you send a revised calendar invitation then?",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g02-audio.mp3"
+            },
+            {
+              "docKey": "p3-g02-doc1",
+              "kind": "schedule",
+              "body": "Thursday afternoon | Seats | Video unit\nWillow | 16 | No\nHarbor | 18 | Yes\nAlder | 12 | Yes\nCedar | 10 | No",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 35,
+              "prompt": "Why is the meeting being moved?",
+              "choices": {
+                "A": "A participant has a scheduling conflict.",
+                "B": "The agenda requires more time.",
+                "C": "A room is being repainted.",
+                "D": "A report is late."
+              },
+              "correct": "A",
+              "explanation": "Mina rời đi sớm thứ Sáu."
+            },
+            {
+              "examPosition": 36,
+              "prompt": "Look at the schedule. Which room meets the requirements?",
+              "choices": {
+                "A": "Harbor Room",
+                "B": "Willow Room",
+                "C": "Alder Room",
+                "D": "Cedar Room"
+              },
+              "correct": "A",
+              "explanation": "Harbor có video và đủ chỗ cho 14 người."
+            },
+            {
+              "examPosition": 37,
+              "prompt": "What is the woman asked to update?",
+              "choices": {
+                "A": "The planning report",
+                "B": "A calendar invitation",
+                "C": "The list of attendees",
+                "D": "The room directory"
+              },
+              "correct": "B",
+              "explanation": "Anh nhờ cô cập nhật lời mời lịch."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g03",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: These onboarding captions still show our old address.\nM1: I can fix each one in the layout file.\nW1: We’d be doing this again next spring.\nM1: Right, Finance will move to another floor then. Any ideas?\nW1: Put all the directions on one contact page and link to it.\nM1: I’ll ask the web team if HR can edit that page.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 38,
+              "prompt": "What has the woman found?",
+              "choices": {
+                "A": "Outdated captions",
+                "B": "An incorrect floor plan",
+                "C": "Missing links",
+                "D": "An incomplete employment form"
+              },
+              "correct": "A",
+              "explanation": "Chú thích còn ghi địa chỉ cũ."
+            },
+            {
+              "examPosition": 39,
+              "prompt": "What does she imply by saying “We’d be doing this again next spring”?",
+              "choices": {
+                "A": "The floor change has already happened.",
+                "B": "Editing the captions individually is a temporary fix.",
+                "C": "The guide will be retired in spring.",
+                "D": "The web team has delayed the move."
+              },
+              "correct": "B",
+              "explanation": "Thông tin còn đổi nên sửa từng chỗ chỉ là giải pháp tạm."
+            },
+            {
+              "examPosition": 40,
+              "prompt": "Who will the man contact?",
+              "choices": {
+                "A": "The building manager",
+                "B": "The finance team",
+                "C": "The web team",
+                "D": "The print shop"
+              },
+              "correct": "C",
+              "explanation": "Anh sẽ hỏi nhóm web về quyền chỉnh sửa."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g04",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: What’s holding up the rollout?\nM1: The instructors can’t record until someone approves the demo screens.\nW1: I’ll check the tracker for the person responsible.\nM1: Mention that the recording studio is booked for Wednesday.\nW1: If approval comes after Tuesday, we’ll need another studio slot.\nM1: Exactly. The script is ready whenever the screens are final.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g04-audio.mp3"
+            },
+            {
+              "docKey": "p3-g04-doc1",
+              "kind": "table",
+              "body": "Task | Owner\nApprove demo screens | Rian Voss\nDraft recording script | Tessa Orlenn\nBook training space | Davin Rell\nPublish rollout memo | Nola Venn",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 41,
+              "prompt": "What is delaying the recording?",
+              "choices": {
+                "A": "A microphone is broken.",
+                "B": "An instructor is unavailable.",
+                "C": "The script is incomplete.",
+                "D": "Demo screens need approval."
+              },
+              "correct": "D",
+              "explanation": "Màn hình trình diễn cần được duyệt."
+            },
+            {
+              "examPosition": 42,
+              "prompt": "Look at the tracker. Whom should the woman contact for approval?",
+              "choices": {
+                "A": "Nola Venn",
+                "B": "Tessa Orlenn",
+                "C": "Davin Rell",
+                "D": "Rian Voss"
+              },
+              "correct": "D",
+              "explanation": "Rian phụ trách duyệt màn hình."
+            },
+            {
+              "examPosition": 43,
+              "prompt": "What may need to be rescheduled?",
+              "choices": {
+                "A": "A practice class",
+                "B": "An instructor interview",
+                "C": "A recording session",
+                "D": "A software trial"
+              },
+              "correct": "C",
+              "explanation": "Duyệt muộn sẽ phải đặt lại phòng thu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g05",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Is the copier on six still leaving a dark stripe?\nM1: Yes. Facilities wants a sample with the service request.\nW1: Did you save any of the prints?\nM1: I’ll scan the last one downstairs and attach it.\nW1: The technician isn’t coming until tomorrow.\nM1: Then could you print this afternoon’s interview packets in the training office?",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 44,
+              "prompt": "What fault are the speakers discussing?",
+              "choices": {
+                "A": "A printer has run out of paper.",
+                "B": "A scanner cannot connect.",
+                "C": "An elevator stops unexpectedly.",
+                "D": "A copier marks every page."
+              },
+              "correct": "D",
+              "explanation": "Máy photocopy tạo vệt trên trang in."
+            },
+            {
+              "examPosition": 45,
+              "prompt": "What will be attached to the service request?",
+              "choices": {
+                "A": "A supply list",
+                "B": "A scan of a marked page",
+                "C": "An equipment receipt",
+                "D": "A technician’s invoice"
+              },
+              "correct": "B",
+              "explanation": "Anh sẽ quét và gửi kèm trang có vệt."
+            },
+            {
+              "examPosition": 46,
+              "prompt": "Where are the packets to be printed?",
+              "choices": {
+                "A": "On the sixth floor",
+                "B": "In the training office",
+                "C": "In the interview room",
+                "D": "At the reception desk"
+              },
+              "correct": "B",
+              "explanation": "Anh đề nghị in tại văn phòng đào tạo."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g06",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Did you read the flexible-hours notice?\nM1: Yes. I’m not sure it applies to the service desk.\nW1: It does if someone is available from eight.\nM1: I can take the early shift Tuesday if you cover Monday.\nW1: Fine. Let’s enter that on the rota before telling the manager.\nM1: I’ll open the spreadsheet.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 47,
+              "prompt": "What is the notice about?",
+              "choices": {
+                "A": "A new service desk location",
+                "B": "Changes to annual leave",
+                "C": "Weekend building access",
+                "D": "Flexible working hours"
+              },
+              "correct": "D",
+              "explanation": "Thông báo nói về giờ làm linh hoạt."
+            },
+            {
+              "examPosition": 48,
+              "prompt": "What does the man offer for Tuesday?",
+              "choices": {
+                "A": "Meet with the manager",
+                "B": "Cover the early shift",
+                "C": "Train a colleague",
+                "D": "Open a second service desk"
+              },
+              "correct": "B",
+              "explanation": "Anh đề nghị trực ca sớm thứ Ba."
+            },
+            {
+              "examPosition": 49,
+              "prompt": "What will the pair do before speaking to their manager?",
+              "choices": {
+                "A": "Request extra staffing",
+                "B": "Survey service desk users",
+                "C": "Read another notice",
+                "D": "Record the arrangement"
+              },
+              "correct": "D",
+              "explanation": "Họ sẽ ghi thỏa thuận vào lịch trực."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g07",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I’m showing a candidate the lab at ten tomorrow.\nM1: The east elevator corridor will be blocked for maintenance.\nW1: Can we take the stairs from reception?\nM1: They’ll be inspected too. Ask reception for a temporary pass for the west elevator.\nW1: Does the candidate need to fill out a form online?\nM1: No, but tell her to come a few minutes early so reception can issue the pass.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 50,
+              "prompt": "Whom is the woman expecting?",
+              "choices": {
+                "A": "A lift inspector",
+                "B": "A security guard",
+                "C": "A job candidate",
+                "D": "A laboratory supplier"
+              },
+              "correct": "C",
+              "explanation": "Cô sẽ dẫn một ứng viên tham quan."
+            },
+            {
+              "examPosition": 51,
+              "prompt": "Which route does the man suggest?",
+              "choices": {
+                "A": "The east elevator",
+                "B": "The stairs from reception",
+                "C": "The loading entrance",
+                "D": "The west elevator"
+              },
+              "correct": "D",
+              "explanation": "Anh đề xuất thang máy phía tây."
+            },
+            {
+              "examPosition": 52,
+              "prompt": "Why should the visitor arrive early?",
+              "choices": {
+                "A": "To sign a maintenance log",
+                "B": "To obtain a temporary pass",
+                "C": "To complete a lab test",
+                "D": "To watch a safety video"
+              },
+              "correct": "B",
+              "explanation": "Lễ tân cần thời gian cấp thẻ tạm."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g08",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The vendor offered us an equipment demonstration for the staff fair.\nM1: It needs half an hour after lunch and must finish before the benefits briefing.\nW1: How about the open slot after the safety talk?\nM1: That’s only twenty minutes. Use the break right before the briefing.\nW1: I’ll update the program. Should the practice laptop stay at registration?\nM1: Please move it to the demonstration area for the vendor.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g08-audio.mp3"
+            },
+            {
+              "docKey": "p3-g08-doc1",
+              "kind": "schedule",
+              "body": "12:30–1:00 Lunch\n1:00–1:20 Safety talk\n1:20–1:40 Open slot\n1:40–2:10 Break\n2:10–2:40 Benefits briefing",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 53,
+              "prompt": "What activity is being added to the fair?",
+              "choices": {
+                "A": "A safety talk",
+                "B": "An equipment demonstration",
+                "C": "A registration tutorial",
+                "D": "A benefits briefing"
+              },
+              "correct": "B",
+              "explanation": "Nhà cung cấp sẽ trình diễn thiết bị."
+            },
+            {
+              "examPosition": 54,
+              "prompt": "Look at the schedule. When will the added activity start?",
+              "choices": {
+                "A": "2:10 P.M.",
+                "B": "1:40 P.M.",
+                "C": "12:30 P.M.",
+                "D": "1:20 P.M."
+              },
+              "correct": "B",
+              "explanation": "Khoảng nghỉ đủ 30 phút bắt đầu lúc 1:40."
+            },
+            {
+              "examPosition": 55,
+              "prompt": "What item needs to be relocated?",
+              "choices": {
+                "A": "A desk",
+                "B": "A brochure rack",
+                "C": "A projector",
+                "D": "A laptop"
+              },
+              "correct": "D",
+              "explanation": "Laptop thực hành sẽ chuyển sang khu trình diễn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g09",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Could the intake staff review your draft filing policy?\nM1: I was going to send it straight to the department.\nW1: The intake staff know which fields people usually leave blank.\nM1: Good point. I’ll ask them to try the policy on sample requests.\nW1: Can we have their feedback before Monday’s meeting?\nM1: I’ll ask for their notes by Friday.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 56,
+              "prompt": "What has the man drafted?",
+              "choices": {
+                "A": "A filing policy",
+                "B": "An intake report",
+                "C": "A department budget",
+                "D": "A weekly rota"
+              },
+              "correct": "A",
+              "explanation": "Anh đã soạn chính sách lưu hồ sơ."
+            },
+            {
+              "examPosition": 57,
+              "prompt": "Why consult the intake staff?",
+              "choices": {
+                "A": "They know which information is often missing.",
+                "B": "They manage the department budget.",
+                "C": "They lead Monday meetings.",
+                "D": "They wrote the existing policy."
+              },
+              "correct": "A",
+              "explanation": "Họ biết các trường thường bị bỏ trống."
+            },
+            {
+              "examPosition": 58,
+              "prompt": "How will staff test the policy?",
+              "choices": {
+                "A": "By surveying managers",
+                "B": "By reading meeting minutes",
+                "C": "By counting archived folders",
+                "D": "By using sample requests"
+              },
+              "correct": "D",
+              "explanation": "Họ sẽ áp dụng thử vào các yêu cầu mẫu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g10",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Our new desk lamps are ready for delivery.\nM1: Does the quote still include carrying the boxes upstairs?\nW1: Only for deliveries before noon.\nM1: We need them Wednesday, but the elevator inspection ends at ten.\nW1: I’ll request the Wednesday slot that meets both conditions.\nM1: Copy the building manager so she can keep the loading area clear.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g10-audio.mp3"
+            },
+            {
+              "docKey": "p3-g10-doc1",
+              "kind": "table",
+              "body": "Delivery windows\nWednesday | 8:00 A.M.\nWednesday | 10:30 A.M.\nWednesday | 1:00 P.M.\nThursday | 9:00 A.M.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 59,
+              "prompt": "What item did the office purchase?",
+              "choices": {
+                "A": "Storage cabinets",
+                "B": "Desk chairs",
+                "C": "Desk lamps",
+                "D": "Elevator signs"
+              },
+              "correct": "C",
+              "explanation": "Văn phòng đặt mua đèn bàn."
+            },
+            {
+              "examPosition": 60,
+              "prompt": "Look at the table. When will delivery be requested?",
+              "choices": {
+                "A": "Wednesday at 8:00 A.M.",
+                "B": "Wednesday at 1:00 P.M.",
+                "C": "Wednesday at 10:30 A.M.",
+                "D": "Thursday at 9:00 A.M."
+              },
+              "correct": "C",
+              "explanation": "Giờ này sau khi kiểm tra thang máy và trước trưa thứ Tư."
+            },
+            {
+              "examPosition": 61,
+              "prompt": "Why should the building manager be copied?",
+              "choices": {
+                "A": "To keep a loading area available",
+                "B": "To postpone an elevator inspection",
+                "C": "To approve the price",
+                "D": "To inspect the lamps"
+              },
+              "correct": "A",
+              "explanation": "Người quản lý cần giữ khu dỡ hàng trống."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g11",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g11-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The survey results are ready, but some teams only have two people.\nM1: Could we combine the smallest teams under one heading?\nW1: That would make it harder to tell who wrote a comment.\nM1: It would still show managers which issues need attention.\nW1: I’ll reformat the summary and send it to you this afternoon.\nM1: Thanks. I’ll check it before we release it.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g11-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 62,
+              "prompt": "What are the speakers deciding?",
+              "choices": {
+                "A": "How to report survey results",
+                "B": "How to set up new teams",
+                "C": "How to shorten a questionnaire",
+                "D": "How to recruit participants"
+              },
+              "correct": "A",
+              "explanation": "Họ bàn cách trình bày kết quả."
+            },
+            {
+              "examPosition": 63,
+              "prompt": "Why combine results from small teams?",
+              "choices": {
+                "A": "To obtain more responses",
+                "B": "To display comments alphabetically",
+                "C": "To protect respondents’ privacy",
+                "D": "To identify individual writers"
+              },
+              "correct": "C",
+              "explanation": "Gộp nhóm giúp hạn chế suy ra người viết."
+            },
+            {
+              "examPosition": 64,
+              "prompt": "What will the man receive this afternoon?",
+              "choices": {
+                "A": "A meeting invitation",
+                "B": "The original questionnaire",
+                "C": "A list of employees",
+                "D": "A revised summary"
+              },
+              "correct": "D",
+              "explanation": "Cô sẽ gửi bản tổng hợp chỉnh lại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g12",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g12-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Two teams requested the auditorium Tuesday morning.\nM1: Design needs the big screen for a rehearsal.\nW1: The other request is for a benefits orientation for seven people.\nM1: Try offering HR the huddle room. It has a monitor and enough seats.\nW1: I’ll make sure they don’t need a microphone.\nM1: If they don’t, I’ll send both room confirmations.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 65,
+              "prompt": "Why did Design request the auditorium?",
+              "choices": {
+                "A": "To store equipment",
+                "B": "To hold a staff retreat",
+                "C": "To rehearse with a large screen",
+                "D": "To conduct an orientation"
+              },
+              "correct": "C",
+              "explanation": "Design cần màn hình lớn để diễn tập."
+            },
+            {
+              "examPosition": 66,
+              "prompt": "What is mentioned about the orientation?",
+              "choices": {
+                "A": "It takes place online.",
+                "B": "It has seven attendees.",
+                "C": "It is open to the public.",
+                "D": "Its date has changed."
+              },
+              "correct": "B",
+              "explanation": "Có bảy người tham gia."
+            },
+            {
+              "examPosition": 67,
+              "prompt": "What will the woman check with HR?",
+              "choices": {
+                "A": "Whether a microphone is needed",
+                "B": "Whether the date can move",
+                "C": "Whether an extra instructor can attend",
+                "D": "Whether visitors need badges"
+              },
+              "correct": "A",
+              "explanation": "Cô sẽ xác nhận nhu cầu dùng micro."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g13",
+          "kind": "conversation",
+          "documents": [
+            {
+              "docKey": "p3-g13-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Our pilot users say the inventory dashboard is confusing, but many don’t name a page.\nM1: We can’t fix a screen we can’t identify.\nW1: Could we ask them to name the page or attach a screenshot?\nM1: I’ll add a field for that to the feedback form.\nW1: Then I’ll send them the updated link and ask for examples.\nM1: Perfect. We can review the new reports next week.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "assetRef": "p3-g13-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 68,
+              "prompt": "What are the pilot users testing?",
+              "choices": {
+                "A": "A payroll calculator",
+                "B": "A calendar application",
+                "C": "An inventory dashboard",
+                "D": "A document scanner"
+              },
+              "correct": "C",
+              "explanation": "Họ đang thử bảng điều khiển tồn kho."
+            },
+            {
+              "examPosition": 69,
+              "prompt": "What does the man mean by “We can’t fix a screen we can’t identify”?",
+              "choices": {
+                "A": "The team needs more pilot users.",
+                "B": "The comments need more specific information.",
+                "C": "The screen cannot be repaired remotely.",
+                "D": "The dashboard has been removed."
+              },
+              "correct": "B",
+              "explanation": "Nhóm phải biết người dùng đang nói đến màn hình nào."
+            },
+            {
+              "examPosition": 70,
+              "prompt": "What will the woman distribute?",
+              "choices": {
+                "A": "A dashboard installation file",
+                "B": "A completed repair report",
+                "C": "A new calendar invitation",
+                "D": "An updated feedback link"
+              },
+              "correct": "D",
+              "explanation": "Cô sẽ gửi liên kết biểu mẫu mới."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "groups": [
+        {
+          "groupKey": "p4-g01",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g01-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Hello, this is Nessa from Alderfen Works. Thanks for applying for our project support position. I’ve sent a link with several interview times. Please choose a slot by noon Thursday. The invitation says thirty minutes, but allow an extra fifteen for a short spreadsheet exercise. You won’t need to install anything. We’ll send you a browser link on the day. If the listed times all conflict with your work schedule, reply to my email and I’ll find another opening.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 71,
+              "prompt": "Who is the message intended for?",
+              "choices": {
+                "A": "A job applicant",
+                "B": "A training provider",
+                "C": "A new supervisor",
+                "D": "A software vendor"
+              },
+              "correct": "A",
+              "explanation": "Nessa gọi cho người đã ứng tuyển."
+            },
+            {
+              "examPosition": 72,
+              "prompt": "What should the listener do by noon Thursday?",
+              "choices": {
+                "A": "Install a browser extension",
+                "B": "Submit an application",
+                "C": "Complete a spreadsheet exercise",
+                "D": "Select an interview time"
+              },
+              "correct": "D",
+              "explanation": "Người nghe phải chọn khung giờ trước trưa thứ Năm."
+            },
+            {
+              "examPosition": 73,
+              "prompt": "Why should the listener set aside extra time?",
+              "choices": {
+                "A": "The application must be printed.",
+                "B": "A second interview may take place.",
+                "C": "The interviewers need to check references.",
+                "D": "There will be a short exercise."
+              },
+              "correct": "D",
+              "explanation": "Mười lăm phút bổ sung dành cho bài tập bảng tính."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g02",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g02-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Before we start today’s workshop, please look at the timetable. We’re swapping the process-mapping session and the workbook review because the facilitator for process mapping is stuck on a train. Each will use the other session’s original time and stay in the same room. Lunch and the closing session will run as published. If you didn’t receive a workbook, pick one up at the registration desk before going to your first session.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g02-audio.mp3"
+            },
+            {
+              "docKey": "p4-g02-doc1",
+              "kind": "schedule",
+              "body": "9:30 A.M. Process mapping | Room A\n10:45 A.M. Workbook review | Room B\n12:00 P.M. Lunch\n1:00 P.M. Closing session",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 74,
+              "prompt": "Why are two sessions being swapped?",
+              "choices": {
+                "A": "Several attendees requested an early lunch.",
+                "B": "A room was double-booked.",
+                "C": "Some workbooks have been lost.",
+                "D": "A facilitator has been delayed."
+              },
+              "correct": "D",
+              "explanation": "Người hướng dẫn bị chậm do tàu."
+            },
+            {
+              "examPosition": 75,
+              "prompt": "Look at the timetable. When will process mapping now begin?",
+              "choices": {
+                "A": "9:30 A.M.",
+                "B": "12:00 P.M.",
+                "C": "10:45 A.M.",
+                "D": "1:00 P.M."
+              },
+              "correct": "C",
+              "explanation": "Buổi lập sơ đồ chuyển sang giờ cũ của buổi xem tài liệu."
+            },
+            {
+              "examPosition": 76,
+              "prompt": "Where can listeners collect a workbook?",
+              "choices": {
+                "A": "At the train station",
+                "B": "In the closing session room",
+                "C": "In the lunch area",
+                "D": "At the registration desk"
+              },
+              "correct": "D",
+              "explanation": "Tài liệu có tại bàn đăng ký."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g03",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g03-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: A quick reminder for staff who use the fourth-floor printer. From Monday, jobs will wait in a queue until you tap your badge at the printer. We introduced this setting after finding that documents were often left unattended in the tray. If you send a file and then change your mind, simply leave it in the queue. Anything still waiting at the end of the day will be removed automatically.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 77,
+              "prompt": "What will staff need to do at the printer?",
+              "choices": {
+                "A": "Select a paper tray",
+                "B": "Enter a department code",
+                "C": "Tap their badges",
+                "D": "Attach a cover sheet"
+              },
+              "correct": "C",
+              "explanation": "Máy chỉ in khi nhân viên quét thẻ."
+            },
+            {
+              "examPosition": 78,
+              "prompt": "Why is the setting being introduced?",
+              "choices": {
+                "A": "To calculate printing charges",
+                "B": "To prevent unattended printouts",
+                "C": "To restrict printing to office hours",
+                "D": "To reduce the printer’s electricity use"
+              },
+              "correct": "B",
+              "explanation": "Mục đích là tránh để bản in nằm ngoài mà không ai lấy."
+            },
+            {
+              "examPosition": 79,
+              "prompt": "What happens to jobs still waiting at day’s end?",
+              "choices": {
+                "A": "They are removed automatically.",
+                "B": "They are printed in a single batch.",
+                "C": "They are transferred to another floor.",
+                "D": "They are emailed to their owners."
+              },
+              "correct": "A",
+              "explanation": "Các lệnh chờ sẽ tự bị xóa."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g04",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g04-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: This is Soren from Cindervale Office Services. The acoustic panels you ordered have arrived. Our installer can come Friday morning, but the room must be empty for two hours while the panels are fitted. I see from your order that several tables are fixed to the floor. Those can stay. Just clear the chairs and anything stored along the walls. Please call before three today if we need to arrange a different visit.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 80,
+              "prompt": "What is the purpose of the visit?",
+              "choices": {
+                "A": "To clean office carpets",
+                "B": "To assemble conference tables",
+                "C": "To inspect a storage cabinet",
+                "D": "To install acoustic panels"
+              },
+              "correct": "D",
+              "explanation": "Kỹ thuật viên sẽ lắp các tấm tiêu âm."
+            },
+            {
+              "examPosition": 81,
+              "prompt": "What may remain in the room?",
+              "choices": {
+                "A": "Tables fixed to the floor",
+                "B": "Chairs along the walls",
+                "C": "Movable cabinets",
+                "D": "Boxes of supplies"
+              },
+              "correct": "A",
+              "explanation": "Các bàn được cố định có thể để nguyên."
+            },
+            {
+              "examPosition": 82,
+              "prompt": "When should the customer call if Friday is unsuitable?",
+              "choices": {
+                "A": "Before noon Friday",
+                "B": "Before three today",
+                "C": "On the next business day",
+                "D": "After the work is finished"
+              },
+              "correct": "B",
+              "explanation": "Soren yêu cầu gọi trước ba giờ hôm nay nếu cần đổi lịch."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g05",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g05-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Here’s the latest on the internal directory project. We’ve checked everyone’s name and extension against the current roster. The only open item is the department descriptions. I’m going to circulate those to team leads this afternoon. Please send corrections directly to me by Wednesday so I can make all changes in one place. On Thursday we’ll publish a preview for staff to try before we switch off the old directory.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 83,
+              "prompt": "What project is the speaker reporting on?",
+              "choices": {
+                "A": "An employee directory update",
+                "B": "A redesign of name badges",
+                "C": "A review of staffing levels",
+                "D": "A phone system replacement"
+              },
+              "correct": "A",
+              "explanation": "Người nói cập nhật dự án danh bạ nội bộ."
+            },
+            {
+              "examPosition": 84,
+              "prompt": "What information still needs review?",
+              "choices": {
+                "A": "Department descriptions",
+                "B": "Phone extensions",
+                "C": "Employee names",
+                "D": "Office opening hours"
+              },
+              "correct": "A",
+              "explanation": "Mô tả phòng ban là hạng mục còn lại."
+            },
+            {
+              "examPosition": 85,
+              "prompt": "What will happen on Thursday?",
+              "choices": {
+                "A": "The old directory will be switched off.",
+                "B": "A preview will become available.",
+                "C": "Team leads will receive the first draft.",
+                "D": "The company will issue a new roster."
+              },
+              "correct": "B",
+              "explanation": "Thứ Năm sẽ có bản xem trước để nhân viên dùng thử."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g06",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g06-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Thanks for volunteering at the careers open house. Check the assignment board when you arrive. Jia will be leaving at eleven, so the person assigned to greet visitors at noon will cover her station from eleven until then. No other assignments change. If you’re covering a room, use the laminated sign in the supply bin to show visitors where the next session is being held. You can return the signs at the end of the day.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g06-audio.mp3"
+            },
+            {
+              "docKey": "p4-g06-doc1",
+              "kind": "table",
+              "body": "Name | Station | Shift starts\nJia | Portfolio desk | 9:00\nNoel | Workshop room | 10:00\nPerrin | Welcome desk | 12:00\nElin | Coat check | 12:00",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 86,
+              "prompt": "What event are the listeners helping with?",
+              "choices": {
+                "A": "A product launch",
+                "B": "A careers open house",
+                "C": "A department retreat",
+                "D": "A staff awards dinner"
+              },
+              "correct": "B",
+              "explanation": "Người nghe là tình nguyện viên tại ngày hội nghề nghiệp."
+            },
+            {
+              "examPosition": 87,
+              "prompt": "Look at the board. Which station will the noon greeter cover at eleven?",
+              "choices": {
+                "A": "Portfolio desk",
+                "B": "Workshop room",
+                "C": "Welcome desk",
+                "D": "Coat check"
+              },
+              "correct": "A",
+              "explanation": "Jia phụ trách bàn portfolio, nên người đón khách ca trưa sẽ thay ở đó."
+            },
+            {
+              "examPosition": 88,
+              "prompt": "What should volunteers use to direct visitors?",
+              "choices": {
+                "A": "A text message service",
+                "B": "A floor map on a tablet",
+                "C": "Printed appointment cards",
+                "D": "Laminated signs"
+              },
+              "correct": "D",
+              "explanation": "Người phụ trách phòng dùng biển ép nhựa để chỉ đường."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g07",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g07-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Looking for a quieter spot to write or review documents? Brindlequay Workrooms has opened a set of individual booths on our second floor. Reserve one online for up to two hours. Each has an outlet, an adjustable lamp, and a desk wide enough for two monitors. Booths are designed for quiet work. If you need to make a call, book one of the phone rooms down the hall instead. Members who try a booth this week will receive a free day pass for a colleague.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 89,
+              "prompt": "What is being advertised?",
+              "choices": {
+                "A": "Shared computer monitors",
+                "B": "Individual work booths",
+                "C": "A delivery service",
+                "D": "An office lighting sale"
+              },
+              "correct": "B",
+              "explanation": "Quảng cáo giới thiệu các buồng làm việc cá nhân."
+            },
+            {
+              "examPosition": 90,
+              "prompt": "Where are customers asked to make calls?",
+              "choices": {
+                "A": "Beside the second-floor stairs",
+                "B": "In the individual booths",
+                "C": "At the front desk",
+                "D": "In dedicated phone rooms"
+              },
+              "correct": "D",
+              "explanation": "Khách cần gọi điện được hướng đến phòng điện thoại riêng."
+            },
+            {
+              "examPosition": 91,
+              "prompt": "What can members receive this week?",
+              "choices": {
+                "A": "An extra hour in a booth",
+                "B": "A discount on a desk lamp",
+                "C": "A second computer monitor",
+                "D": "A day pass for a colleague"
+              },
+              "correct": "D",
+              "explanation": "Thành viên dùng thử tuần này được vé một ngày cho đồng nghiệp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g08",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g08-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: If you’re helping with the expense software pilot, you might have noticed the sample receipts look like ordinary purchases. They’re practice documents, and any amounts you enter will stay in the training system. Please try submitting at least one claim with more than one receipt. That’s the step we most want feedback on. On Friday, join our online session to tell us which instructions were unclear. There’s no need to send in your practice receipts.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 92,
+              "prompt": "Who is the announcement for?",
+              "choices": {
+                "A": "Participants in a software pilot",
+                "B": "Suppliers sending invoices",
+                "C": "Employees awaiting reimbursement",
+                "D": "Auditors checking real purchases"
+              },
+              "correct": "A",
+              "explanation": "Thông báo dành cho người dùng thử phần mềm."
+            },
+            {
+              "examPosition": 93,
+              "prompt": "What are listeners asked to try?",
+              "choices": {
+                "A": "Uploading a real invoice",
+                "B": "Printing a reimbursement report",
+                "C": "Submitting a claim with multiple receipts",
+                "D": "Updating a payment account"
+              },
+              "correct": "C",
+              "explanation": "Cần thử gửi yêu cầu có nhiều hơn một biên nhận."
+            },
+            {
+              "examPosition": 94,
+              "prompt": "What will Friday’s session focus on?",
+              "choices": {
+                "A": "An introduction to suppliers",
+                "B": "A review of outstanding payments",
+                "C": "Feedback on unclear instructions",
+                "D": "A demonstration of new hardware"
+              },
+              "correct": "C",
+              "explanation": "Buổi trực tuyến thu phản hồi về hướng dẫn chưa rõ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g09",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g09-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The east entrance will reopen next Wednesday. Until then, please tell scheduled visitors to use the entrance facing the staff garden. Security will staff that door from eight to six. The delivery bay will operate as usual. We’ve corrected the directions on the public website, but calendar invitations sent before today may still show the east entrance. If you have an appointment on your calendar, please update the location field or send your guest a quick note.",
+              "voices": [
+                "W"
+              ],
+              "assetRef": "p4-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 95,
+              "prompt": "What is the announcement mainly about?",
+              "choices": {
+                "A": "The launch of a booking website",
+                "B": "A temporary entrance change",
+                "C": "New hours for the delivery bay",
+                "D": "A staff garden opening"
+              },
+              "correct": "B",
+              "explanation": "Lối phía đông tạm đóng và khách được hướng sang lối khác."
+            },
+            {
+              "examPosition": 96,
+              "prompt": "Where should visitors enter for now?",
+              "choices": {
+                "A": "Through the employee parking garage",
+                "B": "Through the delivery bay",
+                "C": "Through the door facing the staff garden",
+                "D": "Through the east entrance"
+              },
+              "correct": "C",
+              "explanation": "Khách dùng cửa hướng ra vườn nhân viên."
+            },
+            {
+              "examPosition": 97,
+              "prompt": "Why should employees check their invitations?",
+              "choices": {
+                "A": "Visit durations have been shortened.",
+                "B": "Older invitations may list the wrong entrance.",
+                "C": "The security team needs a printed calendar.",
+                "D": "Guest names must be added to a website."
+              },
+              "correct": "B",
+              "explanation": "Lời mời cũ có thể vẫn chỉ cửa phía đông."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g10",
+          "kind": "talk",
+          "documents": [
+            {
+              "docKey": "p4-g10-audio",
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: At today’s welcome session, you’ll hear from Anwen Rusk, who coordinates our internal mentoring program. Her team used to match mentors and new employees by department. They now start with a brief survey of the skills each employee wants to develop. This means your mentor could work somewhere quite different from you. After Anwen’s presentation, you’ll have ten minutes to complete the survey. Please use the link on the last slide. Matching will begin at the end of the month.",
+              "voices": [
+                "M"
+              ],
+              "assetRef": "p4-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 98,
+              "prompt": "Who is Anwen Rusk?",
+              "choices": {
+                "A": "A department head who hires interns",
+                "B": "A former participant sharing feedback",
+                "C": "A mentoring program coordinator",
+                "D": "A supplier of training software"
+              },
+              "correct": "C",
+              "explanation": "Cô điều phối chương trình cố vấn."
+            },
+            {
+              "examPosition": 99,
+              "prompt": "How are matches now determined?",
+              "choices": {
+                "A": "By order of registration",
+                "B": "By employees’ development goals",
+                "C": "By years of service",
+                "D": "By department assignments"
+              },
+              "correct": "B",
+              "explanation": "Khảo sát ghi kỹ năng nhân viên muốn phát triển."
+            },
+            {
+              "examPosition": 100,
+              "prompt": "What will attendees do after the presentation?",
+              "choices": {
+                "A": "Create the presentation slides",
+                "B": "Review printed résumés",
+                "C": "Complete a survey",
+                "D": "Meet their assigned mentor"
+              },
+              "correct": "C",
+              "explanation": "Người dự có mười phút để làm khảo sát."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "groups": [
+        {
+          "groupKey": "p5-g01",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 101,
+              "prompt": "The records coordinator checked the address _____ before mailing the contract.",
+              "choices": {
+                "A": "careful",
+                "B": "carefully",
+                "C": "carefulness",
+                "D": "care"
+              },
+              "correct": "B",
+              "explanation": "Trạng từ carefully bổ nghĩa cho động từ checked."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g02",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 102,
+              "prompt": "By the time the auditors arrived, Lena _____ the receipts into folders.",
+              "choices": {
+                "A": "had sorted",
+                "B": "will sort",
+                "C": "is sorting",
+                "D": "has sorted"
+              },
+              "correct": "A",
+              "explanation": "Việc phân loại hoàn thành trước mốc quá khứ arrived nên dùng had sorted."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g03",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 103,
+              "prompt": "Applicants should reply _____ the invitation within two business days.",
+              "choices": {
+                "A": "on",
+                "B": "to",
+                "C": "for",
+                "D": "at"
+              },
+              "correct": "B",
+              "explanation": "Cấu trúc reply to đi với lời mời."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g04",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 104,
+              "prompt": "_____ the panel wanted to finish early, it gave each applicant the same amount of time.",
+              "choices": {
+                "A": "Once",
+                "B": "Unless",
+                "C": "Because",
+                "D": "Although"
+              },
+              "correct": "D",
+              "explanation": "Although diễn tả sự nhượng bộ giữa mong muốn kết thúc sớm và việc dành thời lượng như nhau."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g05",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 105,
+              "prompt": "Both supervisors have agreed to let employees choose _____ own start times.",
+              "choices": {
+                "A": "theirs",
+                "B": "their",
+                "C": "they",
+                "D": "them"
+              },
+              "correct": "B",
+              "explanation": "Tính từ sở hữu their đứng trước cụm own start times."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g06",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 106,
+              "prompt": "The revised expense form is considerably _____ than the original one.",
+              "choices": {
+                "A": "most short",
+                "B": "short",
+                "C": "shorter",
+                "D": "shortest"
+              },
+              "correct": "C",
+              "explanation": "Than đi với dạng so sánh hơn shorter."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g07",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 107,
+              "prompt": "Once the minutes _____ by the chair, they will be sent to all attendees.",
+              "choices": {
+                "A": "are approved",
+                "B": "approve",
+                "C": "had approved",
+                "D": "will approve"
+              },
+              "correct": "A",
+              "explanation": "Minutes là đối tượng được duyệt; mệnh đề thời gian dùng hiện tại đơn bị động."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g08",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 108,
+              "prompt": "The recruiter asked whether Ms. Venn was _____ for a call at ten.",
+              "choices": {
+                "A": "availably",
+                "B": "avail",
+                "C": "availability",
+                "D": "available"
+              },
+              "correct": "D",
+              "explanation": "Sau was cần tính từ available để chỉ tình trạng có thể tham gia."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g09",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 109,
+              "prompt": "Neither of the two draft budgets _____ travel costs for the second quarter.",
+              "choices": {
+                "A": "including",
+                "B": "have included",
+                "C": "includes",
+                "D": "include them"
+              },
+              "correct": "C",
+              "explanation": "Neither of là chủ ngữ số ít trong văn phong này và cần động từ hữu hạn includes."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g10",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 110,
+              "prompt": "The designer used a blank wall _____ the revised floor plan during the meeting.",
+              "choices": {
+                "A": "displayed",
+                "B": "was displaying",
+                "C": "displays",
+                "D": "to display"
+              },
+              "correct": "D",
+              "explanation": "To display nêu mục đích của việc dùng bức tường."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g11",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 111,
+              "prompt": "All receipts _____ before the merger are stored in a separate archive.",
+              "choices": {
+                "A": "issued",
+                "B": "were issued",
+                "C": "issue",
+                "D": "issuing"
+              },
+              "correct": "A",
+              "explanation": "Issued rút gọn mệnh đề quan hệ bị động bổ nghĩa cho receipts."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g12",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 112,
+              "prompt": "The space beside the elevator is wide _____ for a second noticeboard.",
+              "choices": {
+                "A": "enough",
+                "B": "very",
+                "C": "too",
+                "D": "so"
+              },
+              "correct": "A",
+              "explanation": "Enough đứng sau tính từ wide và trước cụm for."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g13",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 113,
+              "prompt": "Please forward the draft to Nara, _____ will consolidate the feedback.",
+              "choices": {
+                "A": "which",
+                "B": "who",
+                "C": "whom",
+                "D": "whose"
+              },
+              "correct": "B",
+              "explanation": "Who là chủ ngữ của will consolidate và chỉ người."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g14",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 114,
+              "prompt": "Employees may collect a locker key _____ they have signed the checkout form.",
+              "choices": {
+                "A": "instead of",
+                "B": "during",
+                "C": "despite",
+                "D": "after"
+              },
+              "correct": "D",
+              "explanation": "After nối hai mệnh đề và diễn tả trình tự."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g15",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 115,
+              "prompt": "There has been _____ interest in the lunchtime training sessions this month.",
+              "choices": {
+                "A": "consideration",
+                "B": "consider",
+                "C": "considerable",
+                "D": "considerably"
+              },
+              "correct": "C",
+              "explanation": "Tính từ considerable bổ nghĩa cho danh từ interest."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g16",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 116,
+              "prompt": "To avoid going over budget, the project lead asked us to _____ expenses every Friday.",
+              "choices": {
+                "A": "lend",
+                "B": "urge",
+                "C": "track",
+                "D": "host"
+              },
+              "correct": "C",
+              "explanation": "Track expenses là theo dõi chi phí."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g17",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 117,
+              "prompt": "If a guest cannot attend, please _____ the booking so the room can be used by someone else.",
+              "choices": {
+                "A": "cancel",
+                "B": "assign",
+                "C": "confirm",
+                "D": "extend"
+              },
+              "correct": "A",
+              "explanation": "Hủy đặt chỗ thì phòng mới được giải phóng cho người khác."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g18",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 118,
+              "prompt": "The new checklist will help staff _____ problems that would otherwise go unnoticed.",
+              "choices": {
+                "A": "grant",
+                "B": "identify",
+                "C": "renew",
+                "D": "dispatch"
+              },
+              "correct": "B",
+              "explanation": "Identify problems là nhận diện các vấn đề."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g19",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 119,
+              "prompt": "We cannot stage the workshop until Facilities confirms the room’s maximum _____.",
+              "choices": {
+                "A": "capacity",
+                "B": "frequency",
+                "C": "inventory",
+                "D": "duration"
+              },
+              "correct": "A",
+              "explanation": "Maximum capacity chỉ sức chứa tối đa của phòng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g20",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 120,
+              "prompt": "The team made a _____ effort to contact every applicant before the holiday.",
+              "choices": {
+                "A": "routine",
+                "B": "concerted",
+                "C": "distant",
+                "D": "conditional"
+              },
+              "correct": "B",
+              "explanation": "Concerted effort chỉ nỗ lực có chủ đích và phối hợp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g21",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 121,
+              "prompt": "If the shipment arrives late, we have a _____ plan to borrow desks from the training unit.",
+              "choices": {
+                "A": "recruitment",
+                "B": "recognition",
+                "C": "contingency",
+                "D": "retention"
+              },
+              "correct": "C",
+              "explanation": "Contingency plan là phương án dự phòng cho tình huống phát sinh."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g22",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 122,
+              "prompt": "The agenda is still _____ because we are waiting for the speakers’ final confirmation.",
+              "choices": {
+                "A": "permanent",
+                "B": "eligible",
+                "C": "tentative",
+                "D": "vacant"
+              },
+              "correct": "C",
+              "explanation": "Tentative chỉ lịch tạm thời khi chưa xác nhận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g23",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 123,
+              "prompt": "The coordinator asked a colleague to _____ the discussion so every team had a chance to speak.",
+              "choices": {
+                "A": "purchase",
+                "B": "nominate",
+                "C": "estimate",
+                "D": "facilitate"
+              },
+              "correct": "D",
+              "explanation": "Facilitate the discussion là điều phối để mọi nhóm được phát biểu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g24",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 124,
+              "prompt": "Please _____ attendance by Friday so we can order the right number of meals.",
+              "choices": {
+                "A": "pursue",
+                "B": "confirm",
+                "C": "retain",
+                "D": "transfer"
+              },
+              "correct": "B",
+              "explanation": "Confirm attendance là xác nhận tham dự để đếm suất ăn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g25",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 125,
+              "prompt": "The vacancy attracted several candidates with _____ experience managing office moves.",
+              "choices": {
+                "A": "portable",
+                "B": "expired",
+                "C": "adjacent",
+                "D": "relevant"
+              },
+              "correct": "D",
+              "explanation": "Relevant experience là kinh nghiệm phù hợp với vị trí."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g26",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 126,
+              "prompt": "Because one supplier raised its price, the committee decided to _____ the bids before making an award.",
+              "choices": {
+                "A": "forward",
+                "B": "archive",
+                "C": "withdraw",
+                "D": "reassess"
+              },
+              "correct": "D",
+              "explanation": "Reassess là đánh giá lại các hồ sơ chào giá trước khi chọn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g27",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 127,
+              "prompt": "The two teams settled the scheduling dispute by reaching a _____.",
+              "choices": {
+                "A": "quotation",
+                "B": "compromise",
+                "C": "forecast",
+                "D": "reservation"
+              },
+              "correct": "B",
+              "explanation": "Reach a compromise là đi đến thỏa hiệp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g28",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 128,
+              "prompt": "The meeting opened with a brief _____ of the decisions made at the previous session.",
+              "choices": {
+                "A": "recap",
+                "B": "deadline",
+                "C": "venue",
+                "D": "forecast"
+              },
+              "correct": "A",
+              "explanation": "Recap là phần tóm tắt những quyết định đã đưa ra."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g29",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 129,
+              "prompt": "The launch date has been _____ until the vendor can deliver the missing equipment.",
+              "choices": {
+                "A": "renewed",
+                "B": "submitted",
+                "C": "postponed",
+                "D": "recruited"
+              },
+              "correct": "C",
+              "explanation": "Postpone là dời sự kiện đến thời điểm muộn hơn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g30",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 130,
+              "prompt": "At the end of a temporary assignment, return any company equipment in your _____.",
+              "choices": {
+                "A": "attendance",
+                "B": "admission",
+                "C": "reception",
+                "D": "possession"
+              },
+              "correct": "D",
+              "explanation": "In your possession nghĩa là đang do bạn giữ."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "groups": [
+        {
+          "groupKey": "p6-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g01-doc1",
+              "kind": "email",
+              "body": "Subject: Changes to the visitor sign-in process\n\nBeginning May 12, reception will ask each visitor to enter a host’s name on the sign-in tablet. The tablet will [131] send a message to that employee. If a visitor does not know the host’s name, reception can search for an appointment using the visitor’s last name. [132] The confirmation message will contain a link to a map of the lobby.\n\nPlease [133] your guests in the lobby rather than asking them to find your office on their own. These changes should help us [134] wait times without adding extra steps for our visitors.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 131,
+              "prompt": "Choose the word for blank [131].",
+              "choices": {
+                "A": "individually",
+                "B": "automatically",
+                "C": "previously",
+                "D": "approximately"
+              },
+              "correct": "B",
+              "explanation": "Thiết bị sẽ tự gửi thông báo sau thao tác đăng ký."
+            },
+            {
+              "examPosition": 132,
+              "prompt": "Which sentence best fits blank [132]?",
+              "choices": {
+                "A": "When scheduling a visit, send the guest a confirmation from the booking system.",
+                "B": "Staff can download last month’s visitor totals.",
+                "C": "The lobby floor was polished during the weekend.",
+                "D": "Reception has changed the supplier of employee badges."
+              },
+              "correct": "A",
+              "explanation": "Câu này giới thiệu thông báo xác nhận có chứa bản đồ ở câu sau."
+            },
+            {
+              "examPosition": 133,
+              "prompt": "Choose the word for blank [133].",
+              "choices": {
+                "A": "attend",
+                "B": "report",
+                "C": "meet",
+                "D": "appoint"
+              },
+              "correct": "C",
+              "explanation": "Meet your guests là gặp khách ở sảnh."
+            },
+            {
+              "examPosition": 134,
+              "prompt": "Choose the word for blank [134].",
+              "choices": {
+                "A": "decline",
+                "B": "less",
+                "C": "short",
+                "D": "reduce"
+              },
+              "correct": "D",
+              "explanation": "Sau help us cần động từ chỉ hành động giảm thời gian chờ; reduce nhận tân ngữ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g02-doc1",
+              "kind": "notice",
+              "body": "Quiet hours in the west wing\n\nThe west wing will be reserved for candidate interviews on June 4 and 5. During that period, please hold informal conversations in the kitchen or east corridor. [135] This will keep voices from carrying through the partition beside Room W4.\n\nThe printers will remain [136] throughout both days. However, use the staff entrance if you need to collect a large print job, [137] you would otherwise pass the interview rooms. Once the interviews are [138], visitors may use the west corridor as usual.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 135,
+              "prompt": "Which sentence best fits blank [135]?",
+              "choices": {
+                "A": "The new printer can scan double-sided pages.",
+                "B": "Please take phone calls in those areas as well.",
+                "C": "Several candidates have submitted paper résumés.",
+                "D": "The kitchen will be repainted in July."
+              },
+              "correct": "B",
+              "explanation": "Câu phù hợp mở rộng chỉ dẫn giữ yên lặng sang các cuộc gọi."
+            },
+            {
+              "examPosition": 136,
+              "prompt": "Choose the word for blank [136].",
+              "choices": {
+                "A": "operationally",
+                "B": "operation",
+                "C": "operate",
+                "D": "operational"
+              },
+              "correct": "D",
+              "explanation": "Sau remain cần tính từ operational."
+            },
+            {
+              "examPosition": 137,
+              "prompt": "Choose the word for blank [137].",
+              "choices": {
+                "A": "whereas",
+                "B": "unless",
+                "C": "since",
+                "D": "even if"
+              },
+              "correct": "C",
+              "explanation": "Since nêu lý do cần đi qua lối nhân viên."
+            },
+            {
+              "examPosition": 138,
+              "prompt": "Choose the word for blank [138].",
+              "choices": {
+                "A": "over",
+                "B": "around",
+                "C": "aside",
+                "D": "apart"
+              },
+              "correct": "A",
+              "explanation": "Be over nghĩa là đã kết thúc."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g03-doc1",
+              "kind": "article",
+              "body": "A shorter route to technician training\n\nLast year, halfway through its spring production cycle, Larkfen Components [139] its first group of apprentice technicians on the factory floor. Previously, recruits spent their first week watching recorded demonstrations. [140] In the new format, a technician demonstrates a procedure, then lets each recruit try it on spare equipment.\n\nThe approach gives instructors a chance to correct small mistakes [141] the recruits start handling customer equipment. The training team will compare the groups’ performance after three months to see whether the change has been [142].",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 139,
+              "prompt": "Choose the verb for blank [139].",
+              "choices": {
+                "A": "has trained",
+                "B": "will train",
+                "C": "trained",
+                "D": "trains"
+              },
+              "correct": "C",
+              "explanation": "Đoạn mô tả nhóm đầu tiên đã được đào tạo tại một mốc quá khứ."
+            },
+            {
+              "examPosition": 140,
+              "prompt": "Which sentence best fits blank [140]?",
+              "choices": {
+                "A": "The factory introduced a different work schedule on Fridays.",
+                "B": "Now recruits practice the same procedures with an instructor present.",
+                "C": "The recorded demonstrations included a tour of the cafeteria.",
+                "D": "Orders for spare equipment are handled by the sales office."
+              },
+              "correct": "B",
+              "explanation": "Câu chuyển từ hình thức cũ sang thực hành có giảng viên."
+            },
+            {
+              "examPosition": 141,
+              "prompt": "Choose the connector for blank [141].",
+              "choices": {
+                "A": "unless",
+                "B": "before",
+                "C": "although",
+                "D": "whereas"
+              },
+              "correct": "B",
+              "explanation": "Lỗi được sửa trước khi học viên thao tác trên thiết bị của khách."
+            },
+            {
+              "examPosition": 142,
+              "prompt": "Choose the word for blank [142].",
+              "choices": {
+                "A": "effect",
+                "B": "effectiveness",
+                "C": "effective",
+                "D": "effectively"
+              },
+              "correct": "C",
+              "explanation": "Has been cần tính từ effective để mô tả hiệu quả."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p6-g04-doc1",
+              "kind": "notice",
+              "body": "Pilot process for requesting equipment\n\nFrom August 6, employees in the design unit should use the online request form for loan equipment. The form asks for a return date and a brief [143] of the intended use. All requests [144] by the unit coordinator before being sent to the equipment desk.\n\nIf you need to keep an item for longer than planned, update the original request before the due date. [145] The equipment desk can then release the original booking if a different item is required. We’ll collect feedback [146] the pilot and decide whether to extend the process to other units.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 143,
+              "prompt": "Choose the word for blank [143].",
+              "choices": {
+                "A": "described",
+                "B": "describe",
+                "C": "descriptively",
+                "D": "description"
+              },
+              "correct": "D",
+              "explanation": "Sau a brief cần danh từ description."
+            },
+            {
+              "examPosition": 144,
+              "prompt": "Choose the phrase for blank [144].",
+              "choices": {
+                "A": "will be reviewed",
+                "B": "will review",
+                "C": "have reviewed",
+                "D": "reviewing"
+              },
+              "correct": "A",
+              "explanation": "Yêu cầu được người điều phối duyệt trong quy trình sắp áp dụng nên dùng tương lai bị động."
+            },
+            {
+              "examPosition": 145,
+              "prompt": "Which sentence best fits blank [145]?",
+              "choices": {
+                "A": "If an extension is unavailable, ask the desk about a replacement.",
+                "B": "The equipment desk has a separate phone for delivery drivers.",
+                "C": "Please store the item in its original case during transport.",
+                "D": "Several new employees joined the design unit this month."
+              },
+              "correct": "A",
+              "explanation": "Câu này giới thiệu thiết bị thay thế, làm rõ lý do giải phóng lượt đặt cũ."
+            },
+            {
+              "examPosition": 146,
+              "prompt": "Choose the preposition for blank [146].",
+              "choices": {
+                "A": "except",
+                "B": "among",
+                "C": "beneath",
+                "D": "during"
+              },
+              "correct": "D",
+              "explanation": "During the pilot nghĩa là trong thời gian thí điểm."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "groups": [
+        {
+          "groupKey": "p7-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g01-doc1",
+              "kind": "email",
+              "body": "To: South Office staff\nSubject: Mail collection during lobby repairs\n\nStarting Monday, outgoing mail will be collected from the staff kitchen at 3:30 P.M. Place ordinary letters in the blue tray by 3:15. Anything requiring a signature should be handed directly to the mail clerk when she arrives. [1] The clerk will carry a handheld scanner for those items. [2] Packages for internal departments should still go on the labeled shelves in the copy room. [3] Normal lobby service is expected to resume on April 20. [4]",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 147,
+              "prompt": "Where should staff leave ordinary outgoing letters?",
+              "choices": {
+                "A": "At the lobby desk",
+                "B": "In the blue tray in the kitchen",
+                "C": "Beside the scanner",
+                "D": "On a copy-room shelf"
+              },
+              "correct": "B",
+              "explanation": "Thư thường được đặt trong khay xanh ở bếp."
+            },
+            {
+              "examPosition": 148,
+              "prompt": "What stays in the copy room under the temporary procedure?",
+              "choices": {
+                "A": "Unsorted outgoing letters",
+                "B": "Packages for internal departments",
+                "C": "Items requiring a signature",
+                "D": "A handheld scanner"
+              },
+              "correct": "B",
+              "explanation": "Kiện đồ gửi các phòng ban vẫn để trên kệ phòng sao chụp."
+            },
+            {
+              "examPosition": 149,
+              "prompt": "Where does this sentence best fit? \"The scanner also prints a receipt, which you should keep until the item has been delivered.\"",
+              "choices": {
+                "A": "[2]",
+                "B": "[4]",
+                "C": "[3]",
+                "D": "[1]"
+              },
+              "correct": "A",
+              "explanation": "Vị trí [2] nối ngay sau thao tác quét các món cần chữ ký và trước khi chuyển chủ đề."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g02-doc1",
+              "kind": "advertisement",
+              "body": "Do you enjoy solving scheduling puzzles? Fernbarrow Studios is hiring a production scheduler for a six-month assignment. You will maintain the studio calendar, check availability with freelance staff, and alert project leads to clashes. Familiarity with calendar software is required. Experience in studio production is welcome, but we train new hires on studio procedures. The role is on-site three days a week. Include a brief example of a scheduling conflict you resolved when you apply through our careers portal.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 150,
+              "prompt": "What is a duty of the advertised role?",
+              "choices": {
+                "A": "Alerting project leads to calendar conflicts",
+                "B": "Hiring freelance photographers",
+                "C": "Writing a production budget",
+                "D": "Buying studio equipment"
+              },
+              "correct": "A",
+              "explanation": "Người giữ lịch phải báo cho trưởng dự án về các xung đột lịch."
+            },
+            {
+              "examPosition": 151,
+              "prompt": "Which qualification is required?",
+              "choices": {
+                "A": "A project management certificate",
+                "B": "Six months of studio experience",
+                "C": "A degree in production",
+                "D": "Familiarity with calendar software"
+              },
+              "correct": "D",
+              "explanation": "Thông thạo phần mềm lịch là điều kiện được nêu rõ."
+            },
+            {
+              "examPosition": 152,
+              "prompt": "What should an application include?",
+              "choices": {
+                "A": "An example of resolving a scheduling problem",
+                "B": "A preferred work location",
+                "C": "Copies of previous studio calendars",
+                "D": "A list of freelance contacts"
+              },
+              "correct": "A",
+              "explanation": "Ứng viên phải kể ngắn về một xung đột lịch đã xử lý."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g03-doc1",
+              "kind": "chat",
+              "body": "09:05 Nola: Has the client approved the cover slide? Their logo is still missing from the draft.\n09:07 Bram: They approved the layout yesterday. Their communications team is sending a new logo by noon.\n09:09 Nola: I’ve asked the printer to hold our slot until two. We can make it if I get the logo by one.\n09:10 Bram: I’ll forward it as soon as it arrives. In the meantime, could you check the names on slide four? I copied them from last month’s roster.\n09:11 Nola: I’ll compare them with the list from yesterday’s call.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 153,
+              "prompt": "What did the client approve yesterday?",
+              "choices": {
+                "A": "The slide layout",
+                "B": "The roster of names",
+                "C": "The new logo",
+                "D": "The print deadline"
+              },
+              "correct": "A",
+              "explanation": "Bram nói khách đã duyệt bố cục."
+            },
+            {
+              "examPosition": 154,
+              "prompt": "Why has Nola contacted the printer?",
+              "choices": {
+                "A": "To change the number of copies",
+                "B": "To request a sample binding",
+                "C": "To keep a printing slot available",
+                "D": "To correct a bill"
+              },
+              "correct": "C",
+              "explanation": "Cô nhờ nhà in giữ lượt đến hai giờ."
+            },
+            {
+              "examPosition": 155,
+              "prompt": "Which task can Nola complete before receiving the logo?",
+              "choices": {
+                "A": "Approve the client’s branding",
+                "B": "Print the finished slides",
+                "C": "Update the studio roster",
+                "D": "Verify names on a slide"
+              },
+              "correct": "D",
+              "explanation": "Cô có thể đối chiếu tên với danh sách từ cuộc gọi hôm qua."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g04-doc1",
+              "kind": "notice",
+              "body": "Staff bicycle storage\n\nThe enclosed bike room beside the loading bay opens May 3. To use it, ask Security to enable your ID badge. Access is available around the clock once your badge is enabled. Space is first come, first served. Bikes may stay overnight, but please remove them if you will be away for more than three days. Helmets can be kept on the upper shelf during your shift. Tools on the repair stand must stay in the room.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 156,
+              "prompt": "How can an employee gain access to the bike room?",
+              "choices": {
+                "A": "Have Security enable an ID badge",
+                "B": "Collect a physical key at the loading bay",
+                "C": "Show a bicycle registration receipt",
+                "D": "Reserve a space online"
+              },
+              "correct": "A",
+              "explanation": "Security cần cấp quyền cho thẻ nhân viên."
+            },
+            {
+              "examPosition": 157,
+              "prompt": "Which action is NOT permitted?",
+              "choices": {
+                "A": "Storing a helmet during a shift",
+                "B": "Keeping a bicycle there overnight",
+                "C": "Taking the repair tools out of the room",
+                "D": "Entering after regular office hours"
+              },
+              "correct": "C",
+              "explanation": "Dụng cụ phải ở trong phòng, còn ba việc kia được cho phép."
+            },
+            {
+              "examPosition": 158,
+              "prompt": "What should an employee do before a week away?",
+              "choices": {
+                "A": "Deactivate their ID badge",
+                "B": "Book the upper shelf",
+                "C": "Remove their bicycle",
+                "D": "Sign up for a repair appointment"
+              },
+              "correct": "C",
+              "explanation": "Nếu vắng hơn ba ngày thì phải mang xe đi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g05",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g05-doc1",
+              "kind": "article",
+              "body": "When the accounts team at Thornwick Paper introduced meeting-free mornings, it expected faster completion of monthly reports. Instead, the first month brought a backlog of questions normally settled in quick check-ins. The team kept the quiet hours but added a shared question log. Each afternoon one team member takes a turn answering straightforward entries and routing complicated ones to the right colleague. Since the log was introduced, most questions have been resolved on the day they were posted.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 159,
+              "prompt": "What problem arose during the first month?",
+              "choices": {
+                "A": "Questions accumulated without answers.",
+                "B": "The question log became inaccessible.",
+                "C": "Afternoon meetings conflicted with training.",
+                "D": "Reports were sent twice."
+              },
+              "correct": "A",
+              "explanation": "Bỏ cuộc họp ngắn khiến các câu hỏi tồn đọng."
+            },
+            {
+              "examPosition": 160,
+              "prompt": "In the passage, “routing” is closest in meaning to which word?",
+              "choices": {
+                "A": "Removing",
+                "B": "Recording",
+                "C": "Directing",
+                "D": "Measuring"
+              },
+              "correct": "C",
+              "explanation": "Routing ở đây là chuyển câu hỏi đến đúng người."
+            },
+            {
+              "examPosition": 161,
+              "prompt": "What has the team kept since the initial change?",
+              "choices": {
+                "A": "Meeting-free mornings",
+                "B": "Paper records of all requests",
+                "C": "A single permanent person answering questions",
+                "D": "A fixed morning check-in"
+              },
+              "correct": "A",
+              "explanation": "Nhóm giữ giờ yên tĩnh buổi sáng và thêm nhật ký câu hỏi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g06",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g06-doc1",
+              "kind": "email",
+              "body": "To: Department coordinators\nSubject: Summer intern welcome kits\n\nPlease enter the number of welcome kits you need in the staffing sheet by May 21. Enter your confirmed interns only. We have enough kits to cover six late additions across the company, and People Operations will hold those centrally. Each kit includes a building map, a notebook, and an access-card sleeve. The card itself must be collected in person at Security. Kits will be delivered to department coordinators on June 2, two days before orientation.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 162,
+              "prompt": "Which interns should coordinators count in the staffing sheet?",
+              "choices": {
+                "A": "Only interns arriving after orientation",
+                "B": "Only interns who requested a notebook",
+                "C": "All candidates who attended a final interview",
+                "D": "Only interns whose places are confirmed"
+              },
+              "correct": "D",
+              "explanation": "Chỉ điền số thực tập sinh đã xác nhận."
+            },
+            {
+              "examPosition": 163,
+              "prompt": "What is absent from the welcome kit?",
+              "choices": {
+                "A": "A card sleeve",
+                "B": "An access card",
+                "C": "A map",
+                "D": "A notebook"
+              },
+              "correct": "B",
+              "explanation": "Bộ kit có bao thẻ, còn thẻ thật nhận trực tiếp ở Security."
+            },
+            {
+              "examPosition": 164,
+              "prompt": "When is orientation scheduled?",
+              "choices": {
+                "A": "June 2",
+                "B": "June 6",
+                "C": "June 4",
+                "D": "May 21"
+              },
+              "correct": "C",
+              "explanation": "Ngày phát kit 2/6 sớm hơn buổi định hướng hai ngày."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g07",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g07-doc1",
+              "kind": "form",
+              "body": "Velloran Workspaces — Training request\nEmployee: Lio Parren\nCourse: Practical Interviewing\nFirst choice: July 8, afternoon\nAlternate: July 10, morning\nReason: I’ll join the service team’s interview panel in August and need practice scoring answers consistently.\nSupervisor approval: R. Elmick, June 14\nTraining desk note: July 8 is full. A seat has been held on July 10 until June 19. Please confirm by replying to this form. The desk will send the course link after confirmation.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 165,
+              "prompt": "Why does Lio Parren want to take the course?",
+              "choices": {
+                "A": "To prepare for a personal job interview",
+                "B": "To apply to the training desk",
+                "C": "To improve the team’s call scheduling",
+                "D": "To practice rating interview answers"
+              },
+              "correct": "D",
+              "explanation": "Lio sắp chấm phỏng vấn nên muốn luyện đánh giá nhất quán."
+            },
+            {
+              "examPosition": 166,
+              "prompt": "When is the held seat available?",
+              "choices": {
+                "A": "On the afternoon of July 8",
+                "B": "On the morning of June 19",
+                "C": "On the afternoon of June 14",
+                "D": "On the morning of July 10"
+              },
+              "correct": "D",
+              "explanation": "Lượt giữ chỗ là lựa chọn dự phòng sáng 10/7."
+            },
+            {
+              "examPosition": 167,
+              "prompt": "What must Lio do to receive the course link?",
+              "choices": {
+                "A": "Submit a scoring sheet",
+                "B": "Join the July 8 waiting list",
+                "C": "Ask the supervisor for a new approval",
+                "D": "Confirm attendance by replying to the form"
+              },
+              "correct": "D",
+              "explanation": "Bộ phận đào tạo sẽ gửi liên kết sau khi nhận xác nhận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g08",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g08-doc1",
+              "kind": "schedule",
+              "body": "Monday project forum — Workshop schedule\n9:00 | Milestone mapping | Room Stone | Bring a current project timeline\n10:15 | Vendor handoffs | Room Moss | No materials needed\n11:00 | Risk register clinic | Room Reed | Bring one risk to discuss\n1:30 | Reporting metrics | Room Stone | Bring a laptop\n\nRoom Reed is on the second floor. Rooms Moss and Stone are on the ground floor. Attendees can sign up for any two workshops. Register by Friday at noon.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 168,
+              "prompt": "What should participants in the earliest workshop bring?",
+              "choices": {
+                "A": "A completed risk register",
+                "B": "A current project timeline",
+                "C": "A laptop",
+                "D": "A vendor checklist"
+              },
+              "correct": "B",
+              "explanation": "Buổi 9 giờ yêu cầu mang tiến độ hiện tại."
+            },
+            {
+              "examPosition": 169,
+              "prompt": "Which workshop takes place on the second floor?",
+              "choices": {
+                "A": "Reporting metrics",
+                "B": "Milestone mapping",
+                "C": "Risk register clinic",
+                "D": "Vendor handoffs"
+              },
+              "correct": "C",
+              "explanation": "Buổi về sổ theo dõi rủi ro ở phòng Reed."
+            },
+            {
+              "examPosition": 170,
+              "prompt": "What restriction applies to registration?",
+              "choices": {
+                "A": "Guests must register in pairs.",
+                "B": "Only project managers may register.",
+                "C": "Each attendee may choose up to two workshops.",
+                "D": "All attendees must choose an afternoon session."
+              },
+              "correct": "C",
+              "explanation": "Mỗi người được chọn tối đa hai buổi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g09",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g09-doc1",
+              "kind": "notice",
+              "body": "Reimbursement reminder — For claims submitted after September 1, include an itemized receipt and proof of payment for any purchase exceeding 40 credits. A card slip alone does not show what was purchased. If the supplier cannot provide an itemized receipt, attach a short explanation and send the claim to your department lead before submitting it. Claims below or equal to 40 credits still need a receipt, but separate proof of payment is optional. The Finance team checks submitted claims each Thursday.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 171,
+              "prompt": "When is separate proof of payment optional?",
+              "choices": {
+                "A": "When no receipt is available",
+                "B": "When payment was made with a company card",
+                "C": "When the claim is filed on Thursday",
+                "D": "When the purchase costs 40 credits or less"
+              },
+              "correct": "D",
+              "explanation": "Mức từ 40 credits trở xuống không bắt buộc bằng chứng trả tiền riêng."
+            },
+            {
+              "examPosition": 172,
+              "prompt": "What should staff do if no itemized receipt can be obtained for a 55-credit purchase?",
+              "choices": {
+                "A": "Attach an explanation and contact their department lead.",
+                "B": "Submit only the original card slip.",
+                "C": "Divide the purchase into two claims.",
+                "D": "Wait until Finance completes its Thursday checks."
+              },
+              "correct": "A",
+              "explanation": "Thông báo yêu cầu giải thích và gửi trưởng bộ phận trước khi nộp."
+            },
+            {
+              "examPosition": 173,
+              "prompt": "Why is a card slip alone insufficient for a larger claim?",
+              "choices": {
+                "A": "It does not identify the department lead.",
+                "B": "It is valid for only one day.",
+                "C": "It is accepted only for cash purchases.",
+                "D": "It does not list the items purchased."
+              },
+              "correct": "D",
+              "explanation": "Phiếu thẻ không cho biết đã mua những món nào."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g10",
+          "kind": "single",
+          "documents": [
+            {
+              "docKey": "p7-g10-doc1",
+              "kind": "email",
+              "body": "To: All staff\nSubject: New delivery locker codes\n\nFrom Tuesday, the delivery lockers will send a one-use pickup code to your work email whenever reception places a parcel inside. The code expires after 48 hours. If you need someone else to collect a parcel, forward the pickup email to that person. Large parcels will still be held at the reception desk and must be collected during desk hours.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 174,
+              "prompt": "How long is a locker code valid?",
+              "choices": {
+                "A": "One business week",
+                "B": "Until the end of the day",
+                "C": "Until the next parcel arrives",
+                "D": "48 hours"
+              },
+              "correct": "D",
+              "explanation": "Mỗi mã hết hạn sau 48 giờ."
+            },
+            {
+              "examPosition": 175,
+              "prompt": "What is indicated about large parcels?",
+              "choices": {
+                "A": "They can be picked up at any hour.",
+                "B": "They require two pickup codes.",
+                "C": "They are delivered to employees’ desks.",
+                "D": "They are kept at reception."
+              },
+              "correct": "D",
+              "explanation": "Kiện lớn vẫn được giữ tại lễ tân."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g11",
+          "kind": "double",
+          "documents": [
+            {
+              "docKey": "p7-g11-doc1",
+              "kind": "notice",
+              "body": "Wrenmere Analytics — Room booking update\nStarting October 6, the Cove Room is temporarily closed for equipment installation. The Fen Room seats eight and has video equipment. The Ridge Room seats sixteen and has a projector but no video equipment. Guests may connect remotely from Fen only. To reserve a room, write to the office desk with the number of in-person participants and indicate whether remote access is needed.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g11-doc2",
+              "kind": "email",
+              "body": "To: Office Desk\nFrom: Devin Fellor\nSubject: Supplier review, October 9\n\nI originally reserved Cove for our supplier review at 2:00 P.M. The supplier will attend remotely and we will have seven staff members in person. Please move us to a room that can accommodate both. We won’t need the tabletop display stand we requested earlier, but please send me the new room name by tomorrow morning so I can update the staff invitation.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 176,
+              "prompt": "Why is the Cove Room unavailable?",
+              "choices": {
+                "A": "The projector needs a replacement bulb.",
+                "B": "The room is fully booked.",
+                "C": "Equipment is being installed.",
+                "D": "Staff are attending a course there."
+              },
+              "correct": "C",
+              "explanation": "Thông báo cho biết Cove đóng để lắp thiết bị."
+            },
+            {
+              "examPosition": 177,
+              "prompt": "Which room should be booked for the supplier review?",
+              "choices": {
+                "A": "The Cove Room",
+                "B": "The office desk area",
+                "C": "The Fen Room",
+                "D": "The Ridge Room"
+              },
+              "correct": "C",
+              "explanation": "Fen đủ chỗ cho bảy người và hỗ trợ khách dự từ xa."
+            },
+            {
+              "examPosition": 178,
+              "prompt": "When is the supplier review scheduled?",
+              "choices": {
+                "A": "October 9 in the morning",
+                "B": "October 9 at 2:00 P.M.",
+                "C": "October 6 in the morning",
+                "D": "October 6 at 2:00 P.M."
+              },
+              "correct": "B",
+              "explanation": "Email ghi giờ họp hai giờ chiều ngày 9/10."
+            },
+            {
+              "examPosition": 179,
+              "prompt": "Which item can the desk remove from the earlier request?",
+              "choices": {
+                "A": "A tabletop display stand",
+                "B": "An extra set of chairs",
+                "C": "A video unit",
+                "D": "A projector"
+              },
+              "correct": "A",
+              "explanation": "Devin nói không còn cần giá trưng bày để bàn."
+            },
+            {
+              "examPosition": 180,
+              "prompt": "Why does Devin need a reply by tomorrow morning?",
+              "choices": {
+                "A": "To update the installation schedule",
+                "B": "To complete a purchase order",
+                "C": "To revise a staff invitation",
+                "D": "To deliver paperwork to the supplier"
+              },
+              "correct": "C",
+              "explanation": "Devin cần tên phòng mới để sửa lời mời nhân viên."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g12",
+          "kind": "double",
+          "documents": [
+            {
+              "docKey": "p7-g12-doc1",
+              "kind": "advertisement",
+              "body": "Merevane Offices seeks a temporary HR assistant for a ten-week placement beginning November 3. Duties include maintaining applicant records and coordinating interview travel. Candidates must submit a résumé and a short statement about managing confidential information. Finalists will complete a ten-minute application-screening exercise before a panel interview. Submit your materials by October 17. Evening interview slots are available on request.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g12-doc2",
+              "kind": "email",
+              "body": "To: Jena Fossel\nFrom: Alis Renn, Recruitment\nSubject: Next steps for your application\n\nThanks for submitting both documents. We’d like to invite you to our office at 4:30 P.M. on October 23. The panel will meet you immediately after your exercise, so allow 45 minutes altogether. You mentioned in your statement that you worked for a travel desk; please be ready to tell us how you handled last-minute changes. If 4:30 is difficult, I can offer 6:15 instead.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 181,
+              "prompt": "What is one duty of the temporary role?",
+              "choices": {
+                "A": "Training travel desk staff",
+                "B": "Negotiating placement contracts",
+                "C": "Coordinating interview travel",
+                "D": "Managing employee payroll"
+              },
+              "correct": "C",
+              "explanation": "Công việc bao gồm điều phối việc đi lại phục vụ phỏng vấn."
+            },
+            {
+              "examPosition": 182,
+              "prompt": "What has Jena most likely already explained in writing?",
+              "choices": {
+                "A": "Her availability for evening shifts",
+                "B": "Her approach to confidential information",
+                "C": "Her answers to the screening exercise",
+                "D": "Her proposed ten-week calendar"
+              },
+              "correct": "B",
+              "explanation": "Thông báo yêu cầu bài trình bày ngắn về xử lý thông tin mật và email xác nhận đủ hai tài liệu."
+            },
+            {
+              "examPosition": 183,
+              "prompt": "What will Jena do immediately before meeting the panel?",
+              "choices": {
+                "A": "Complete a screening exercise",
+                "B": "Submit a résumé",
+                "C": "Take a tour of the travel desk",
+                "D": "Sign an employment contract"
+              },
+              "correct": "A",
+              "explanation": "Bài tập sàng lọc diễn ra ngay trước buổi gặp hội đồng."
+            },
+            {
+              "examPosition": 184,
+              "prompt": "What past experience does Alis want to hear about?",
+              "choices": {
+                "A": "Handling late changes at a travel desk",
+                "B": "Auditing stored employee records",
+                "C": "Leading a panel interview",
+                "D": "Training a group of temporary assistants"
+              },
+              "correct": "A",
+              "explanation": "Alis muốn biết Jena xử lý thay đổi phút chót khi làm ở bàn du lịch."
+            },
+            {
+              "examPosition": 185,
+              "prompt": "What alternative does the email offer?",
+              "choices": {
+                "A": "A different start date",
+                "B": "A shorter placement",
+                "C": "A later interview time",
+                "D": "An online application exercise"
+              },
+              "correct": "C",
+              "explanation": "Nếu 4:30 bất tiện thì có thể chuyển sang 6:15."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g13",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g13-doc1",
+              "kind": "email",
+              "body": "From: Sella Dorn, Project Lead\nTo: Facilities\nSubject: Pilot feedback session\n\nCould you set aside a room on March 18 from 1:00 to 2:00 P.M. for our pilot feedback session? We expect ten people at the office and one analyst to join online. We’re collecting feedback on the new equipment checkout forms. Please include a whiteboard so we can sort the suggestions by theme.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g13-doc2",
+              "kind": "table",
+              "body": "Room inventory, March 18, 1:00–2:00 P.M.\nRoom | Seats | Video | Whiteboard\nOrchard | 12 | Yes | Yes\nMoor | 10 | Yes | No\nGlen | 14 | No | Yes\nBridge | 8 | Yes | Yes",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g13-doc3",
+              "kind": "chat",
+              "body": "11:02 Facilities: We held the only room that meets all of your requirements. Could you confirm it by 4:00 P.M. today?\n11:06 Sella: Yes, please make it definite. Also, can we get into the room fifteen minutes early to check the connection?\n11:08 Facilities: No one is booked before you. I’ll add early access to the reservation.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 186,
+              "prompt": "What will participants discuss at the session?",
+              "choices": {
+                "A": "A set of conference room layouts",
+                "B": "New computer purchases",
+                "C": "The analyst’s travel schedule",
+                "D": "New equipment checkout forms"
+              },
+              "correct": "D",
+              "explanation": "Thư của Sella nêu nội dung là phản hồi về biểu mẫu mượn thiết bị."
+            },
+            {
+              "examPosition": 187,
+              "prompt": "Which room did Facilities hold?",
+              "choices": {
+                "A": "Moor",
+                "B": "Glen",
+                "C": "Bridge",
+                "D": "Orchard"
+              },
+              "correct": "D",
+              "explanation": "Chỉ Orchard đủ mười chỗ, có video và bảng trắng."
+            },
+            {
+              "examPosition": 188,
+              "prompt": "Who will participate remotely?",
+              "choices": {
+                "A": "A supplier",
+                "B": "An analyst",
+                "C": "The project lead",
+                "D": "A facilities coordinator"
+              },
+              "correct": "B",
+              "explanation": "Sella nói có một chuyên viên phân tích tham gia trực tuyến."
+            },
+            {
+              "examPosition": 189,
+              "prompt": "What did Facilities ask Sella to do by 4:00 P.M.?",
+              "choices": {
+                "A": "Submit a list of suggestions",
+                "B": "Test the room’s connection",
+                "C": "Identify another room",
+                "D": "Confirm the reservation"
+              },
+              "correct": "D",
+              "explanation": "Tin nhắn yêu cầu xác nhận đặt phòng trước bốn giờ."
+            },
+            {
+              "examPosition": 190,
+              "prompt": "When will the team be allowed to access the room?",
+              "choices": {
+                "A": "At 2:00 P.M.",
+                "B": "At 12:45 P.M.",
+                "C": "At 11:08 A.M.",
+                "D": "At 1:15 P.M."
+              },
+              "correct": "B",
+              "explanation": "Được vào sớm 15 phút so với giờ họp 1:00."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g14",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g14-doc1",
+              "kind": "notice",
+              "body": "Rillcove Design microgrant program\nEmployees can apply for up to 120 credits to pilot a workplace improvement. One request per employee is allowed per quarter. Purchases must be approved before ordering. The program funds supplies and simple tools; it does not pay for catering or staff time. Submit requests with a cost breakdown by the 12th of the month. Approved purchases must be completed within thirty days of the approval email.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g14-doc2",
+              "kind": "form",
+              "body": "Applicant: Neri Cleve\nProject: A visual check-in station for shared adapters\nSupplies: Label holders (36 credits), storage trays (48 credits), and instruction cards (18 credits)\nRequested amount: 102 credits\nSubmitted: July 10\nGoal: Make it easier to see which adapters are available and return them to the right location.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g14-doc3",
+              "kind": "email",
+              "body": "To: Neri Cleve\nFrom: Rillcove Grants Desk\nDate: July 15\n\nYour request has been approved. The print room can make the instruction cards at no charge, so your grant will cover only the label holders and trays. Please send us a photo of the completed station with your receipts. If the station works well, we can share the layout with other teams.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 191,
+              "prompt": "What is the program intended to support?",
+              "choices": {
+                "A": "External training courses",
+                "B": "Small workplace improvements",
+                "C": "Long-term salary increases",
+                "D": "Staff social events"
+              },
+              "correct": "B",
+              "explanation": "Chương trình tài trợ thử nghiệm cải tiến tại nơi làm việc."
+            },
+            {
+              "examPosition": 192,
+              "prompt": "What issue is Neri’s project designed to address?",
+              "choices": {
+                "A": "The cost of catering team events",
+                "B": "Long delays in approving travel",
+                "C": "Difficulty tracking and returning shared adapters",
+                "D": "A shortage of printing paper"
+              },
+              "correct": "C",
+              "explanation": "Điểm kiểm nhận giúp thấy bộ chuyển đổi còn sẵn và trả đúng chỗ."
+            },
+            {
+              "examPosition": 193,
+              "prompt": "How many credits does the grant now cover?",
+              "choices": {
+                "A": "84",
+                "B": "120",
+                "C": "102",
+                "D": "66"
+              },
+              "correct": "A",
+              "explanation": "Giá đỡ nhãn 36 cộng khay 48 bằng 84; thẻ được in miễn phí."
+            },
+            {
+              "examPosition": 194,
+              "prompt": "What rule applies before Neri orders supplies?",
+              "choices": {
+                "A": "The cost must match the full 120-credit limit.",
+                "B": "Approval must already be granted.",
+                "C": "The project must be offered to two other teams.",
+                "D": "A finished photo must be submitted."
+              },
+              "correct": "B",
+              "explanation": "Mọi khoản mua cần được phê duyệt trước khi đặt."
+            },
+            {
+              "examPosition": 195,
+              "prompt": "What should Neri send along with receipts?",
+              "choices": {
+                "A": "A quote for printed cards",
+                "B": "A photo of the completed station",
+                "C": "A list of adapter users",
+                "D": "A revised application form"
+              },
+              "correct": "B",
+              "explanation": "Email yêu cầu ảnh thành phẩm kèm biên nhận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g15",
+          "kind": "triple",
+          "documents": [
+            {
+              "docKey": "p7-g15-doc1",
+              "kind": "email",
+              "body": "From: Aven Tern, People Operations\nTo: Workshop participants\nSubject: Coaching clinic, February 11\n\nOur coaching clinic will take place from 9:00 to noon. Bring a short example of feedback you have given and be prepared to discuss it in pairs. The building opens to visitors at 8:30. If you have registered both for the clinic and for the optional lunch, check your attendance record below. The lunch list will close at 5:00 P.M. on February 7.",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g15-doc2",
+              "kind": "table",
+              "body": "Attendance record — February 6\nName | Clinic format | Lunch\nEri Voss | In person | Yes\nMon Larr | Online | No\nCora Farlen | In person | No\nOlin Sedge | In person | Yes",
+              "transcript": null
+            },
+            {
+              "docKey": "p7-g15-doc3",
+              "kind": "chat",
+              "body": "February 7, 3:10 P.M. Cora: I’ll be staying for lunch after all. Is there still time to add my name?\n3:15 P.M. Aven: Yes. I’ve added you. Please tell me if you need a vegetarian meal before the list closes.\n3:19 P.M. Cora: Thanks. I do need one. I’ll also bring the example from my last project review.\n3:22 P.M. Aven: Sounds good. Come to the second-floor desk for a visitor badge before the clinic.",
+              "transcript": null
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 196,
+              "prompt": "What should clinic participants prepare?",
+              "choices": {
+                "A": "An example of feedback they have given",
+                "B": "A project spending forecast",
+                "C": "A list of lunch orders",
+                "D": "A draft mentoring agreement"
+              },
+              "correct": "A",
+              "explanation": "Email yêu cầu mang ví dụ về phản hồi từng đưa ra."
+            },
+            {
+              "examPosition": 197,
+              "prompt": "Who is listed as attending the clinic online?",
+              "choices": {
+                "A": "Cora Farlen",
+                "B": "Mon Larr",
+                "C": "Eri Voss",
+                "D": "Olin Sedge"
+              },
+              "correct": "B",
+              "explanation": "Mon là người duy nhất có hình thức Online trong bảng."
+            },
+            {
+              "examPosition": 198,
+              "prompt": "What change was made to Cora’s attendance record?",
+              "choices": {
+                "A": "She switched to online attendance.",
+                "B": "She was added to the lunch list.",
+                "C": "She canceled her workshop registration.",
+                "D": "She was assigned a later clinic time."
+              },
+              "correct": "B",
+              "explanation": "Tin nhắn cập nhật Cora từ không dự sang có dự bữa trưa."
+            },
+            {
+              "examPosition": 199,
+              "prompt": "What does Cora confirm before the lunch list closes?",
+              "choices": {
+                "A": "She will collect a badge on February 7.",
+                "B": "She will bring her own lunch.",
+                "C": "She has reserved a desk for her group.",
+                "D": "She needs a vegetarian meal."
+              },
+              "correct": "D",
+              "explanation": "Cora xác nhận cần phần ăn chay lúc 3:19, trước hạn năm giờ."
+            },
+            {
+              "examPosition": 200,
+              "prompt": "Where is Cora told to collect a visitor badge?",
+              "choices": {
+                "A": "At the second-floor desk",
+                "B": "At the lunch counter",
+                "C": "At the main entrance",
+                "D": "In the clinic room"
+              },
+              "correct": "A",
+              "explanation": "Aven hướng dẫn nhận thẻ tại bàn tầng hai."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
