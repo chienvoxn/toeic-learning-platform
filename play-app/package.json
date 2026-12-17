@@ -60,5 +60,13 @@
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg)"
     ]
+  },
+  "overrides": {
+    "@expo/metro-config": {
+      "postcss": "8.5.33"
+    },
+    "@expo/plist": {
+      "@xmldom/xmldom": "0.8.15"
+    }
   }
 }
