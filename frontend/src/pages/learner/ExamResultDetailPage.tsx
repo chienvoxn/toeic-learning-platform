@@ -69,9 +69,10 @@ export function ExamResultDetailPage() {
     }
     const isGraded = attempt.status === 'GRADED';
     const questionsCount = attempt.questions.length;
-    const totalQuestions = attempt.total || questionsCount;
+    const reportedTotal = attempt.totalQuestions ?? attempt.total;
+    const totalQuestions = reportedTotal || questionsCount;
     const hasTotalMismatch =
-      attempt.total > 0 && questionsCount > 0 && attempt.total !== questionsCount;
+      reportedTotal > 0 && questionsCount > 0 && reportedTotal !== questionsCount;
     const unansweredCount = attempt.questions.filter((q) => !q.selectedChoice).length;
     const incorrectCount = isGraded
       ? attempt.questions.filter((q) => !!q.selectedChoice && q.correct === false).length
@@ -198,15 +199,20 @@ export function ExamResultDetailPage() {
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 bg-surface space-y-6">
+        <div className="p-4 sm:p-8 bg-surface space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                 Báo cáo kết quả luyện tập
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-                {quiz?.title || 'Báo cáo bài luyện thi TOEIC'}
+                {attempt.testTitle ?? quiz?.title ?? 'Báo cáo bài luyện thi TOEIC'}
               </h1>
+              {attempt.testId && <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{attempt.mode === 'FULL' ? 'Full' : 'Theo Part'}</Badge>
+                <span>{attempt.durationMinutes} phút</span>
+                {attempt.finishReason === 'TIME_LIMIT' && <span>· Tự nộp khi hết giờ</span>}
+              </div>}
               {summary.isGraded && (
                 <div className="pt-2 space-y-1.5 max-w-md">
                   <div className="flex items-center justify-between text-xs font-bold">
@@ -219,7 +225,7 @@ export function ExamResultDetailPage() {
             </div>
 
             {/* Quantitative 4-Cell Breakdown */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-md border-[1.5px] border-border bg-primary/40 text-center min-w-[100px]">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Tỷ lệ đúng
@@ -263,10 +269,17 @@ export function ExamResultDetailPage() {
       {/* Total vs Questions Count Mismatch Notice (if backend payload ever diverges) */}
       {summary.hasTotalMismatch && (
         <Alert type="info" title="Ghi nhận chênh lệch số lượng câu hỏi">
-          Tổng số câu ghi nhận từ hệ thống là <strong className="font-mono">{attempt.total}</strong>, trong khi danh
+          Tổng số câu ghi nhận từ hệ thống là <strong className="font-mono">{attempt.totalQuestions ?? attempt.total}</strong>, trong khi danh
           sách chi tiết trả về <strong className="font-mono">{summary.questionsCount}</strong> câu hỏi. Điểm tổng vẫn giữ
           nguyên theo kết quả hệ thống.
         </Alert>
+      )}
+
+      {summary.isGraded && attempt.testId && (
+        <Card className="space-y-3 p-4 sm:p-6">
+          <h2 className="text-lg font-extrabold">Kết quả theo kỹ năng và Part</h2>
+          <StructuredBreakdown attempt={attempt} />
+        </Card>
       )}
 
       {/* Unsubmitted Attempt Alert */}
@@ -338,7 +351,7 @@ export function ExamResultDetailPage() {
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="font-mono tabular-nums text-xs font-extrabold px-2.5 py-1 rounded-sm border border-border bg-surface text-foreground">
-                        Câu {String(q.position).padStart(2, '0')}
+                        Câu {String(q.examPosition ?? q.position).padStart(2, '0')}
                       </span>
                       <span className="font-mono text-xs font-bold text-ink-muted">
                         Đã chọn: {q.selectedChoice || 'Chưa chọn'}
@@ -495,5 +508,57 @@ export function ExamResultDetailPage() {
         )}
       </section>
     </div>
+  );
+}
+
+function StructuredBreakdown({ attempt }: { attempt: AttemptView }) {
+  const parts = attempt.breakdown ?? (attempt.parts ?? []).flatMap((part) => {
+    const questions = attempt.questions.filter((question) => question.part === part);
+    if (!questions.length) return [];
+    return [{
+      part,
+      total: questions.length,
+      answered: questions.filter((question) => Boolean(question.selectedChoice)).length,
+      correct: questions.filter((question) => question.correct === true).length,
+    }];
+  });
+  const summarize = (listening: boolean) => parts
+    .filter(({ part }) => (part <= 4) === listening)
+    .reduce((sum, { total, correct }) => ({
+      total: sum.total + total,
+      correct: sum.correct + correct,
+    }), { total: 0, correct: 0 });
+  const skills = [
+    { name: 'Listening', ...(attempt.listening ?? summarize(true)) },
+    { name: 'Reading', ...(attempt.reading ?? summarize(false)) },
+  ];
+
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-3">
+        {skills.map(({ name, total, correct }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd className="font-bold">{total > 0 ? `${correct}/${total} câu đúng` : 'Không có câu hỏi'}</dd>
+          </div>
+        ))}
+      </dl>
+      {parts.length > 0 && (
+        <table className="w-full text-sm text-left">
+          <thead><tr className="border-b border-border">
+            <th scope="col" className="py-2">Part</th>
+            <th scope="col">Đã trả lời</th>
+            <th scope="col">Đúng</th>
+          </tr></thead>
+          <tbody>{parts.map(({ part, answered, correct, total }) => (
+            <tr key={part} className="border-b border-border/30">
+              <th scope="row" className="py-2">Part {part}</th>
+              <td>{answered}/{total}</td>
+              <td>{correct}/{total}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </>
   );
 }

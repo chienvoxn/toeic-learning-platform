@@ -3,26 +3,30 @@ import { Card } from '@/components/atoms/Card';
 import { Button } from '@/components/atoms/Button';
 import { Progress } from '@/components/atoms/Progress';
 import { Bookmark, ChevronDown, ChevronUp, HelpCircle, Send } from 'lucide-react';
-import { AttemptQuestion } from '@/types/attempt';
+import { AttemptQuestion, AttemptView } from '@/types/attempt';
 
 interface QuestionPaletteProps {
   questions: AttemptQuestion[];
+  sections?: AttemptView['sections'];
   currentIndex: number;
   selectedAnswers: Record<string, 'A' | 'B' | 'C' | 'D'>;
   bookmarks: Set<string>;
   onSelectQuestion: (index: number) => void;
   onSubmitClick: () => void;
   isSubmitting: boolean;
+  submitDisabled?: boolean;
 }
 
 export function QuestionPalette({
   questions,
+  sections,
   currentIndex,
   selectedAnswers,
   bookmarks,
   onSelectQuestion,
   onSubmitClick,
   isSubmitting,
+  submitDisabled,
 }: QuestionPaletteProps) {
   const [isExpandedMobile, setIsExpandedMobile] = useState(false);
 
@@ -31,9 +35,29 @@ export function QuestionPalette({
   const unansweredCount = Math.max(0, total - answeredCount);
   const bookmarkedCount = questions.filter((q) => bookmarks.has(q.id)).length;
   const progressPercent = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
+  const indexedQuestions = questions.map((question, index) => ({ question, index }));
+  const currentPosition = questions[currentIndex]?.position ?? 0;
+  const partGroups = sections?.map((section) => ({
+    part: section.part,
+    questions: indexedQuestions.filter(({ question }) =>
+      question.position >= section.firstPosition && question.position <= section.lastPosition),
+    current: currentPosition >= section.firstPosition && currentPosition <= section.lastPosition,
+  })).filter((section) => section.questions.length) ?? [];
+  const visibleQuestions = partGroups.find((section) => section.current)?.questions ?? indexedQuestions;
 
   return (
     <Card variant="flat" className="p-4 sm:p-5 border-[1.5px] border-border bg-surface shadow-brutal-sm space-y-4">
+      {partGroups.length > 0 && (
+        <nav aria-label="Điều hướng theo Part" className="flex flex-wrap gap-2">
+          {partGroups.map((section) => (
+            <Button key={section.part} type="button" size="sm" variant={section.current ? 'secondary' : 'outline'}
+              aria-current={section.current ? 'true' : undefined} disabled={isSubmitting}
+              onClick={() => onSelectQuestion(section.questions[0].index)}>
+              Part {section.part} ({section.questions.filter(({ question }) => selectedAnswers[question.id]).length}/{section.questions.length})
+            </Button>
+          ))}
+        </nav>
+      )}
       {/* Mobile Collapsible Summary Header */}
       <div className="flex items-center justify-between gap-2 lg:hidden pb-3 border-b border-border/40">
         <div className="text-xs font-extrabold text-foreground">
@@ -106,13 +130,14 @@ export function QuestionPalette({
             Danh sách câu hỏi
           </h4>
           <div className="grid grid-cols-5 gap-2 max-h-72 overflow-y-auto p-1.5">
-            {questions.map((q, idx) => {
+            {visibleQuestions.map(({ question: q, index: idx }) => {
               const isCurrent = idx === currentIndex;
               const selectedLetter = selectedAnswers[q.id];
               const isAnswered = Boolean(selectedLetter);
               const isMarked = bookmarks.has(q.id);
 
-              const ariaLabel = `Câu ${idx + 1}${isCurrent ? ', đang xem' : ''}${
+              const number = q.examPosition ?? idx + 1;
+              const ariaLabel = `Câu ${number}${isCurrent ? ', đang xem' : ''}${
                 isAnswered ? `, đã chọn ${selectedLetter}` : ', chưa trả lời'
               }${isMarked ? ', đã đánh dấu' : ''}`;
 
@@ -130,7 +155,7 @@ export function QuestionPalette({
                       : 'bg-surface text-foreground font-semibold hover:bg-background'
                   } ${isCurrent ? 'ring-2 ring-border ring-offset-2 ring-offset-surface shadow-brutal-sm z-10' : ''}`}
                 >
-                  <span className="leading-none">{idx + 1}</span>
+                  <span className="leading-none">{number}</span>
                   {isAnswered && (
                     <span className="text-[9px] font-bold leading-none mt-0.5 text-foreground/80">
                       {selectedLetter}
@@ -165,7 +190,7 @@ export function QuestionPalette({
           size="lg"
           className="w-full"
           onClick={onSubmitClick}
-          disabled={isSubmitting}
+          disabled={isSubmitting || submitDisabled}
         >
           <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{isSubmitting ? 'Đang nộp bài...' : 'Nộp bài thi'}</span>

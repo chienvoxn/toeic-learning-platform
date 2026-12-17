@@ -12,6 +12,24 @@ export interface AttemptQuestion {
   imageUrl?: string | null;
   mediaAccess?: 'PUBLIC' | 'AUTH' | null;
   groupId?: string | null;
+  part?: number;
+  examPosition?: number;
+}
+
+export interface ExamGroup {
+  id: string;
+  position: number;
+  kind: string;
+  documents: {
+    id: string;
+    position: number;
+    kind: string;
+    body: string | null;
+    altText: string | null;
+    mediaId: string | null;
+    mediaContentType: string | null;
+  }[];
+  questionIds: string[];
 }
 
 export interface ExamProgress {
@@ -24,12 +42,24 @@ export interface AttemptView {
   progress?: ExamProgress | null;
   resumable?: boolean;
   id: string;
-  quizId: string;
+  quizId: string | null;
   status: 'IN_PROGRESS' | 'GRADED';
   total: number;
   correct: number | null;
   createdAt: string;
   questions: AttemptQuestion[];
+  testId?: string;
+  testTitle?: string;
+  revision?: number;
+  mode?: 'FULL' | 'PART';
+  parts?: number[];
+  durationMinutes?: number;
+  totalQuestions?: number;
+  sections?: { part: number; firstPosition: number; lastPosition: number; groups: ExamGroup[] }[];
+  finishReason?: 'MANUAL' | 'TIME_LIMIT';
+  breakdown?: { part: number; total: number; correct: number; answered: number }[];
+  listening?: { total: number; correct: number };
+  reading?: { total: number; correct: number };
 }
 
 export interface AnswerPayload {

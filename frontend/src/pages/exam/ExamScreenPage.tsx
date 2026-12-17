@@ -15,6 +15,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useExamLayoutContext } from '@/layouts/ExamLayout';
 import { QuestionCanvas } from '@/features/exam/QuestionCanvas';
 import { QuestionPalette } from '@/features/exam/QuestionPalette';
+import { ExamGroupStimulus } from '@/features/exam/ExamGroupStimulus';
 import { SubmitConfirmDialog } from '@/features/exam/SubmitConfirmDialog';
 import { AutosaveIndicator } from '@/features/exam/AutosaveIndicator';
 import { useExamAutosave, isValidQuestionChoice } from '@/features/exam/useExamAutosave';
@@ -94,7 +95,7 @@ export function ExamScreenPage() {
   const { attemptId } = useParams<{ attemptId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const layoutContext = useExamLayoutContext();
   const hasDataRouter = Boolean(useContext(UNSAFE_DataRouterStateContext));
 
@@ -119,6 +120,8 @@ export function ExamScreenPage() {
   const attemptSessionSeqRef = useRef<number>(0);
   const verifyPromiseRef = useRef<Promise<'GRADED' | 'IN_PROGRESS' | 'ERROR'> | null>(null);
   const onAutosaveConflictRef = useRef<(conflictAttemptId: string) => void>(() => {});
+  const autoSubmitStarted = useRef(false);
+  const submitOnTimeout = useRef<() => void>(() => {});
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -154,7 +157,7 @@ export function ExamScreenPage() {
   const { data: quizDetail } = useQuery<QuizDetail>({
     queryKey: ['quiz-detail', attempt?.quizId],
     queryFn: () => apiRequest<QuizDetail>(`/ms/v1/contents/quizzes/${attempt?.quizId}`),
-    enabled: Boolean(attempt?.quizId),
+    enabled: Boolean(attempt?.quizId && !attempt?.testId),
     staleTime: 1000 * 60 * 5,
   });
 
@@ -171,6 +174,7 @@ export function ExamScreenPage() {
     isBackendGradedLockedRef.current = false;
     isExitBypassRef.current = false;
     verifyPromiseRef.current = null;
+    autoSubmitStarted.current = false;
     setCurrentIndex(0);
     setRestoredProgress(null);
     setProgressReady(false);
@@ -279,12 +283,15 @@ export function ExamScreenPage() {
   // 4. Setup Practice Timer (EX-03 + L1 isTimeUp)
   const {
     elapsedSeconds,
+    isCurrentSession: isCurrentTimerSession,
     formattedRemaining,
     isWarning: isTimerWarning,
     isTimeUp,
-  } = useExamTimer(totalQuestions, undefined, attempt?.id, restoredProgress?.elapsedSeconds);
+  } = useExamTimer(totalQuestions, attempt?.durationMinutes, attempt?.id,
+    hydratedAttemptIdRef.current === attempt?.id ? restoredProgress?.elapsedSeconds : undefined);
 
-  const { flush: saveProgress, stop: stopProgress, status: progressStatus } = useExamProgress(
+  const timedOut = Boolean(attempt?.testId && isCurrentTimerSession && progressReady && isTimeUp);
+  const { flush: saveProgress, flushElapsed, stop: stopProgress, status: progressStatus } = useExamProgress(
     progressReady && hydratedAttemptIdRef.current === attemptId && attempt?.id === attemptId &&
       attempt?.status === 'IN_PROGRESS' &&
       attempt.resumable !== false && !isBackendGradedLocked ? attemptId : undefined,
@@ -414,7 +421,7 @@ export function ExamScreenPage() {
         attempt.status !== 'IN_PROGRESS' ||
         isBackendGradedLockedRef.current ||
         isSubmittingRef.current ||
-        isSubmitting
+        isSubmitting || timedOut
       ) {
         return;
       }
@@ -431,7 +438,7 @@ export function ExamScreenPage() {
 
       queueAnswer(currentQuestion.id, choice);
     },
-    [attempt, isSubmitting, questions, currentIndex, queueAnswer]
+    [attempt, isSubmitting, timedOut, questions, currentIndex, queueAnswer]
   );
 
   // Bookmark toggle (guarded while submitting or GRADED)
@@ -441,7 +448,7 @@ export function ExamScreenPage() {
       attempt.status !== 'IN_PROGRESS' ||
       isBackendGradedLockedRef.current ||
       isSubmittingRef.current ||
-      isSubmitting
+      isSubmitting || timedOut
     ) {
       return;
     }
@@ -457,7 +464,7 @@ export function ExamScreenPage() {
       }
       return next;
     });
-  }, [attempt, isSubmitting, questions, currentIndex]);
+  }, [attempt, isSubmitting, timedOut, questions, currentIndex]);
 
   // Question navigation handlers
   const handleNext = useCallback(() => {
@@ -493,6 +500,7 @@ export function ExamScreenPage() {
     enabled:
       !isConfirmOpen &&
       !isSubmitting &&
+      !timedOut &&
       !isBackendGradedLocked &&
       attempt?.status === 'IN_PROGRESS',
   });
@@ -515,6 +523,7 @@ export function ExamScreenPage() {
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
+    if (timedOut) setIsConfirmOpen(false);
 
     try {
       // 1. Sync pending answers sequentially
@@ -550,9 +559,17 @@ export function ExamScreenPage() {
         );
       }
 
+      if (timedOut && attempt.durationMinutes) {
+        const savedLimit = await flushElapsed(attempt.durationMinutes * 60);
+        if (!isMountedRef.current || activeAttemptIdRef.current !== targetAttemptId ||
+          attemptSessionSeqRef.current !== sessionSeqAtStart || isBackendGradedLockedRef.current) return;
+        if (!savedLimit) throw new Error('Chưa lưu được thời gian làm bài. Vui lòng thử nộp lại.');
+      }
+
       // 3. Submit attempt for idempotent server-side grading
       const graded = await apiRequest<AttemptView>(`/ms/v1/attempts/${targetAttemptId}/submit`, {
         method: 'POST',
+        ...(attempt.testId ? { body: JSON.stringify({ reason: timedOut ? 'TIME_LIMIT' : 'MANUAL' }) } : {}),
       });
 
       if (
@@ -590,7 +607,8 @@ export function ExamScreenPage() {
 
       // Recover gracefully if POST /submit actually succeeded on backend before connection dropped
       const verified = await verifyAttemptStateFromServer(targetAttemptId, 'submit_uncertain');
-      if (!isMountedRef.current || activeAttemptIdRef.current !== targetAttemptId) {
+      if (!isMountedRef.current || activeAttemptIdRef.current !== targetAttemptId ||
+        attemptSessionSeqRef.current !== sessionSeqAtStart) {
         return;
       }
       if (verified === 'GRADED') {
@@ -602,6 +620,21 @@ export function ExamScreenPage() {
       setSubmitError(formatSubmitError(err));
     }
   };
+
+  submitOnTimeout.current = () => { void handleConfirmSubmit(); };
+  useEffect(() => {
+    if (!timedOut || !progressReady || !isAttemptInProgress || isSubmitting ||
+      hydratedAttemptIdRef.current !== attemptId || autoSubmitStarted.current) return;
+    autoSubmitStarted.current = true;
+    submitOnTimeout.current();
+  }, [attemptId, timedOut, progressReady, isAttemptInProgress, isSubmitting]);
+
+  useEffect(() => {
+    if (!timedOut || !submitError || !isAttemptInProgress) return;
+    const retry = () => submitOnTimeout.current();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [timedOut, submitError, isAttemptInProgress]);
 
   // Loading State
   if (isAttemptLoading || (attempt && !isFetchedAfterMount)) {
@@ -688,6 +721,8 @@ export function ExamScreenPage() {
   }
 
   const currentQuestion = questions[currentIndex];
+  const group = attempt.sections?.flatMap((section) => section.groups)
+    .find((item) => currentQuestion && item.questionIds.includes(currentQuestion.id));
   const validQuestionIds = new Set(questions.map((q) => q.id));
   const answeredCount = Object.keys(selectedAnswers).filter((qId) =>
     validQuestionIds.has(qId)
@@ -719,7 +754,7 @@ export function ExamScreenPage() {
                 Lượt thi #{attempt.id.slice(0, 8)}
               </Badge>
               <h1 className="text-base sm:text-lg font-extrabold text-foreground tracking-tight truncate max-w-2xl">
-                {quiz ? quiz.title : 'Bài luyện thi TOEIC'}
+                {attempt.testTitle ?? quiz?.title ?? 'Bài luyện thi TOEIC'}
               </h1>
             </div>
 
@@ -744,12 +779,13 @@ export function ExamScreenPage() {
                   ? 'bg-destructive/35'
                   : 'bg-background'
               }`}
-              title="Thời gian luyện tập ước tính (tham khảo, hệ thống không tự động nộp hoặc khóa bài)"
+              title={attempt.testId ? 'Tự nộp khi hết giờ. Đồng hồ tạm dừng khi rời tab.'
+                : 'Thời gian luyện tập ước tính (tham khảo, hệ thống không tự động nộp hoặc khóa bài)'}
             >
               <Clock className="h-4 w-4 text-foreground shrink-0" aria-hidden="true" />
               <div className="flex flex-col leading-tight">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                  Thời gian tham khảo
+                  {attempt.testId ? 'Thời gian còn lại' : 'Thời gian tham khảo'}
                 </span>
                 <span className="font-mono tabular-nums font-extrabold text-sm text-foreground">
                   {formattedRemaining}
@@ -766,7 +802,7 @@ export function ExamScreenPage() {
                   setIsConfirmOpen(true);
                 }
               }}
-              disabled={isSubmitting || isBackendGradedLocked || totalQuestions === 0}
+              disabled={isSubmitting || timedOut || isBackendGradedLocked || totalQuestions === 0}
               className="hidden sm:inline-flex"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -775,12 +811,20 @@ export function ExamScreenPage() {
           </div>
         </div>
 
-        {isTimeUp && (
+        {isTimeUp && !attempt.testId && (
           <div className="mt-3 pt-3 border-t border-border/40 text-xs font-bold text-foreground">
             Hết giờ tham khảo — Bạn vẫn có thể tiếp tục làm bài.
           </div>
         )}
       </Card>
+
+      {attempt.testId && isTimerWarning && <Alert type="warning">Còn tối đa 5 phút làm bài.</Alert>}
+      {timedOut && (
+        <Alert type={submitError ? 'error' : 'warning'} title="Đã hết thời gian làm bài">
+          <p>{submitError ?? 'Đang đồng bộ và nộp bài tự động…'}</p>
+          {submitError && <Button type="button" variant="outline" onClick={handleConfirmSubmit}>Thử nộp lại</Button>}
+        </Alert>
+      )}
 
       {restoredProgress && (
         <p role="status" className="text-sm text-ink-muted">
@@ -842,9 +886,15 @@ export function ExamScreenPage() {
       )}
 
       {/* Main 2-Column Examination Viewport */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         {/* Question Canvas (70–75% on desktop) */}
-        <div className="lg:col-span-8 xl:col-span-9 flex flex-col">
+        <div className="lg:col-span-8 xl:col-span-9 flex flex-col min-w-0 gap-3">
+          {group && (
+            <div className="min-w-0 lg:sticky lg:top-16 lg:z-10">
+              <ExamGroupStimulus key={`${attempt.id}:${group.id}`} attemptId={attempt.id}
+                group={group} userKey={user?.userId ?? null} />
+            </div>
+          )}
           {currentQuestion ? (
             <QuestionCanvas
               question={currentQuestion}
@@ -859,7 +909,7 @@ export function ExamScreenPage() {
               onNext={handleNext}
               hasPrev={currentIndex > 0}
               hasNext={currentIndex < totalQuestions - 1}
-              disabled={isSubmitting || isConfirmOpen || isBackendGradedLocked}
+              disabled={isSubmitting || timedOut || isConfirmOpen || isBackendGradedLocked}
             />
           ) : (
             <EmptyState
@@ -876,6 +926,7 @@ export function ExamScreenPage() {
         <div className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20">
           <QuestionPalette
             questions={questions}
+            sections={attempt.sections}
             currentIndex={currentIndex}
             selectedAnswers={selectedAnswers}
             bookmarks={bookmarks}
@@ -886,6 +937,7 @@ export function ExamScreenPage() {
               }
             }}
             isSubmitting={isSubmitting || isBackendGradedLocked}
+            submitDisabled={timedOut}
           />
         </div>
       </div>
