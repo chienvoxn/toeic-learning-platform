@@ -171,7 +171,14 @@ class VocabularyCopyAndCsvDatabaseIT {
                 "{\"title\":\"Import Target\",\"description\":\"Desc\",\"category\":\"OFFICE\",\"cefrLevel\":\"B1\"}");
         String targetDeckId = json.readTree(targetRes.body()).get("deck").get("deckId").asText();
 
-        HttpResponse<String> importRes = postCsvImport(targetDeckId, teacherToken, csvBody.getBytes(StandardCharsets.UTF_8));
+        String version = targetRes.headers().firstValue("ETag").orElseThrow();
+        byte[] exportedCsv = csvBody.getBytes(StandardCharsets.UTF_8);
+        HttpResponse<String> staleRes = postCsvImport(targetDeckId, teacherToken, exportedCsv, "999");
+        assertEquals(409, staleRes.statusCode());
+        assertEquals("STALE_VERSION", json.readTree(staleRes.body()).get("code").asText());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM flashcards WHERE deck_id = ?",
+                Integer.class, UUID.fromString(targetDeckId)));
+        HttpResponse<String> importRes = postCsvImport(targetDeckId, teacherToken, exportedCsv, version);
         assertEquals(200, importRes.statusCode());
         assertEquals(1, json.readTree(importRes.body()).get("created").asInt());
 
@@ -307,6 +314,10 @@ class VocabularyCopyAndCsvDatabaseIT {
     }
 
     private HttpResponse<String> postCsvImport(String deckId, String token, byte[] csvBytes) throws Exception {
+        return postCsvImport(deckId, token, csvBytes, null);
+    }
+
+    private HttpResponse<String> postCsvImport(String deckId, String token, byte[] csvBytes, String version) throws Exception {
         String boundary = "----ToeicCsvBoundary" + UUID.randomUUID();
         byte[] prefix = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cards.csv\"\r\nContent-Type: text/csv\r\n\r\n").getBytes(StandardCharsets.UTF_8);
         byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
@@ -315,9 +326,11 @@ class VocabularyCopyAndCsvDatabaseIT {
         System.arraycopy(csvBytes, 0, body, prefix.length, csvBytes.length);
         System.arraycopy(suffix, 0, body, prefix.length + csvBytes.length, suffix.length);
 
-        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/ms/v1/vocabulary/decks/" + deckId + "/import?mode=APPEND"))
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/ms/v1/vocabulary/decks/" + deckId + "/import?mode=APPEND"))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString());
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body));
+        if (version != null) request.header("If-Match", version);
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 }

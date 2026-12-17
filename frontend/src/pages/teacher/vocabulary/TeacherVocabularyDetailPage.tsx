@@ -5,6 +5,7 @@ import {
   createVocabularyCard,
   deleteVocabularyCard,
   deleteVocabularyDeck,
+  downloadVocabularyCsv,
   getVocabularyDeckDetail,
   publishVocabularyDeck,
   reorderVocabularyCards,
@@ -25,6 +26,7 @@ import {
 import { formatVocabularyError } from '@/features/teacher/vocabulary/vocabularyErrors';
 import { PublishDeckDialog } from '@/features/teacher/vocabulary/PublishDeckDialog';
 import { CardFormDialog } from '@/features/teacher/vocabulary/CardFormDialog';
+import { VocabularyCsvImportDialog } from '@/features/teacher/vocabulary/VocabularyCsvImportDialog';
 import { Badge } from '@/components/atoms/Badge';
 import { Button } from '@/components/atoms/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
@@ -64,6 +66,7 @@ export function TeacherVocabularyDetailPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   const [cardDialogOpen, setCardDialogOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<FlashcardDetailView | null>(null);
@@ -94,14 +97,14 @@ export function TeacherVocabularyDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck?.deckId, deck?.version]);
 
-  const invalidateDetail = () => {
+  const invalidateDetail = () => Promise.all([
     queryClient.invalidateQueries({
       queryKey: ['teacher', 'vocabulary', 'detail', deckId],
-    });
+    }),
     queryClient.invalidateQueries({
       queryKey: ['teacher', 'vocabulary', 'mine'],
-    });
-  };
+    }),
+  ]);
 
   const handleMutationError = (err: unknown) => {
     const formatted = formatVocabularyError(err);
@@ -113,6 +116,11 @@ export function TeacherVocabularyDetailPage() {
     setFeedbackError(formatted.message);
     setIsStaleConflict(formatted.isStaleVersion);
   };
+
+  const exportCsvMutation = useMutation({
+    mutationFn: () => downloadVocabularyCsv(deckId),
+    onError: handleMutationError,
+  });
 
   const updateMetaMutation = useMutation({
     mutationFn: ({
@@ -212,7 +220,7 @@ export function TeacherVocabularyDetailPage() {
       setCardDialogError(null);
       setFeedbackError(null);
       setFeedbackSuccess('Đã thêm thẻ từ vựng mới.');
-      invalidateDetail();
+      return invalidateDetail();
     },
     onError: (err) => {
       const formatted = formatVocabularyError(err);
@@ -240,7 +248,7 @@ export function TeacherVocabularyDetailPage() {
       setCardDialogError(null);
       setFeedbackError(null);
       setFeedbackSuccess('Đã cập nhật thẻ từ vựng.');
-      invalidateDetail();
+      return invalidateDetail();
     },
     onError: (err) => {
       const formatted = formatVocabularyError(err);
@@ -266,7 +274,7 @@ export function TeacherVocabularyDetailPage() {
     onSuccess: () => {
       setFeedbackError(null);
       setFeedbackSuccess('Đã xóa mềm thẻ từ vựng.');
-      invalidateDetail();
+      return invalidateDetail();
     },
     onError: handleMutationError,
   });
@@ -276,7 +284,7 @@ export function TeacherVocabularyDetailPage() {
     onSuccess: () => {
       setFeedbackError(null);
       setFeedbackSuccess('Đã khôi phục thẻ từ vựng.');
-      invalidateDetail();
+      return invalidateDetail();
     },
     onError: handleMutationError,
   });
@@ -287,7 +295,7 @@ export function TeacherVocabularyDetailPage() {
     onSuccess: () => {
       setFeedbackError(null);
       setFeedbackSuccess('Đã cập nhật thứ tự thẻ.');
-      invalidateDetail();
+      return invalidateDetail();
     },
     onError: handleMutationError,
     onSettled: () => {
@@ -630,6 +638,17 @@ export function TeacherVocabularyDetailPage() {
               />
               Hiện thẻ đã xóa
             </label>
+            {!isRemoved && (
+              <Button type="button" variant="outline" size="sm"
+                disabled={exportCsvMutation.isPending} onClick={() => exportCsvMutation.mutate()}>
+                {exportCsvMutation.isPending ? 'Đang xuất…' : 'Xuất CSV'}
+              </Button>
+            )}
+            {deck.status === 'ACTIVE' && deck.visibility === 'PRIVATE' && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setCsvImportOpen(true)}>
+                Nhập CSV
+              </Button>
+            )}
             {!isReadOnly && (
               <Button
                 type="button"
@@ -800,6 +819,24 @@ export function TeacherVocabularyDetailPage() {
         serverError={cardDialogError}
         isSubmitting={createCardMutation.isPending || updateCardMutation.isPending}
       />
+
+      {csvImportOpen && (
+        <VocabularyCsvImportDialog
+          key={deckId}
+          deckId={deckId}
+          version={deck.version ?? 0}
+          onClose={() => setCsvImportOpen(false)}
+          onUnauthorized={() => navigate('/login')}
+          onStale={async () => { await detailQuery.refetch({ throwOnError: true }); }}
+          onImported={async (created) => {
+            await invalidateDetail();
+            setCsvImportOpen(false);
+            setFeedbackError(null);
+            setIsStaleConflict(false);
+            setFeedbackSuccess(`Đã nhập ${created} thẻ từ vựng.`);
+          }}
+        />
+      )}
 
       {confirmDeleteOpen && (
         <div

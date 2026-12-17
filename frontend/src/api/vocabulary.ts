@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api-client';
+import { apiRequest, apiResponse } from '@/lib/api-client';
 import {
   DeckSummaryView,
   DeckDetailView,
@@ -32,7 +32,9 @@ export async function getVocabularyDeckDetail(
 ): Promise<DeckDetailView> {
   const query = includeDeleted ? '?includeDeleted=true' : '';
   return apiRequest<DeckDetailView>(
-    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}${query}`
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}${query}`,
+    // The metadata ETag can stay unchanged when the cards change.
+    { cache: 'no-store' },
   );
 }
 
@@ -47,6 +49,35 @@ export async function getStudyQueue(deckId?: string | null, limit: number = 20):
   const queryString = params.toString();
   const endpoint = `/ms/v1/vocabulary/reviews/queue${queryString ? `?${queryString}` : ''}`;
   return apiRequest<StudyQueueView>(endpoint);
+}
+
+export async function downloadVocabularyCsv(deckId: string): Promise<void> {
+  const response = await apiResponse(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/export.csv`,
+    { cache: 'no-store' },
+  );
+  const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/i)?.[1];
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename ?? 'vocabulary.csv';
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+export function importVocabularyCsv(deckId: string, version: number, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('mode', 'APPEND');
+  return apiRequest<{ created: number; skipped: number }>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/import`,
+    { method: 'POST', headers: { 'If-Match': String(version) }, body },
+  );
 }
 
 export async function submitReview(request: SubmitReviewRequest): Promise<SubmitReviewResponse> {

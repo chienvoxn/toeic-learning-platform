@@ -218,9 +218,10 @@ public class VocabularyController {
             @PathVariable UUID deckId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "mode", defaultValue = "APPEND") String mode,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) throws IOException {
         var actor = identityClient.requireStudyActor(authHeader);
-        return deckCsv.importCsv(actor, deckId, mode, file.getBytes());
+        return deckCsv.importCsv(actor, deckId, mode, ifMatch == null ? null : parseIfMatch(ifMatch), file.getBytes());
     }
 
     private static String etag(VocabularyViews.DeckDetailView response) {
