@@ -8,6 +8,7 @@ export interface TranscriptSegmentView {
   startMs: number;
   endMs: number;
   text: string;
+  translation?: string;
 }
 
 export interface SyncedTranscriptProps {
@@ -16,6 +17,7 @@ export interface SyncedTranscriptProps {
   subtitleMode?: SubtitleMode;
   reduceMotion?: boolean;
   onSelectTime?: (startMs: number) => void;
+  onWordPress?: (word: string) => void;
 }
 
 export function findActiveSegmentIndex(
@@ -33,6 +35,7 @@ export function SyncedTranscript({
   subtitleMode = 'EN',
   reduceMotion = false,
   onSelectTime,
+  onWordPress,
 }: SyncedTranscriptProps) {
   const scrollRef = useRef<ScrollView | null>(null);
   const rowOffsetsRef = useRef<Record<number, number>>({});
@@ -85,8 +88,10 @@ export function SyncedTranscript({
             <TranscriptLine
               startMs={seg.startMs}
               text={seg.text}
+              translation={subtitleMode === 'EN+VI' ? seg.translation : undefined}
               active={idx === activeIndex}
               onPress={onSelectTime}
+              onWordPress={onWordPress}
             />
           </View>
         ))}
