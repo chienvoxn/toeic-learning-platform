@@ -745,4 +745,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # seed_demo imports the wrapper's helpers and must share its exception class.
+    sys.modules.setdefault("compose", sys.modules[__name__])
     sys.exit(main(sys.argv[1:]))

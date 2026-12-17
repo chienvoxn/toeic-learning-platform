@@ -1,14 +1,36 @@
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 import seed_demo
 
 
 class DemoSeedTests(unittest.TestCase):
+    def test_compose_cli_reports_seed_rejection_without_traceback(self):
+        code = """
+import runpy
+import sys
+import types
+
+def fail(**kwargs):
+    from compose import Rejected
+    raise Rejected("gateway unavailable")
+
+sys.modules["seed_demo"] = types.SimpleNamespace(run=fail)
+sys.argv = ["compose.py", "seed-demo"]
+runpy.run_path("compose.py", run_name="__main__")
+"""
+        result = subprocess.run([sys.executable, "-c", code], cwd=seed_demo.DATA.parent,
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "E2E: gateway unavailable")
+
     def test_dry_run_never_opens_accounts_or_gateway(self):
         with patch.object(seed_demo, "private_directory") as directory, \
                 patch.object(seed_demo, "Api") as gateway, redirect_stdout(io.StringIO()) as output:
@@ -69,6 +91,37 @@ class DemoSeedTests(unittest.TestCase):
             self.assertEqual(seed.import_preview(receipt)["exam package previews ready"], 1)
         api.call.assert_not_called()
         self.assertTrue(api.get.call_args.args[0].endswith(f"{job_id}/preview"))
+
+    def test_import_preview_replaces_stale_job_after_preview_returns_gone(self):
+        api = Mock()
+        old_id = "00000000-0000-4000-8000-000000000001"
+        new_id = "00000000-0000-4000-8000-000000000002"
+        old_preview = f"{seed_demo.IMPORTS}/{old_id}/preview"
+        api.get.side_effect = [
+            {"importId": old_id, "state": "VALIDATED"},
+            seed_demo.ApiError("GET", old_preview, 410),
+            {},
+        ]
+        api.call.return_value = {"importId": new_id, "state": "VALIDATED"}
+        seed = seed_demo.Seed(api, {"teacher-a": "token"})
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            assets = seed_demo.Path(directory)
+            package = assets / "valid_demo_package_v5.zip"
+            with ZipFile(package, "w") as archive:
+                archive.writestr("manifest.json", "{}")
+            replacement = seed_demo.exam_package(package, old_id)
+            self.assertNotEqual(replacement, package.read_bytes())
+            self.assertEqual(replacement, seed_demo.exam_package(package, old_id))
+            with ZipFile(io.BytesIO(replacement)) as archive:
+                self.assertEqual(archive.read("manifest.json"), b"{}")
+            receipt = assets / "import.json"
+            fixture_id = str(seed_demo.uuid5(seed_demo.NAMESPACE_URL, seed_demo.FIXTURE))
+            receipt.write_text(json.dumps({"fixture": fixture_id, "importId": old_id}), encoding="utf-8")
+            with patch.object(seed_demo, "ASSETS", assets):
+                self.assertEqual(seed.import_preview(receipt)["exam package previews ready"], 1)
+            self.assertEqual(json.loads(receipt.read_text(encoding="utf-8"))["importId"], new_id)
+        api.call.assert_called_once()
+        api.get.assert_called_with(f"{seed_demo.IMPORTS}/{new_id}/preview", "token")
 
     def test_ready_upload_resumes_without_reading_media_again(self):
         api = Mock()

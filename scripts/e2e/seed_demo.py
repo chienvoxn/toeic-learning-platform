@@ -1,16 +1,19 @@
 ﻿"""Seed and verify the isolated TOEIC E2E gateway."""
 import argparse
 import csv
+import io
 import json
 import os
 import secrets
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request
 from uuid import NAMESPACE_URL, UUID, uuid5
+from zipfile import ZipFile
 
 from compose import GATEWAY, OPENER, ROOT, Rejected, locked, private_directory, require, safe_write
 
@@ -196,6 +199,18 @@ def multipart(filename, content_type, data):
     header = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
               f"filename=\"{filename}\"\r\nContent-Type: {content_type}\r\n\r\n").encode()
     return header + data + f"\r\n--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+def exam_package(package, previous_id):
+    original = package.read_bytes()
+    if previous_id is None:
+        return original
+    # Before the sweeper marks an expired job, identical ZIP bytes can resolve to it.
+    # A stable archive comment refreshes the upload without changing package entries.
+    result = io.BytesIO(original)
+    with ZipFile(result, "a") as archive:
+        archive.comment = f"VG-DEMO-DATA replacement for {previous_id}".encode()
+    return result.getvalue()
 
 
 class Seed:
@@ -480,26 +495,36 @@ class Seed:
     def import_preview(self, receipt):
         teacher = self.tokens["teacher-a"]
         job = None
+        preview = False
+        previous_id = None
+        fixture_id = str(uuid5(NAMESPACE_URL, FIXTURE))
         if receipt.is_file():
-            import_id = str(uuid5(NAMESPACE_URL, FIXTURE))
             stored = json.loads(receipt.read_text(encoding="utf-8"))
-            require(stored.get("fixture") == import_id, "Unexpected import receipt.")
+            require(stored.get("fixture") == fixture_id, "Unexpected import receipt.")
+            previous_id = UUID(stored["importId"])
             try:
-                job = self.api.get(f"{IMPORTS}/{UUID(stored['importId'])}", teacher)
+                job = self.api.get(f"{IMPORTS}/{previous_id}", teacher)
+                if job["state"] == "COMMITTED":
+                    return {"exam package previews ready": 0, "exam packages already committed": 1}
+                expires_at = job.get("expiresAt")
+                if job["state"] == "VALIDATED" and (
+                    not expires_at or datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                    > datetime.now(timezone.utc)
+                ):
+                    self.api.get(f"{IMPORTS}/{job['importId']}/preview", teacher)
+                    preview = True
             except ApiError as error:
                 if error.status not in (404, 410):
                     raise
-        if not job or job["state"] in {"EXPIRED", "CANCELLED"}:
+        if not preview:
             package = ASSETS / "valid_demo_package_v5.zip"
             job = self.api.call("POST", IMPORTS, token=teacher,
-                                binary=multipart(package.name, "application/zip", package.read_bytes()))
+                                binary=multipart(package.name, "application/zip", exam_package(package, previous_id)))
             safe_write(receipt, json.dumps({
-                "fixture": str(uuid5(NAMESPACE_URL, FIXTURE)), "importId": job["importId"],
+                "fixture": fixture_id, "importId": job["importId"],
             }) + "\n")
-        if job["state"] == "COMMITTED":
-            return {"exam package previews ready": 0, "exam packages already committed": 1}
-        require(job["state"] == "VALIDATED", f"Demo import returned state {job['state']}.")
-        self.api.get(f"{IMPORTS}/{job['importId']}/preview", teacher)
+            require(job["state"] == "VALIDATED", f"Demo import returned state {job['state']}.")
+            self.api.get(f"{IMPORTS}/{job['importId']}/preview", teacher)
         print(f"Teacher A exam package preview: {GATEWAY}/teacher/quizzes/import/{job['importId']}")
         return {"exam package previews ready": 1, "exam packages already committed": 0}
 
