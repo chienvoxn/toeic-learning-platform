@@ -6,9 +6,9 @@
 
 | Tiêu chí | Bằng chứng cần chụp | Kết quả |
 |---|---|---|
-| 5 independent Core Microservices | `docker compose ps`, image/service logs | Đã cấu hình. Chờ ảnh runtime. |
+| 7 independent application services | `docker compose ps`, image/service logs | Đã cấu hình. Chờ ảnh runtime. |
 | Independent Gateway | network tab: UI → :8088, nginx routes | Đã cấu hình. Smoke trước đó được báo đạt, chờ log và ảnh. |
-| 5 databases | `docker compose exec <db> psql ... \l` | Có cấu hình và migrations riêng. Chờ ảnh hoặc output DB. |
+| 7 databases | `docker compose exec <db> psql ... \l` | Có cấu hình và migrations riêng. Chờ ảnh hoặc output DB. |
 | JWT roles/permissions | Quyền từ `/rbac/me`, HTTP và SQL COUNT theo vai trò | Learner bị từ chối tạo quiz và cấp role. Teacher tạo được quiz, bị từ chối cấp Admin. Admin cấp được Teacher và tạo được quiz. [Log QA-01](evidence/qa01-security-rbac-aa43453.txt) |
 | Interaction records reviews + activity | UI screenshot and `interaction_db` rows | Smoke trước đó được báo đạt. Chờ log. |
 | Membership FREE vs PRO | FREE trả 403, demo PRO mở được cùng quiz premium | FREE trả 403 với COUNT attempt giữ 0. Sau demo upgrade, PRO trả 200 và COUNT tăng 0 → 1. [Log QA-01](evidence/qa01-security-rbac-aa43453.txt) |
@@ -19,6 +19,7 @@
 
 ```mermaid
 classDiagram
+ direction TB
  class IdentityUser {
    UUID userId
    String email
@@ -72,146 +73,492 @@ classDiagram
  RbacService ..> RolePermission : reads using JDBC
  RbacService ..> Access : returns effective permissions
  TokenService ..> Actor : returns verified JWT claims
+
+ class LessonController
+ class LessonService
+ class AdminListeningController
+ class ModerationService
+ Actor ..> LessonController : verified JWT claims
+ Actor ..> AdminListeningController : verified JWT claims
+ LessonController --> LessonService : permission and owner UUID
+ AdminListeningController --> ModerationService : authorized admin action
+ note for LessonController "Listening V4: listening:private:write for Learner, Teacher and Admin<br/>Catalog authoring requires content:write"
+ note for LessonService "Owner required for lesson edits and lifecycle transitions<br/>Catalog transitions also require content:write"
+ note for AdminListeningController "Requires rbac:manage"
+ note for ModerationService "Admin takedown and restore are separate from owner actions<br/>Moderation writes listening_moderation_log"
 ```
 
 Các kiểu `<<table>>` biểu diễn cấu trúc SQL. Mỗi hàng gán nối đúng một User và một Role, hoặc đúng một Role và một Permission. Vì mỗi đầu có thể xuất hiện trong nhiều hàng gán, User–Role và Role–Permission đều là quan hệ nhiều–nhiều. `IdentityUser.role` là trường hiển thị cũ. Khi đăng nhập, controller lấy `RbacService.Access` từ DB để phát các tập role và permission trong JWT. `Actor` mang claims đã xác minh khi xử lý request, nên grant mới được phản ánh trong JWT ở lần phát token kế tiếp. [Controller](../identity-service/src/main/java/com/toeic/identity/entrypoints/IdentityDirectoryController.java) · [RbacService](../identity-service/src/main/java/com/toeic/identity/data/jdbc/RbacService.java) · [TokenService](../identity-service/src/main/java/com/toeic/identity/adapters/security/TokenService.java) · [Log QA-01](evidence/qa01-security-rbac-aa43453.txt)
 
-### ERD ownership (five databases)
+### ERD ownership (seven databases)
 
-Mỗi sơ đồ dưới đây là một ranh giới database, hiển thị các cột khóa và cột cần để giải thích ownership. Mọi cạnh là FK nội database theo Flyway. Cạnh liền biểu thị FK thuộc khóa chính của bảng con. Cạnh đứt biểu thị FK ngoài khóa chính của bảng con. Tham chiếu bằng UUID xuyên service nằm ở bảng riêng.
+Bảy ERD bao phủ toàn bộ bảng nghiệp vụ do migration tạo. Mỗi hình chọn các cột khóa và cột cần để đọc mô hình. PK và FK đánh dấu khóa thật, UK đánh dấu ràng buộc duy nhất một cột. Các nhóm UNIQUE ghép, index, CHECK và mặc định tra cứu tại migration. Cạnh liền biểu thị FK thuộc PK của bảng con, cạnh đứt biểu thị FK ngoài PK. Tham chiếu xuyên database dùng UUID qua API hoặc event, không có FK xuyên database.
 
-#### identity_db — Identity
+| Database | Nguồn schema tại baseline |
+|---|---|
+| [identity_db](#identity_db) | [V1–V4](../identity-service/src/main/resources/db/migration) |
+| [content_db](#content_db) | [V1–V13](../content-service/src/main/resources/db/migration) |
+| [assessment_db](#assessment_db) | [V1–V5](../assessment-service/src/main/resources/db/migration) |
+| [interaction_db](#interaction_db) | [V1–V5](../interaction-service/src/main/resources/db/migration) |
+| [membership_db](#membership_db) | [V1](../membership-service/src/main/resources/db/migration) |
+| [vocabulary_db](#vocabulary_db) | [V1–V6](../vocabulary-service/src/main/resources/db/migration) |
+| [chatbot_db](#chatbot_db) | [0001_initial](../chatbot-service/migrations/versions/0001_initial_chatbot_schema.py) |
+
+#### identity_db
 
 ```mermaid
+---
+title: identity_db
+---
 erDiagram
- IDENTITY_USERS {
-   uuid user_id PK
-   string email UK
-   string role
- }
- IDENTITY_ROLES {
-   string code PK
- }
- IDENTITY_PERMISSIONS {
-   string code PK
- }
- IDENTITY_USER_ROLES {
-   uuid user_id PK,FK
-   string role_code PK,FK
- }
- IDENTITY_ROLE_PERMISSIONS {
-   string role_code PK,FK
-   string permission_code PK,FK
- }
- IDENTITY_USERS ||--o{ IDENTITY_USER_ROLES : user_id
- IDENTITY_ROLES ||--o{ IDENTITY_USER_ROLES : role_code
- IDENTITY_ROLES ||--o{ IDENTITY_ROLE_PERMISSIONS : role_code
- IDENTITY_PERMISSIONS ||--o{ IDENTITY_ROLE_PERMISSIONS : permission_code
+  direction LR
+  identity_users {
+    uuid user_id PK
+    varchar(255) email UK
+    varchar(200) display_name
+    timestamptz created_at
+  }
+  identity_user_roles {
+    uuid user_id PK, FK
+    varchar(40) role_code PK, FK
+  }
+  identity_roles {
+    varchar(40) code PK
+    varchar(200) description
+  }
+  identity_permissions {
+    varchar(80) code PK
+    varchar(200) description
+  }
+  identity_role_permissions {
+    varchar(40) role_code PK, FK
+    varchar(80) permission_code PK, FK
+  }
+  identity_users ||--o{ identity_user_roles : user_id
+  identity_roles ||--o{ identity_user_roles : role_code
+  identity_roles ||--o{ identity_role_permissions : role_code
+  identity_permissions ||--o{ identity_role_permissions : permission_code
 ```
 
-#### content_db — Content
+
+#### content_db
 
 ```mermaid
+---
+title: content_db
+---
 erDiagram
- LEARNING_RESOURCES {
-   uuid resource_id PK
-   uuid owner_user_id
- }
- TOEIC_QUIZZES {
-   uuid quiz_id PK
-   string title
-   boolean premium
- }
- TOEIC_QUESTIONS {
-   uuid question_id PK
-   uuid quiz_id FK
- }
- TOEIC_QUIZZES ||..o{ TOEIC_QUESTIONS : quiz_id
+  direction TB
+  learning_resources {
+    uuid resource_id PK
+    uuid owner_user_id
+    varchar(240) title
+    integer version
+  }
+  toeic_quizzes {
+    uuid quiz_id PK
+    varchar(255) title
+    uuid owner_user_id
+    bigint version
+  }
+  toeic_questions {
+    uuid question_id PK
+    uuid quiz_id FK
+    text prompt
+    varchar(255) option_a
+    uuid group_id
+  }
+  listening_media {
+    uuid media_id PK
+    uuid owner_user_id
+    varchar(12) status
+    bigint declared_size_bytes
+    varchar(64) storage_key UK
+  }
+  listening_user_usage {
+    uuid user_id PK
+    integer video_count
+    bigint used_bytes
+    integer max_videos_override
+  }
+  listening_lessons {
+    uuid lesson_id PK
+    uuid owner_user_id
+    varchar(8) scope
+    varchar(12) status
+    uuid media_id FK
+  }
+  listening_transcript_segments {
+    uuid lesson_id PK, FK
+    integer seq PK
+    integer start_ms
+    integer end_ms
+    varchar(500) text
+  }
+  listening_moderation_log {
+    uuid log_id PK
+    uuid actor_user_id
+    uuid lesson_id
+    uuid target_user_id
+  }
+  listening_exercise_questions {
+    uuid question_id PK
+    uuid lesson_id FK
+    integer position
+    varchar(500) prompt
+    varchar(200) option_a
+  }
+  content_sources {
+    text source_id PK
+    text name
+    text kind
+    text url
+  }
+  content_provenance {
+    text resource_type
+    uuid resource_id
+    text source_id FK
+    varchar(120) source_item_id
+  }
+  import_jobs {
+    uuid import_id PK
+    uuid owner_user_id
+    text state
+    uuid duplicate_of FK
+    bigint version
+  }
+  import_job_results {
+    uuid import_id PK, FK
+    int position PK
+    text result_kind
+    uuid result_id
+    text state
+  }
+  import_media_ledger {
+    uuid import_id FK
+    text ref
+    char(64) sha256
+    text state
+  }
+  import_slots {
+    int slot_id PK
+    uuid import_id FK
+  }
+  quiz_media {
+    uuid media_id PK
+    text file_name UK
+    uuid uploader_user_id
+    text kind
+    text status
+  }
+  quiz_media_links {
+    uuid link_id PK
+    uuid media_id FK
+    uuid quiz_id
+    uuid question_id
+    text role
+  }
+  toeic_quizzes ||..o{ toeic_questions : quiz_id
+  listening_media o|..o{ listening_lessons : media_id
+  listening_lessons ||--o{ listening_transcript_segments : lesson_id
+  listening_lessons ||..o{ listening_exercise_questions : lesson_id
+  content_sources ||..o{ content_provenance : source_id
+  import_jobs o|..o{ import_jobs : duplicate_of
+  import_jobs ||--o{ import_job_results : import_id
+  import_jobs ||..o{ import_media_ledger : import_id
+  import_jobs o|..o{ import_slots : import_id
+  quiz_media ||..o{ quiz_media_links : media_id
 ```
 
-#### assessment_db — Assessment
+
+#### assessment_db
 
 ```mermaid
+---
+title: assessment_db
+---
 erDiagram
- ATTEMPTS {
-   uuid attempt_id PK
-   uuid user_id
-   uuid quiz_id
-   string status
- }
- ATTEMPT_QUESTIONS {
-   uuid attempt_id PK,FK
-   uuid question_id PK
-   string correct_choice
-   string selected_choice
- }
- DAILY_ATTEMPT_USAGE {
-   uuid user_id PK
-   date quota_date PK
-   int used_count
- }
- EVENT_OUTBOX {
-   uuid event_id PK
-   uuid aggregate_id
-   uuid actor_id
-   string event_type
-   boolean published
- }
- ATTEMPTS ||--o{ ATTEMPT_QUESTIONS : attempt_id
+  direction LR
+  attempts {
+    uuid attempt_id PK
+    uuid user_id
+    varchar(20) status
+    integer correct_count
+    timestamptz created_at
+    timestamptz graded_at
+    uuid quiz_id
+  }
+  attempt_questions {
+    uuid attempt_id PK, FK
+    uuid question_id PK
+    text prompt
+    varchar(100) correct_choice
+    varchar(100) selected_choice
+    varchar(255) option_a
+    varchar(255) option_b
+    varchar(255) option_c
+    varchar(255) option_d
+    text explanation
+    integer position
+    text passage_text
+    varchar(512) audio_url
+    varchar(512) image_url
+    uuid group_id
+  }
+  event_outbox {
+    uuid event_id PK
+    uuid aggregate_id
+    uuid actor_id
+    varchar(50) event_type
+    boolean published
+    timestamptz occurred_at
+  }
+  daily_attempt_usage {
+    uuid user_id PK
+    date quota_date PK
+    integer used_count
+  }
+  attempts ||--o{ attempt_questions : attempt_id
 ```
 
-`event_outbox.aggregate_id` lưu ID của attempt từ ứng dụng. Migration không khai báo FK cho cột này.
 
-#### interaction_db — Interaction
+#### interaction_db
 
 ```mermaid
+---
+title: interaction_db
+---
 erDiagram
- CONTENT_REVIEWS {
-   uuid id PK
-   uuid user_id
-   uuid content_id
-   int stars
- }
- LEARNING_ACTIVITIES {
-   uuid event_id PK
-   uuid user_id
-   uuid attempt_id
-   string kind
- }
+  direction TB
+  content_reviews {
+    uuid id PK
+    uuid user_id
+    uuid content_id
+    integer stars
+  }
+  learning_activities {
+    uuid event_id PK
+    uuid user_id
+    uuid attempt_id
+    varchar(50) kind
+  }
+  listening_progress {
+    uuid user_id PK
+    uuid lesson_id PK
+    integer last_position_ms
+    integer max_position_ms
+    boolean completed
+  }
+  listening_notes {
+    uuid note_id PK
+    uuid user_id
+    uuid lesson_id
+    bigint version
+  }
+  listening_exercise_attempts {
+    uuid attempt_id PK
+    uuid user_id
+    uuid lesson_id
+    varchar(12) status
+  }
+  listening_exercise_answers {
+    uuid attempt_id PK, FK
+    integer position PK
+    uuid question_id
+    varchar(500) prompt
+    varchar(200) option_a
+  }
+  game_processed_events {
+    uuid event_id PK
+  }
+  xp_ledger {
+    uuid ledger_id PK
+    uuid learner_id
+    uuid event_id UK
+    text activity_key UK
+    varchar(24) source
+    integer xp_awarded
+  }
+  daily_xp {
+    uuid learner_id PK
+    date day_local PK
+    varchar(24) source PK
+    integer xp
+  }
+  learner_active_day {
+    uuid learner_id PK
+    date day_local PK
+  }
+  learner_game_state {
+    uuid learner_id PK
+    bigint total_xp
+    integer level
+    bigint version
+  }
+  learner_badge {
+    uuid learner_id PK
+    varchar(32) badge_code PK
+    timestamptz awarded_at
+  }
+  daily_goal_award {
+    uuid learner_id PK
+    date day_local PK
+    timestamptz awarded_at
+  }
+  listening_exercise_attempts ||--o{ listening_exercise_answers : attempt_id
 ```
 
-`content_reviews` có ràng buộc UNIQUE ghép `(user_id, content_id)`. `learning_activities.event_id` khớp event outbox để đối chiếu và chống ghi lặp.
 
-#### membership_db — Membership
+#### membership_db
 
 ```mermaid
+---
+title: membership_db
+---
 erDiagram
- MEMBERSHIP_PLANS {
-   string code PK
-   int max_practice_per_day
- }
- USER_MEMBERSHIPS {
-   uuid id PK
-   uuid user_id UK
-   string plan_code FK
-   string status
- }
- MEMBERSHIP_PLANS ||..o{ USER_MEMBERSHIPS : plan_code
+  direction LR
+  membership_plans {
+    varchar(32) code PK
+    varchar(100) display_name
+    integer max_practice_per_day
+  }
+  user_memberships {
+    uuid id PK
+    uuid user_id UK
+    varchar(32) plan_code FK
+    varchar(20) status
+    timestamptz updated_at
+  }
+  membership_plans ||..o{ user_memberships : plan_code
+```
+
+
+#### vocabulary_db
+
+```mermaid
+---
+title: vocabulary_db
+---
+erDiagram
+  direction LR
+  decks {
+    uuid deck_id PK
+    varchar(80) slug UK
+    boolean published
+    uuid owner_id
+    varchar(10) visibility
+    varchar(16) status
+    uuid copied_from_deck_id
+    uuid source_owner_id
+  }
+  flashcards {
+    uuid card_id PK
+    uuid deck_id FK
+    uuid copied_from_card_id
+  }
+  learner_card_progress {
+    uuid progress_id PK
+    uuid learner_id
+    uuid card_id FK
+    varchar(20) state
+  }
+  review_logs {
+    uuid review_id PK
+    uuid request_id
+    uuid learner_id
+    uuid card_id FK
+    uuid deck_id FK
+    varchar(10) rating
+  }
+  outbox_events {
+    uuid event_id PK
+    uuid aggregate_id
+  }
+  learner_saved_decks {
+    uuid learner_id PK
+    uuid deck_id UK
+  }
+  learner_saved_cards {
+    uuid learner_id PK, FK
+    uuid card_id PK, FK
+    timestamptz saved_at
+  }
+  deck_audit {
+    bigint audit_id PK
+    uuid deck_id FK
+    uuid actor_id
+  }
+  decks ||..o{ flashcards : deck_id
+  flashcards ||..o{ learner_card_progress : card_id
+  flashcards ||..o{ review_logs : card_id
+  decks ||..o{ review_logs : deck_id
+  learner_saved_decks ||--o{ learner_saved_cards : learner_id
+  flashcards ||--o{ learner_saved_cards : card_id
+  decks ||..o{ deck_audit : deck_id
+```
+
+
+#### chatbot_db
+
+```mermaid
+---
+title: chatbot_db (PostgreSQL + pgvector)
+---
+erDiagram
+  direction LR
+  conversations {
+    uuid id PK
+    uuid owner_id
+  }
+  chat_turns {
+    uuid id PK
+    uuid owner_id
+    uuid conversation_id FK
+    uuid client_message_id
+    varchar status
+  }
+  messages {
+    uuid id PK
+    uuid conversation_id FK
+    uuid turn_id FK
+    smallint ordinal
+    varchar status
+  }
+  knowledge_documents {
+    uuid id PK
+    varchar doc_id
+    varchar status
+  }
+  knowledge_chunks {
+    uuid id PK
+    uuid document_id FK
+    integer ordinal
+    vector(768) embedding
+  }
+  knowledge_revision {
+    smallint id PK
+    bigint revision
+  }
+  conversations ||..o{ chat_turns : conversation_id
+  conversations ||..o{ messages : conversation_id
+  chat_turns ||..o{ messages : turn_id
+  knowledge_documents ||..o{ knowledge_chunks : document_id
 ```
 
 #### Tham chiếu logic xuyên service
 
-| Database giữ UUID | Cột | Ranh giới được tham chiếu |
-|---|---|---|
-| Content | `learning_resources.owner_user_id` | `identity_db.identity_users.user_id` |
-| Assessment | `attempts.user_id`, `daily_attempt_usage.user_id`, `event_outbox.actor_id` | `identity_db.identity_users.user_id` |
-| Interaction | `content_reviews.user_id`, `learning_activities.user_id` | `identity_db.identity_users.user_id`. Review lấy subject của JWT, activity nhận `userId` từ `AttemptGraded`. |
-| Membership | `user_memberships.user_id` | `identity_db.identity_users.user_id` |
-| Assessment | `attempts.quiz_id`, `attempt_questions.question_id` | ID từ Content snapshot, trỏ về `toeic_quizzes.quiz_id` và `toeic_questions.question_id`. |
-| Interaction | `content_reviews.content_id` | ID nội dung do caller truyền. UI demo dùng quiz ID của Content. |
-| Interaction | `learning_activities.attempt_id`, `learning_activities.event_id` | `assessment_db.attempts.attempt_id` và `assessment_db.event_outbox.event_id` qua integration event. |
+| Database ghi UUID | Database sở hữu định danh |
+|---|---|
+| Content: owner/uploader của quiz, lesson và media | Identity: người dùng |
+| Assessment: attempts.user_id và attempts.quiz_id | Identity: người dùng. Content: quiz |
+| Interaction: content_reviews.user_id và content_id | Identity: người dùng. Content: nội dung |
+| Interaction: learning_activities.attempt_id | Assessment: attempt |
+| Interaction: lesson_id của progress, notes và exercise attempts | Content: lesson |
+| Membership: user_memberships.user_id | Identity: người dùng |
+| Vocabulary: learner_id của progress, reviews và saved cards | Identity: người dùng |
+| Chatbot: conversations.owner_id và chat_turns.owner_id | Identity: người dùng |
 
-Các tham chiếu ở bảng này không có FK xuyên DB. Nguồn đối chiếu gồm các migration [Identity](../identity-service/src/main/resources/db/migration), [Content](../content-service/src/main/resources/db/migration), [Assessment](../assessment-service/src/main/resources/db/migration), [Interaction](../interaction-service/src/main/resources/db/migration) và [Membership](../membership-service/src/main/resources/db/migration).
+Một số liên kết trong cùng database cũng được ứng dụng kiểm tra theo UUID, ví dụ lesson → linked quiz và quiz media link → quiz/question trong Content. Các liên kết đó nằm ngoài tập cạnh FK của ERD.
 
 ## II. KTPM — ADD / arc42 / C4
 
