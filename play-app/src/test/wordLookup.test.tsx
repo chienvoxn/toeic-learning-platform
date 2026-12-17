@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Speech from 'expo-speech';
@@ -8,7 +9,7 @@ import {
   tokenizeTranscriptText,
 } from '@/components/molecules/TranscriptLine';
 import { WordLookupSheetBody } from '@/components/molecules/WordLookupSheetBody';
-import { SyncedTranscript, WordLookupSheet } from '@/components/organisms';
+import { SyncedTranscript, VideoPlayerPanel, WordLookupSheet } from '@/components/organisms';
 import { useWordLookup } from '@/features/vocabulary/useWordLookup';
 import * as vocabularyApi from '@/api/vocabularyApi';
 import { ApiClientError, LookupCardView } from '@/api/types';
@@ -272,5 +273,51 @@ describe('VG-UI5 Tap-to-Lookup & Save-to-Flashcards', () => {
       />
     );
     expect(screen.getByText('Bạn đã lưu tối đa 1.000 từ')).toBeTruthy();
+  });
+
+  it('calls web <video> element pause() when externalPauseSeq increments on web and does not auto-play on close', () => {
+    const originalOs = Platform.OS;
+    Platform.OS = 'web';
+    try {
+      const pauseMock = jest.fn();
+      const playMock = jest.fn();
+
+      function WebVideoHarness() {
+        const [pauseSeq, setPauseSeq] = React.useState(0);
+        return (
+          <>
+            <VideoPlayerPanel
+              sourceType="UPLOAD"
+              title="Test Lesson"
+              streamUrl="https://example.com/video.mp4"
+              renderTranscript={false}
+              externalPauseSeq={pauseSeq}
+            />
+            <TranscriptLine
+              startMs={0}
+              text="Check schedule."
+              onWordPress={() => setPauseSeq((s) => s + 1)}
+            />
+          </>
+        );
+      }
+
+      const { UNSAFE_getByType } = render(<WebVideoHarness />);
+      const videoEl = UNSAFE_getByType('video' as unknown as React.ComponentType<unknown>);
+      if (typeof videoEl.props.ref === 'function') {
+        videoEl.props.ref({ pause: pauseMock, play: playMock, paused: false });
+      } else if (videoEl.props.ref) {
+        videoEl.props.ref.current = { pause: pauseMock, play: playMock, paused: false };
+      }
+
+      fireEvent.press(screen.getByLabelText('Tra từ: schedule'), {
+        stopPropagation: jest.fn(),
+      });
+
+      expect(pauseMock).toHaveBeenCalledTimes(1);
+      expect(playMock).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = originalOs;
+    }
   });
 });
