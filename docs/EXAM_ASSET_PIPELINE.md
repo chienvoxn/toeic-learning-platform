@@ -6,19 +6,17 @@ và các index `assets.json` ngoài Git.
 
 ## Công cụ và giấy phép
 
-| Phương án | Kết quả khảo sát |
-| --- | --- |
-| Windows System.Speech / SAPI | Máy có Microsoft David Desktop và Zira Desktop (en-US). Chưa xác minh được điều khoản cho phép phân phối bản ghi của hai giọng này. |
-| [Piper gốc](https://github.com/rhasspy/piper) | Mã nguồn MIT, đã lưu trữ. Giấy phép giọng và các thành phần runtime cần được xét riêng. |
-| [Piper hiện hành](https://github.com/OHF-Voice/piper1-gpl) | Chọn engine GPL-3.0-or-later với giọng LJSpeech. [Điều khoản của Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) không áp thêm hạn chế lên model hoặc audio đầu ra. |
-| [Giọng en_US-ljspeech-medium](https://huggingface.co/rhasspy/piper-voices/tree/217ddc79818708b078d0d14a8fae9608b9d77141/en/en_US/ljspeech/medium) | Dùng cặp ONNX/JSON tại revision đã ghim. [Tác giả Piper xác nhận](https://github.com/OHF-Voice/piper1-gpl/issues/355) model được huấn luyện từ đầu và áp dụng giấy phép public domain của LJSpeech. |
+Pipeline dùng giọng en-US tích hợp trong Windows. System.Speech chọn
+Microsoft David Desktop cho M1/M2 và Microsoft Zira Desktop cho W1/W2.
+Mỗi vai có cấu hình pitch và tốc độ riêng. Chưa xác minh điều khoản của
+Microsoft về phân phối audio tổng hợp từ hai giọng này. Chỉ dùng các MP3
+cho demo nội bộ, không dùng trong bản phát hành thương mại hoặc phân phối ra ngoài.
 
-Audio dùng transcript tự soạn của dự án. Piper chạy offline trên máy
-dựng. M1/M2/W1/W2 có cấu hình pitch và tốc độ riêng trên cùng model.
-Part 1 đọc bốn phát biểu có nhãn A–D. Part 2 ngắt 1,05 giây sau lời dẫn,
-rồi đọc ba phương án. Part 3/4 đọc lời thoại và ba câu hỏi của nhóm.
-FFmpeg chuẩn hóa về mục tiêu −19 LUFS/−2 dBTP và mã hóa MP3 mono 80 kbps.
-Độ tự nhiên, cách phát âm tên riêng và độ dễ phân biệt vai cần được nghe duyệt.
+Part 1 đọc bốn phát biểu có nhãn A–D. Part 2 ngắt 1,05 giây sau lời dẫn rồi
+đọc ba phương án. Part 3/4 đọc lời thoại và ba câu hỏi của nhóm. PCM nguồn
+được cân mức RMS về mục tiêu −20 dBFS với giới hạn đỉnh mẫu −2 dBFS.
+WinRT MediaTranscoder tạo MP3 mono 80 kbps. TTS và encoding chạy offline
+bằng các thành phần Windows có sẵn.
 
 18 cảnh SVG tự vẽ trong `part1_art.py` dùng CC0-1.0. Pillow raster hóa
 chúng thành PNG 1200 × 800. Các cảnh theo thứ tự `p1-g01` đến `p1-g06`.
@@ -34,28 +32,29 @@ Sáu `assetRef` của bộ Hotel Travel mang đuôi `.png` theo định dạng �
 
 ## Dựng và kiểm tra
 
-Sử dụng Python 3.11+, Pillow 12.2.0 và Piper có API `PiperVoice.synthesize`
-với tham số `SynthesisConfig` (mục tiêu `piper-tts==1.9.0`). Dùng
-FFmpeg có `libmp3lame` và `ffprobe` cùng bộ cài. Nếu máy cần thêm
-dependency, dùng venv riêng trong thư mục tạm theo quyền đã được cấp.
-Chạy lệnh từ repo. Đặt model và tệp cấu hình `.onnx.json` cùng thư mục.
+Dùng Python 3.11+, Pillow đã có sẵn để raster ảnh và Windows PowerShell 5.1
+với System.Speech, hai voice Desktop và bộ mã hóa MP3 WinRT tích hợp. Chạy từ
+repo trong phiên Windows có quyền gọi SAPI. Trên máy dựng, tiến trình sandbox
+liệt kê được voice nhưng Windows từ chối tổng hợp. Tiến trình được cấp quyền
+có thể tổng hợp và mã hóa.
 
 ```powershell
 $assets = 'D:/Orchestrator/data/artifacts/toeic-learning-platform-micro-1/exam-assets'
-python scripts/exam_seed/build_assets.py --output $assets --model 'D:/tts/en_US-ljspeech-medium.onnx'
+python scripts/exam_seed/build_assets.py --output $assets
 python scripts/exam_seed/build_assets.py --output $assets --check
 ```
 
-Các tùy chọn `--ffmpeg` và `--ffprobe` nhận đường dẫn executable nếu
-chúng nằm ngoài `PATH`. Dùng `--only demo-01-office-hr` để dựng thử một
-bộ hoặc `--images-only` để chỉ dựng ảnh. `--check` thống kê tổng, trung
-bình, min và max theo giây, kiểm tra SHA-256, file rỗng, ảnh và cả 54
-clip MP3 mỗi bộ (mono, 64–96 kbps, 4–180 giây). Kết hợp `--check --images-only`
-để kiểm tra gói ảnh khi chưa có MP3.
+Dùng `--only demo-01-office-hr` để dựng thử một bộ hoặc `--images-only` để
+chỉ dựng ảnh. `--check` chạy bằng Python, đọc từng frame MPEG Layer III,
+kiểm tra mono, bitrate 64–96 kbps, độ dài 4–180 giây, checksum và kích
+thước ảnh. Báo cáo in tổng, trung bình, min và max theo giây. Kết hợp
+`--check --images-only` khi chỉ có gói ảnh. Generator dừng với lỗi rõ ràng
+nếu SAPI hoặc WinRT không hoạt động.
 
 Mỗi thư mục `<slug>` chứa media và `assets.json` với `assetRef`,
 `sha256`, `bytes`, `durationSec` (null với PNG), `contentType`, `tool`,
-`license` và `inputHash`. Generator tái sử dụng byte đã dựng khi input
+`license` và `inputHash`. Bản ghi MP3 còn có bitrate, sample rate,
+số kênh và mức RMS/peak PCM trước khi mã hóa. Generator tái sử dụng byte đã dựng khi input
 và checksum trùng. Khi đổi giọng hoặc encoder khiến byte thay đổi
 sau khi đã import, tạo revision đề mới trước khi seed lại.
 
@@ -88,14 +87,8 @@ HTTP 409 ở bước import thường yêu cầu kiểm tra revision và hash.
   `build_assets.py --images-only` hai lần giữ nguyên SHA-256 và thời
   điểm sửa của 18 ảnh và 3 index. Đã đối chiếu bản ghép 18 cảnh với
   mô tả và câu đúng.
-- `python -m unittest discover -s scripts/exam_seed -v` chạy bốn test
-  dùng stub HTTP và kiểm tra cấu trúc cả 162 transcript. Dry-run không
-  tạo dữ liệu. Hai lần seed trên stub chỉ stage một revision, upload
-  một asset và publish một lần. `pytest scripts/exam_seed` cũng thu
-  thập được các lớp `unittest` khi pytest có sẵn.
-- Lần dựng tại workspace này có 0/162 MP3 do cài công cụ audio trong
-  venv tạm bị chặn. Kiểm tra ffprobe, số liệu thời lượng, spectrogram
-  và nghe duyệt vẫn chờ bản dựng audio.
-- Content PR #191 đã merge. Catalog của gateway đang chạy trả HTTP
-  400. Lần seed thật và phép đếm bản ghi qua hai lượt chạy cần stack
-  đã cập nhật và gói media đầy đủ.
+- `python -m unittest discover -s scripts/exam_seed -v` dùng thư viện chuẩn
+  và stub HTTP. Dry-run không tạo dữ liệu. Hai lần seed trên stub chỉ stage
+  một revision, upload một asset và publish một lần.
+- Content #191 đã merge. Seed thật do Orchestrator thực hiện sau khi
+  rebuild stack trên cổng 18088.

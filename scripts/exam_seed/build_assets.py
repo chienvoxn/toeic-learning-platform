@@ -4,20 +4,19 @@ import argparse
 import io
 import json
 import re
-import subprocess
 import sys
 import tempfile
-import wave
+from contextlib import nullcontext
 from pathlib import Path
 from xml.etree import ElementTree
 
 from part1_art import illustration
 from seed_exams import ASSET_REF, ROOT, manifests, media_documents, read_json, sha256
 
-AUDIO_LICENSE = "Piper LJSpeech model: public domain; original project transcript"
+from windows_audio import AudioBuilder, probe
+
+AUDIO_LICENSE = "Windows built-in voices; redistribution terms unverified; internal demo only"
 IMAGE_LICENSE = "CC0-1.0 original project illustration"
-SPEAKERS = {"M1": (0.79, 1.05), "M2": (0.87, 0.96),
-            "W1": (1.00, 1.00), "W2": (1.10, 1.06)}
 TURN = re.compile(r"^(?:(M[12]|W[12]):\s*)?(?:\(([A-D])\)\s*)?(.+)$")
 
 
@@ -47,68 +46,6 @@ def speech_segments(part, group, doc):
         for question in group["questions"]:
             segments.append(("W2", f"Number {question['examPosition']}. {question['prompt']}", 1500))
     return segments
-
-
-def run_tool(command, data=None):
-    return subprocess.run(command, input=data, capture_output=True, check=True).stdout
-
-
-class AudioBuilder:
-    def __init__(self, model, ffmpeg, ffprobe):
-        from importlib.metadata import version
-
-        from piper import PiperVoice
-
-        self.voice = PiperVoice.load(model)
-        self.ffmpeg = ffmpeg
-        self.ffprobe = ffprobe
-        self.tool = f"Piper {version('piper-tts')} en_US-ljspeech-medium + FFmpeg"
-        self.model_id = sha256(model.read_bytes()) + sha256(Path(str(model) + ".json").read_bytes())
-        self.encoder_id = sha256(run_tool([ffmpeg, "-version"]))
-
-    def render(self, segments, output):
-        from piper import SynthesisConfig
-
-        target_rate = self.voice.config.sample_rate
-        with tempfile.TemporaryDirectory(prefix="exam-tts-") as temp:
-            wav_path = Path(temp) / "speech.wav"
-            with wave.open(str(wav_path), "wb") as combined:
-                combined.setparams((1, 2, target_rate, 0, "NONE", "not compressed"))
-                combined.writeframes(b"\0\0" * (target_rate // 4))
-                for speaker, text, pause in segments:
-                    pitch, pace = SPEAKERS[speaker]
-                    config = SynthesisConfig(length_scale=pace, noise_scale=0, noise_w_scale=0)
-                    raw = b"".join(chunk.audio_int16_bytes for chunk in self.voice.synthesize(text, config))
-                    if not raw:
-                        raise ValueError("Piper returned an empty turn")
-                    shifted = run_tool([
-                        self.ffmpeg, "-v", "error", "-f", "s16le", "-ar", str(target_rate),
-                        "-ac", "1", "-i", "pipe:0", "-af",
-                        f"asetrate={round(target_rate * pitch)},aresample={target_rate},atempo={1 / pitch:.6f}",
-                        "-f", "s16le", "pipe:1",
-                    ], raw)
-                    combined.writeframes(shifted)
-                    combined.writeframes(b"\0\0" * (target_rate * pause // 1000))
-            run_tool([
-                self.ffmpeg, "-v", "error", "-y", "-i", str(wav_path),
-                "-map_metadata", "-1", "-af", "loudnorm=I=-19:TP=-2:LRA=7",
-                "-ar", "32000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "80k",
-                "-f", "mp3", str(output),
-            ])
-        return probe(self.ffprobe, output)
-
-
-def probe(ffprobe, path):
-    report = json.loads(run_tool([
-        ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries",
-        "stream=codec_name,channels,bit_rate:format=duration", "-of", "json", str(path),
-    ]))
-    stream = report["streams"][0]
-    duration = float(report["format"]["duration"])
-    if (stream["codec_name"] != "mp3" or stream["channels"] != 1
-            or not 64000 <= int(stream["bit_rate"]) <= 96000 or not 4 <= duration <= 180):
-        raise ValueError(f"Unexpected MP3 encoding or duration: {path.name}")
-    return round(duration, 3)
 
 
 def raster(svg, path):
@@ -178,7 +115,7 @@ def build(manifest, directory, audio, images_only):
         if is_audio:
             source = speech_segments(part, group, doc)
             tool, license_name, content_type = audio.tool, AUDIO_LICENSE, "audio/mpeg"
-            fingerprint = key([source, SPEAKERS, tool, audio.model_id, audio.encoder_id,
+            fingerprint = key([source, tool, audio.encoder_id,
                                sha256(Path(__file__).read_bytes())])
         else:
             source = illustration(slug, ref)
@@ -194,21 +131,21 @@ def build(manifest, directory, audio, images_only):
             temporary = Path(temp.name)
         try:
             if is_audio:
-                duration = audio.render(source, temporary)
+                measurements = audio.render(source, temporary)
             else:
                 raster(source, temporary)
-                duration = None
+                measurements = dict(durationSec=None)
             data = temporary.read_bytes()
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
-        entries[ref] = dict(assetRef=ref, sha256=sha256(data), bytes=len(data), durationSec=duration,
+        entries[ref] = dict(assetRef=ref, sha256=sha256(data), bytes=len(data),
                             contentType=content_type, tool=tool, license=license_name,
-                            inputHash=fingerprint)
+                            inputHash=fingerprint, **measurements)
     write_index(index, entries)
 
 
-def audit(manifest, directory, ffprobe, images_only):
+def audit(manifest, directory, images_only):
     from PIL import Image
 
     rows = {row["assetRef"]: row for row in read_json(directory / "assets.json")["assets"]}
@@ -226,10 +163,10 @@ def audit(manifest, directory, ffprobe, images_only):
         if not data or len(data) != row["bytes"] or sha256(data) != row["sha256"]:
             raise ValueError(f"Invalid asset checksum or size: {ref}")
         if doc["kind"] == "audio":
-            duration = probe(ffprobe, path)
-            if duration != row["durationSec"]:
-                raise ValueError(f"Duration differs from assets.json: {ref}")
-            durations.append(duration)
+            measurements = probe(path)
+            if any(row[key] != value for key, value in measurements.items()):
+                raise ValueError(f"MP3 metadata differs from assets.json: {ref}")
+            durations.append(measurements["durationSec"])
         else:
             with Image.open(io.BytesIO(data)) as image:
                 if image.size != (1200, 800) or image.format != "PNG":
@@ -249,32 +186,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--only")
-    parser.add_argument("--model", type=Path)
-    parser.add_argument("--ffmpeg", default="ffmpeg")
-    parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--images-only", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.is_relative_to(ROOT):
         parser.error("--output must be outside the repository")
-    if not (args.check or args.images_only or args.model):
-        parser.error("--model is required for audio generation")
     try:
-        builder = None if args.check or args.images_only else AudioBuilder(args.model, args.ffmpeg, args.ffprobe)
+        audio_context = nullcontext() if args.check or args.images_only else AudioBuilder()
         totals = [0, 0, 0]
-        for manifest in manifests(args.only):
-            directory = output / manifest["slug"]
-            if not directory.resolve().is_relative_to(output):
-                raise ValueError("Demo directory must stay inside --output")
-            if not args.check:
-                build(manifest, directory, builder, args.images_only)
-            totals = [a + b for a, b in zip(totals, audit(manifest, directory, args.ffprobe, args.images_only))]
+        with audio_context as builder:
+            for manifest in manifests(args.only):
+                directory = output / manifest["slug"]
+                if not directory.resolve().is_relative_to(output):
+                    raise ValueError("Demo directory must stay inside --output")
+                if not args.check:
+                    build(manifest, directory, builder, args.images_only)
+                result = audit(manifest, directory, args.images_only)
+                totals = [a + b for a, b in zip(totals, result)]
         print(f"Total: {totals[0]} MP3, {totals[1]} PNG, {totals[2]} missing MP3")
-    except (ValueError, KeyError, IndexError, OSError, ImportError, subprocess.CalledProcessError) as failure:
+    except (ValueError, KeyError, IndexError, OSError, EOFError, ImportError) as failure:
         print(f"Asset build failed: {failure}", file=sys.stderr)
-        if isinstance(failure, subprocess.CalledProcessError) and failure.stderr:
-            print(failure.stderr.decode(errors="replace"), file=sys.stderr)
         return 1
     return 0
 
