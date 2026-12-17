@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Badge, Button, Spinner, Text } from '@/components/atoms';
 import { useDeckDetail } from '@/features/vocabulary/useDeckDetail';
+import { useCopyDeck } from '@/features/vocabulary/useMyDeckMutations';
+import { formatVocabularyError } from '@/features/vocabulary/validation';
 import { borderWidths, colors, radii, shadows, spacing } from '@/theme';
 
 export default function VocabularyDeckDetailScreen() {
@@ -11,6 +13,25 @@ export default function VocabularyDeckDetailScreen() {
   const router = useRouter();
   const resolvedDeckId = Array.isArray(deckId) ? deckId[0] : (deckId ?? '');
   const { data, isLoading, isError, refetch } = useDeckDetail(resolvedDeckId);
+  const copyDeckMutation = useCopyDeck();
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const isCopyingRef = useRef(false);
+
+  const handleCopyDeck = async () => {
+    if (!data || isCopyingRef.current) return;
+    setCopyError(null);
+    isCopyingRef.current = true;
+    try {
+      const copied = await copyDeckMutation.mutateAsync({
+        deckId: data.deck.deckId,
+      });
+      router.push(`/vocabulary/mine/${copied.deck.deckId}`);
+    } catch (err) {
+      setCopyError(formatVocabularyError(err));
+    } finally {
+      isCopyingRef.current = false;
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -66,11 +87,42 @@ export default function VocabularyDeckDetailScreen() {
                 <Badge label={`Tổng: ${data.deck.totalCards}`} />
               </View>
 
+              {data.deck.license || data.deck.authorAttribution ? (
+                <Text variant="caption" tone="muted">
+                  {[
+                    data.deck.license ? `Giấy phép: ${data.deck.license}` : null,
+                    data.deck.authorAttribution
+                      ? `Nguồn: ${data.deck.authorAttribution}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
+
+              {copyError ? (
+                <Text variant="body" tone="danger">
+                  {copyError}
+                </Text>
+              ) : null}
+
               <Button
                 label="Bắt đầu học"
                 onPress={() => router.push(`/study/${data.deck.deckId}`)}
                 variant="primary"
                 accessibilityLabel={`Bắt đầu học bộ từ ${data.deck.title}`}
+              />
+
+              <Button
+                label={
+                  copyDeckMutation.isPending
+                    ? 'Đang sao chép...'
+                    : 'SAO CHÉP VỀ BỘ CỦA TÔI'
+                }
+                onPress={() => void handleCopyDeck()}
+                disabled={copyDeckMutation.isPending}
+                variant="secondary"
+                accessibilityLabel={`Sao chép bộ từ ${data.deck.title} về bộ của tôi`}
               />
             </View>
           ) : null}

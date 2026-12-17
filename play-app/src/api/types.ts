@@ -59,6 +59,18 @@ export type CardLearningState = 'NEW' | 'LEARNING' | 'REVIEW' | 'RELEARNING';
 
 export type ReviewRating = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY';
 
+export type DeckVisibility = 'PRIVATE' | 'PUBLIC';
+
+export type DeckStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED' | 'REMOVED';
+
+export type DeckCategory =
+  | 'BUSINESS'
+  | 'OFFICE'
+  | 'TRAVEL'
+  | 'SHOPPING'
+  | 'FINANCE'
+  | 'OTHER';
+
 export interface DeckSummaryView {
   deckId: string;
   slug: string;
@@ -74,6 +86,16 @@ export interface DeckSummaryView {
   reviewCards: number;
   longTermCards: number;
   displayOrder: number;
+  ownerType?: string;
+  isMine?: boolean;
+  visibility?: DeckVisibility;
+  status?: DeckStatus;
+  version?: number;
+  license?: string | null;
+  authorAttribution?: string | null;
+  sourceNote?: string | null;
+  copiedFromDeckId?: string | null;
+  removedReasonCode?: string | null;
 }
 
 export interface FlashcardDetailView {
@@ -93,6 +115,29 @@ export interface FlashcardDetailView {
   dueAt: string | null;
   isDueNow: boolean;
   version: number;
+  contentVersion?: number;
+  deletedAt?: string | null;
+}
+
+export interface DeckMetadataRequest {
+  title: string;
+  description?: string;
+  category: DeckCategory | string;
+  cefrLevel: string;
+}
+
+export interface CardInputRequest {
+  englishWord: string;
+  ipa?: string;
+  partOfSpeech?: string;
+  vietnameseMeaning: string;
+  exampleSentenceEn?: string;
+  exampleSentenceVi?: string;
+  toeicTip?: string;
+}
+
+export interface CopyDeckRequest {
+  title?: string;
 }
 
 export interface DeckDetailView {
