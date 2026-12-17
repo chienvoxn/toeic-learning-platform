@@ -222,6 +222,7 @@ describe('AdminVocabularyModeration (VG-V4b)', () => {
     );
 
     expect(await screen.findByText('negotiate')).toBeInTheDocument();
+    expect(screen.getByText('Người dùng')).toBeInTheDocument();
     expect(screen.getByText(/<script>note<\/script>/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Gỡ bộ từ/i }));
@@ -266,7 +267,6 @@ describe('AdminVocabularyModeration (VG-V4b)', () => {
       deck: {
         ...sampleDeckSummary,
         ownerType: 'SYSTEM',
-        isSystemGenerated: true,
         status: 'REMOVED',
         version: 7,
         totalCards: 0,

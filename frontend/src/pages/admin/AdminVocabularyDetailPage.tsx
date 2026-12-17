@@ -315,8 +315,7 @@ export function AdminVocabularyDetailPage() {
     );
   }
 
-  const isSystemDeck =
-    deck.ownerType === 'SYSTEM' || deck.isSystemGenerated === true;
+  const isSystemDeck = deck.ownerType === 'SYSTEM';
   const canRemove =
     (deck.status === 'ACTIVE' || deck.status === 'ARCHIVED') &&
     (deck.visibility === 'PUBLIC' || isSystemDeck);
