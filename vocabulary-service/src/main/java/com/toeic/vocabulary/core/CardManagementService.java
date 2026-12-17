@@ -41,8 +41,10 @@ public class CardManagementService {
         this.clock = clock;
     }
 
+    public record CardResult(FlashcardDetailView card, int contentVersion) {}
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public FlashcardDetailView createCard(Actor actor, UUID deckId, CardInput input) {
+    public CardResult createCard(Actor actor, UUID deckId, CardInput input) {
         Instant now = clock.instant();
         Deck deck = lockDeckForEdit(actor, deckId, now);
         CardInput sanitized = validateAndSanitize(input, true);
@@ -76,11 +78,11 @@ public class CardManagementService {
         cards.save(card);
         cards.flush();
         deck.touchContent(now);
-        return toView(card);
+        return new CardResult(toView(card), card.getContentVersion());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public FlashcardDetailView editCard(Actor actor, UUID deckId, UUID cardId, String match, CardInput input) {
+    public CardResult editCard(Actor actor, UUID deckId, UUID cardId, String match, CardInput input) {
         Instant now = clock.instant();
         Deck deck = lockDeckForEdit(actor, deckId, now);
         Flashcard card = cards.lockForUpdate(cardId, deckId)
@@ -126,7 +128,7 @@ public class CardManagementService {
         );
         cards.flush();
         deck.touchContent(now);
-        return toView(card);
+        return new CardResult(toView(card), card.getContentVersion());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -142,7 +144,7 @@ public class CardManagementService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public FlashcardDetailView restoreCard(Actor actor, UUID deckId, UUID cardId) {
+    public CardResult restoreCard(Actor actor, UUID deckId, UUID cardId) {
         Instant now = clock.instant();
         Deck deck = lockDeckForEdit(actor, deckId, now);
         Flashcard card = cards.lockForUpdate(cardId, deckId)
@@ -159,7 +161,7 @@ public class CardManagementService {
         card.restore(targetPos, now);
         cards.flush();
         deck.touchContent(now);
-        return toView(card);
+        return new CardResult(toView(card), card.getContentVersion());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

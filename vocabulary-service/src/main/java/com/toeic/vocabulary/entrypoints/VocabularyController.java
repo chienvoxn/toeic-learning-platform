@@ -136,8 +136,8 @@ public class VocabularyController {
             @PathVariable UUID deckId,
             @RequestBody VocabularyViews.CardInput request,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
-        var response = cardManagement.createCard(identityClient.requireStudyActor(authHeader), deckId, request);
-        return ResponseEntity.status(201).body(response);
+        var result = cardManagement.createCard(identityClient.requireStudyActor(authHeader), deckId, request);
+        return ResponseEntity.status(201).eTag("\"" + result.contentVersion() + "\"").body(result.card());
     }
 
     @PatchMapping("/decks/{deckId}/cards/{cardId}")
@@ -147,8 +147,8 @@ public class VocabularyController {
             @RequestBody VocabularyViews.CardInput request,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String match,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
-        var response = cardManagement.editCard(identityClient.requireStudyActor(authHeader), deckId, cardId, match, request);
-        return ResponseEntity.ok(response);
+        var result = cardManagement.editCard(identityClient.requireStudyActor(authHeader), deckId, cardId, match, request);
+        return ResponseEntity.ok().eTag("\"" + result.contentVersion() + "\"").body(result.card());
     }
 
     @DeleteMapping("/decks/{deckId}/cards/{cardId}")
@@ -165,8 +165,8 @@ public class VocabularyController {
             @PathVariable UUID deckId,
             @PathVariable UUID cardId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
-        var response = cardManagement.restoreCard(identityClient.requireStudyActor(authHeader), deckId, cardId);
-        return ResponseEntity.ok(response);
+        var result = cardManagement.restoreCard(identityClient.requireStudyActor(authHeader), deckId, cardId);
+        return ResponseEntity.ok().eTag("\"" + result.contentVersion() + "\"").body(result.card());
     }
 
     @PutMapping("/decks/{deckId}/cards/order")

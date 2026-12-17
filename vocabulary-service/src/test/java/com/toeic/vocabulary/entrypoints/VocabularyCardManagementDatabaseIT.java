@@ -64,10 +64,14 @@ class VocabularyCardManagementDatabaseIT {
         UUID deckId = UUID.fromString(deck.get("deck").get("deckId").asText());
         String deckVersion = deck.get("deck").get("version").asText();
 
-        JsonNode card = createCard(teacherToken, deckId, """
+        HttpResponse<String> cardRes = send("POST", "/decks/" + deckId + "/cards", teacherToken, null, """
                 {"englishWord":"  negotiate  ","ipa":"/nɪˈɡoʊʃieɪt/","partOfSpeech":"verb",
                  "vietnameseMeaning":"dam phan","exampleSentenceEn":"We negotiate terms.","exampleSentenceVi":"Chung toi dam phan."}
                 """);
+        assertEquals(201, cardRes.statusCode());
+        String cardEtag = cardRes.headers().firstValue("ETag").orElseThrow();
+        assertEquals("\"1\"", cardEtag);
+        JsonNode card = json.readTree(cardRes.body());
         UUID cardId = UUID.fromString(card.get("cardId").asText());
         assertEquals("negotiate", card.get("englishWord").asText());
 
@@ -92,12 +96,13 @@ class VocabularyCardManagementDatabaseIT {
         assertEquals(1, progressBefore);
         assertEquals(1, logsBefore);
 
-        // Edit card on PUBLIC deck with If-Match
-        HttpResponse<String> patch = send("PATCH", "/decks/" + deckId + "/cards/" + cardId, teacherToken, "1",
+        // Edit card on PUBLIC deck with If-Match from ETag
+        HttpResponse<String> patch = send("PATCH", "/decks/" + deckId + "/cards/" + cardId, teacherToken, cardEtag,
                 """
                 {"englishWord":"negotiate","vietnameseMeaning":"thuong luong"}
                 """);
         assertEquals(200, patch.statusCode());
+        assertEquals("\"2\"", patch.headers().firstValue("ETag").orElseThrow());
         JsonNode updated = json.readTree(patch.body());
         assertEquals(cardId.toString(), updated.get("cardId").asText());
         assertEquals("thuong luong", updated.get("vietnameseMeaning").asText());
