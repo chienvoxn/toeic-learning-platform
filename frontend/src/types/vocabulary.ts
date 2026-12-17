@@ -215,7 +215,7 @@ export const VOCABULARY_FIELD_LIMITS = {
   deckTitle: 160,
   deckDescription: 500,
   cefrLevel: 10,
-  authorAttribution: 200,
+  authorAttribution: 300,
   sourceNote: 500,
   englishWord: 120,
   ipa: 120,
