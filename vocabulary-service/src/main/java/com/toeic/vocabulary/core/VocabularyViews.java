@@ -74,7 +74,9 @@ public final class VocabularyViews {
             BigDecimal easeFactor,
             Instant dueAt,
             boolean isDueNow,
-            Long version
+            Long version,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Instant deletedAt
     ) {}
 
     public record CardInput(

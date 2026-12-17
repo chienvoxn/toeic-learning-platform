@@ -284,7 +284,8 @@ public class CardManagementService {
                 new BigDecimal("2.50"),
                 null,
                 false,
-                0L
+                0L,
+                card.getDeletedAt()
         );
     }
 

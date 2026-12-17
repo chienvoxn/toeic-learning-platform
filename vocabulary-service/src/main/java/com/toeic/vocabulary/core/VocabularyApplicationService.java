@@ -137,6 +137,7 @@ public class VocabularyApplicationService {
         return getDeckDetail(actor, deckId, false);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VocabularyViews.DeckDetailView getDeckDetail(Actor actor, UUID deckId, boolean includeDeleted) {
         UUID learnerId = actor.userId();
         if (actor.hasRole("LEARNER") && isSavedDeck(learnerId, deckId)) {
@@ -198,6 +199,7 @@ public class VocabularyApplicationService {
         List<UUID> cardIds = flashcards.stream().map(Flashcard::getCardId).toList();
         Map<UUID, LearnerCardProgress> progressMap = progressStore.findByLearnerIdAndCardIds(learnerId, cardIds);
 
+        int totalCards = 0;
         int learningCards = 0;
         int reviewCards = 0;
         int longTermCards = 0;
@@ -205,6 +207,10 @@ public class VocabularyApplicationService {
 
         List<VocabularyViews.FlashcardDetailView> cardViews = new ArrayList<>(flashcards.size());
         for (Flashcard f : flashcards) {
+            boolean active = f.getDeletedAt() == null;
+            if (active) {
+                totalCards++;
+            }
             LearnerCardProgress p = progressMap.get(f.getCardId());
             CardLearningState state = (p != null) ? p.getState() : CardLearningState.NEW;
             int intervalDays = (p != null) ? p.getIntervalDays() : 0;
@@ -214,7 +220,7 @@ public class VocabularyApplicationService {
             boolean isDueNow = (p != null) && !p.getDueAt().isAfter(now);
             Long version = (p != null) ? p.getVersion() : 0L;
 
-            if (p != null) {
+            if (active && p != null) {
                 if (p.getState() == CardLearningState.LEARNING || p.getState() == CardLearningState.RELEARNING) {
                     learningCards++;
                 } else if (p.getState() == CardLearningState.REVIEW) {
@@ -244,11 +250,11 @@ public class VocabularyApplicationService {
                     easeFactor,
                     dueAt,
                     isDueNow,
-                    version
+                    version,
+                    f.getDeletedAt()
             ));
         }
 
-        int totalCards = flashcards.size();
         int newCards = totalCards - (learningCards + reviewCards);
 
         VocabularyViews.DeckSummaryView summary = new VocabularyViews.DeckSummaryView(

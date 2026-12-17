@@ -254,7 +254,15 @@ class VocabularyCardManagementDatabaseIT {
         assertEquals(204, send("DELETE", "/decks/" + deckId + "/cards/" + c3, teacher, null, null).statusCode());
         HttpResponse<String> withDeleted = send("GET", "/decks/" + deckId + "?includeDeleted=true", teacher, null, null);
         assertEquals(200, withDeleted.statusCode());
-        assertEquals(4, json.readTree(withDeleted.body()).get("cards").size());
+        JsonNode withDeletedBody = json.readTree(withDeleted.body());
+        assertEquals(4, withDeletedBody.get("cards").size());
+        assertEquals(3, withDeletedBody.get("deck").get("totalCards").asInt());
+        assertEquals(3, withDeletedBody.get("deck").get("newCards").asInt());
+        long deletedCount = 0;
+        for (JsonNode c : withDeletedBody.get("cards")) {
+            if (c.hasNonNull("deletedAt")) deletedCount++;
+        }
+        assertEquals(1, deletedCount);
     }
 
     @Test
