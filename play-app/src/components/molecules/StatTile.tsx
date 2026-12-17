@@ -12,7 +12,7 @@ export interface StatTileProps {
 
 const toneBackgrounds = {
   default: colors.card,
-  reward: colors.reward,
+  reward: colors.rewardTint,
   streak: colors.streak,
   levelUp: colors.levelUp,
 } as const;
@@ -34,12 +34,14 @@ export function StatTile({
       ]}
     >
       <View style={styles.topRow}>
-        <Icon name={icon} size={18} color={colors.foreground} />
-        <Text variant="caption" tone="muted">
+        <Icon name={icon} size={18} color={colors.inkPrimary} />
+        <Text variant="caption" style={styles.label}>
           {label}
         </Text>
       </View>
-      <Text variant="h2">{value}</Text>
+      <Text variant="h2" style={styles.value}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -58,5 +60,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  label: {
+    color: colors.inkPrimary,
+  },
+  value: {
+    color: colors.inkPrimary,
   },
 });
