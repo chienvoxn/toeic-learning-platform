@@ -20,7 +20,7 @@
               "imagePrompt": "Hotel reception desk. A clerk is handing a key card across the counter to a guest. Upright carry-on at guest's feet. No visible text.",
               "altText": "A hotel reception area.",
               "docKey": "p1-g01-image",
-              "assetRef": "p1-g01-image.jpg"
+              "assetRef": "p1-g01-image.png"
             },
             {
               "kind": "audio",
@@ -59,7 +59,7 @@
               "imagePrompt": "Empty conference hall with parallel rows of chairs facing a lectern. No tables, people, or curtains being moved.",
               "altText": "An indoor conference venue.",
               "docKey": "p1-g02-image",
-              "assetRef": "p1-g02-image.jpg"
+              "assetRef": "p1-g02-image.png"
             },
             {
               "kind": "audio",
@@ -98,7 +98,7 @@
               "imagePrompt": "Restaurant kitchen. A chef is slicing a lemon with a knife on a cutting board. A bowl sits untouched. No pots on the stove.",
               "altText": "A restaurant kitchen scene.",
               "docKey": "p1-g03-image",
-              "assetRef": "p1-g03-image.jpg"
+              "assetRef": "p1-g03-image.png"
             },
             {
               "kind": "audio",
@@ -137,7 +137,7 @@
               "imagePrompt": "Outdoor hotel shuttle stop. A driver in uniform is placing a suitcase inside the open rear luggage compartment of a van. One traveler is standing nearby.",
               "altText": "A curbside transportation scene.",
               "docKey": "p1-g04-image",
-              "assetRef": "p1-g04-image.jpg"
+              "assetRef": "p1-g04-image.png"
             },
             {
               "kind": "audio",
@@ -176,7 +176,7 @@
               "imagePrompt": "Travel office with two agents. One stands pointing at a large wall map while the other looks up from a chair. Hands clear. No legible text.",
               "altText": "Two people in a travel office.",
               "docKey": "p1-g05-image",
-              "assetRef": "p1-g05-image.jpg"
+              "assetRef": "p1-g05-image.png"
             },
             {
               "kind": "audio",
@@ -215,7 +215,7 @@
               "imagePrompt": "Bank lobby. A customer stands at a counter signing a paper form. An employee is seated behind the counter, watching. No cash visible.",
               "altText": "A customer service area in a bank.",
               "docKey": "p1-g06-image",
-              "assetRef": "p1-g06-image.jpg"
+              "assetRef": "p1-g06-image.png"
             },
             {
               "kind": "audio",
