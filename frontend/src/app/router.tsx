@@ -44,6 +44,9 @@ const TeacherQuizzesPage = lazy(() => import('@/pages/teacher/TeacherQuizzesPage
 const TeacherExamImportPage = lazy(() => import('@/pages/teacher/TeacherExamImportPage').then(m => ({ default: m.TeacherExamImportPage })));
 const TeacherListeningPage = lazy(() => import('@/pages/teacher/listening/TeacherListeningPage').then(m => ({ default: m.TeacherListeningPage })));
 const TeacherListeningEditorPage = lazy(() => import('@/pages/teacher/listening/TeacherListeningEditorPage').then(m => ({ default: m.TeacherListeningEditorPage })));
+const TeacherVocabularyListPage = lazy(() => import('@/pages/teacher/vocabulary/TeacherVocabularyListPage').then(m => ({ default: m.TeacherVocabularyListPage })));
+const TeacherVocabularyCreatePage = lazy(() => import('@/pages/teacher/vocabulary/TeacherVocabularyCreatePage').then(m => ({ default: m.TeacherVocabularyCreatePage })));
+const TeacherVocabularyDetailPage = lazy(() => import('@/pages/teacher/vocabulary/TeacherVocabularyDetailPage').then(m => ({ default: m.TeacherVocabularyDetailPage })));
 const QuizCreatePage = lazy(() => import('@/pages/teacher/QuizCreatePage').then(m => ({ default: m.QuizCreatePage })));
 const QuizEditPage = lazy(() => import('@/pages/teacher/QuizEditPage').then(m => ({ default: m.QuizEditPage })));
 
@@ -151,6 +154,9 @@ export const router = createBrowserRouter([
       { path: 'listening', element: <TeacherListeningPage /> },
       { path: 'listening/new', element: <TeacherListeningEditorPage /> },
       { path: 'listening/:id/edit', element: <TeacherListeningEditorPage /> },
+      { path: 'vocabulary', element: <TeacherVocabularyListPage /> },
+      { path: 'vocabulary/new', element: <TeacherVocabularyCreatePage /> },
+      { path: 'vocabulary/:deckId', element: <TeacherVocabularyDetailPage /> },
     ],
   },
 
