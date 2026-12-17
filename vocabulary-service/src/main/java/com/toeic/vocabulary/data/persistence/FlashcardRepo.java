@@ -14,7 +14,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
     List<Flashcard> findByDeckIdAndDeletedAtIsNullOrderByPositionAsc(UUID deckId);
+    List<Flashcard> findByDeckIdOrderByPositionAsc(UUID deckId);
+    Optional<Flashcard> findByCardIdAndDeckId(UUID cardId, UUID deckId);
+
+    @Query("SELECT f FROM Flashcard f WHERE f.cardId = :cardId AND f.deckId = :deckId")
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Flashcard> lockByCardIdAndDeckId(@Param("cardId") UUID cardId, @Param("deckId") UUID deckId);
+
     int countByDeckIdAndDeletedAtIsNull(UUID deckId);
+    boolean existsByDeckIdAndPositionAndDeletedAtIsNull(UUID deckId, int position);
+
+    @Query(value = "SELECT COALESCE(MAX(f.position), 0) FROM flashcards f WHERE f.deck_id = :deckId AND f.deleted_at IS NULL", nativeQuery = true)
+    int maxActivePosition(@Param("deckId") UUID deckId);
+
+    @Query(value = "SELECT COUNT(*) FROM flashcards f JOIN decks d ON d.deck_id = f.deck_id WHERE d.owner_id = :ownerId AND f.deleted_at IS NULL", nativeQuery = true)
+    int countActiveByOwnerId(@Param("ownerId") UUID ownerId);
 
     @Query(value = """
             SELECT f.* FROM flashcards f

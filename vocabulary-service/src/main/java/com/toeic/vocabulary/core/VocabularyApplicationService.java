@@ -134,6 +134,11 @@ public class VocabularyApplicationService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VocabularyViews.DeckDetailView getDeckDetail(Actor actor, UUID deckId) {
+        return getDeckDetail(actor, deckId, false);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public VocabularyViews.DeckDetailView getDeckDetail(Actor actor, UUID deckId, boolean includeDeleted) {
         UUID learnerId = actor.userId();
         if (actor.hasRole("LEARNER") && isSavedDeck(learnerId, deckId)) {
             return getSavedDeckDetail(learnerId, deckId);
@@ -149,7 +154,13 @@ public class VocabularyApplicationService {
         if (deck.getStatus() == DeckStatus.REMOVED && !moderation) {
             return removedDeckDetail(learnerId, deck);
         }
-        return deckDetail(learnerId, deck);
+        boolean canManage = learnerId.equals(deck.getOwnerId())
+                || (actor.hasRole("ADMIN") && deck.getOwnerId() == null);
+        boolean canIncludeDeleted = includeDeleted && canManage;
+        List<Flashcard> cards = canIncludeDeleted
+                ? flashcardStore.findAllByDeckIdOrderByPosition(deck.getDeckId())
+                : flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId());
+        return buildDeckDetail(learnerId, deck, cards, false, canManage);
     }
 
     VocabularyViews.DeckSummaryView deckSummary(UUID learnerId, Deck deck) {
@@ -157,7 +168,8 @@ public class VocabularyApplicationService {
     }
 
     VocabularyViews.DeckDetailView deckDetail(UUID learnerId, Deck deck) {
-        return buildDeckDetail(learnerId, deck, flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId()), false);
+        return buildDeckDetail(learnerId, deck, flashcardStore.findByDeckIdOrderByPosition(deck.getDeckId()), false,
+                learnerId.equals(deck.getOwnerId()));
     }
 
     private VocabularyViews.DeckDetailView removedDeckDetail(UUID learnerId, Deck deck) {
@@ -180,15 +192,16 @@ public class VocabularyApplicationService {
     }
 
     private VocabularyViews.DeckDetailView getSavedDeckDetail(UUID learnerId, UUID deckId) {
-        return buildDeckDetail(learnerId, savedDeck(deckId), flashcardStore.findPublishedSavedCards(learnerId), true);
+        return buildDeckDetail(learnerId, savedDeck(deckId), flashcardStore.findPublishedSavedCards(learnerId), true, false);
     }
 
     private VocabularyViews.DeckDetailView buildDeckDetail(UUID learnerId, Deck deck, List<Flashcard> flashcards,
-                                                           boolean systemGenerated) {
+                                                           boolean systemGenerated, boolean canEdit) {
         Instant now = Instant.now(clock);
         List<UUID> cardIds = flashcards.stream().map(Flashcard::getCardId).toList();
         Map<UUID, LearnerCardProgress> progressMap = progressStore.findByLearnerIdAndCardIds(learnerId, cardIds);
 
+        int totalCards = 0;
         int learningCards = 0;
         int reviewCards = 0;
         int longTermCards = 0;
@@ -196,6 +209,10 @@ public class VocabularyApplicationService {
 
         List<VocabularyViews.FlashcardDetailView> cardViews = new ArrayList<>(flashcards.size());
         for (Flashcard f : flashcards) {
+            boolean active = f.getDeletedAt() == null;
+            if (active) {
+                totalCards++;
+            }
             LearnerCardProgress p = progressMap.get(f.getCardId());
             CardLearningState state = (p != null) ? p.getState() : CardLearningState.NEW;
             int intervalDays = (p != null) ? p.getIntervalDays() : 0;
@@ -205,7 +222,7 @@ public class VocabularyApplicationService {
             boolean isDueNow = (p != null) && !p.getDueAt().isAfter(now);
             Long version = (p != null) ? p.getVersion() : 0L;
 
-            if (p != null) {
+            if (active && p != null) {
                 if (p.getState() == CardLearningState.LEARNING || p.getState() == CardLearningState.RELEARNING) {
                     learningCards++;
                 } else if (p.getState() == CardLearningState.REVIEW) {
@@ -235,11 +252,12 @@ public class VocabularyApplicationService {
                     easeFactor,
                     dueAt,
                     isDueNow,
-                    version
+                    version,
+                    canEdit ? f.getContentVersion() : null,
+                    f.getDeletedAt()
             ));
         }
 
-        int totalCards = flashcards.size();
         int newCards = totalCards - (learningCards + reviewCards);
 
         VocabularyViews.DeckSummaryView summary = new VocabularyViews.DeckSummaryView(
@@ -446,6 +464,9 @@ public class VocabularyApplicationService {
 
         Flashcard flashcard = flashcardStore.findById(request.cardId())
                 .orElseThrow(() -> new CardNotFoundException("Card not found: " + request.cardId()));
+        if (flashcard.getDeletedAt() != null) {
+            throw deckUnavailable();
+        }
         Deck studyDeck = deckStore.lockForStudy(learnerId, request.cardId()).orElseThrow(VocabularyApplicationService::deckUnavailable);
         try {
             checkStudyAccess(learnerId, studyDeck);

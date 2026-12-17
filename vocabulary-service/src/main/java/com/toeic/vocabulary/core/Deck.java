@@ -123,6 +123,10 @@ public class Deck {
         touch(now);
     }
 
+    public void touchContent(Instant now) {
+        updatedAt = now;
+    }
+
     private void touch(Instant now) {
         version++;
         updatedAt = now;

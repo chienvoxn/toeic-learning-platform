@@ -22,8 +22,23 @@ public class JpaFlashcardStore implements FlashcardStore {
     }
 
     @Override
+    public List<Flashcard> findAllByDeckIdOrderByPosition(UUID deckId) {
+        return flashcardRepo.findByDeckIdOrderByPositionAsc(deckId);
+    }
+
+    @Override
     public Optional<Flashcard> findById(UUID cardId) {
         return flashcardRepo.findById(cardId);
+    }
+
+    @Override
+    public Optional<Flashcard> findByIdAndDeckId(UUID cardId, UUID deckId) {
+        return flashcardRepo.findByCardIdAndDeckId(cardId, deckId);
+    }
+
+    @Override
+    public Optional<Flashcard> lockForUpdate(UUID cardId, UUID deckId) {
+        return flashcardRepo.lockByCardIdAndDeckId(cardId, deckId);
     }
 
     @Override
@@ -44,6 +59,31 @@ public class JpaFlashcardStore implements FlashcardStore {
     @Override
     public int countByDeckId(UUID deckId) {
         return flashcardRepo.countByDeckIdAndDeletedAtIsNull(deckId);
+    }
+
+    @Override
+    public int countActiveByOwnerId(UUID ownerId) {
+        return flashcardRepo.countActiveByOwnerId(ownerId);
+    }
+
+    @Override
+    public int maxActivePosition(UUID deckId) {
+        return flashcardRepo.maxActivePosition(deckId);
+    }
+
+    @Override
+    public boolean existsActiveAtPosition(UUID deckId, int position) {
+        return flashcardRepo.existsByDeckIdAndPositionAndDeletedAtIsNull(deckId, position);
+    }
+
+    @Override
+    public Flashcard save(Flashcard card) {
+        return flashcardRepo.save(card);
+    }
+
+    @Override
+    public void flush() {
+        flashcardRepo.flush();
     }
 
     @Override

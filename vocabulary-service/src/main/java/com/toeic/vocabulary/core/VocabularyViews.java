@@ -74,7 +74,26 @@ public final class VocabularyViews {
             BigDecimal easeFactor,
             Instant dueAt,
             boolean isDueNow,
-            Long version
+            Long version,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Integer contentVersion,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Instant deletedAt
+    ) {}
+
+    public record CardInput(
+            String englishWord,
+            String ipa,
+            String partOfSpeech,
+            String vietnameseMeaning,
+            String exampleSentenceEn,
+            String exampleSentenceVi,
+            String toeicTip,
+            Integer position
+    ) {}
+
+    public record ReorderCardsRequest(
+            List<UUID> orderedCardIds
     ) {}
 
     public record IntervalPreviewView(
