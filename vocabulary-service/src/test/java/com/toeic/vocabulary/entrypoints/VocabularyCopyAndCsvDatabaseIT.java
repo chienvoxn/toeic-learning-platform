@@ -111,14 +111,26 @@ class VocabularyCopyAndCsvDatabaseIT {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM learner_card_progress WHERE card_id = ?", Integer.class, UUID.fromString(copiedCardId)));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM review_logs WHERE deck_id = ?", Integer.class, UUID.fromString(copiedDeckId)));
 
-        // Copy-of-copy preserves upstream provenance (sourceOwnerId, sourceLicense, sourceAttribution)
+        // Copy-of-copy preserves upstream provenance (sourceOwnerId, sourceLicense, sourceAttribution, sourceRevision)
         HttpResponse<String> copyOfCopyRes = postJson("/ms/v1/vocabulary/decks/" + copiedDeckId + "/copy", learnerToken,
                 "{\"title\":\"Copy of Copy\"}");
         assertEquals(201, copyOfCopyRes.statusCode());
         String copyOfCopyId = json.readTree(copyOfCopyRes.body()).get("deck").get("deckId").asText();
+        Integer rev1 = jdbc.queryForObject("SELECT source_revision FROM decks WHERE deck_id = ?", Integer.class, UUID.fromString(copiedDeckId));
         assertEquals(teacherId, jdbc.queryForObject("SELECT source_owner_id FROM decks WHERE deck_id = ?", UUID.class, UUID.fromString(copyOfCopyId)));
         assertEquals("CC_BY", jdbc.queryForObject("SELECT source_license FROM decks WHERE deck_id = ?", String.class, UUID.fromString(copyOfCopyId)));
         assertEquals("Teacher A", jdbc.queryForObject("SELECT source_attribution FROM decks WHERE deck_id = ?", String.class, UUID.fromString(copyOfCopyId)));
+        assertEquals(rev1, jdbc.queryForObject("SELECT source_revision FROM decks WHERE deck_id = ?", Integer.class, UUID.fromString(copyOfCopyId)));
+
+        // Edit card in source deck -> copy again -> source_revision increases
+        assertEquals(200, patchJsonWithIfMatch("/ms/v1/vocabulary/decks/" + sourceDeckId + "/cards/" + card1Id,
+                teacherToken, "\"1\"", "{\"toeicTip\":\"Part 5 updated\"}").statusCode());
+        HttpResponse<String> copy2Res = postJson("/ms/v1/vocabulary/decks/" + sourceDeckId + "/copy", learnerToken,
+                "{\"title\":\"Copy After Edit\"}");
+        assertEquals(201, copy2Res.statusCode());
+        String copy2Id = json.readTree(copy2Res.body()).get("deck").get("deckId").asText();
+        Integer rev2 = jdbc.queryForObject("SELECT source_revision FROM decks WHERE deck_id = ?", Integer.class, UUID.fromString(copy2Id));
+        assertTrue(rev2 > rev1, "Expected source_revision after edit (" + rev2 + ") > initial (" + rev1 + ")");
 
         // Copied deck cannot be published -> 409 COPY_NOT_PUBLISHABLE
         String copyEtag = copyRes.headers().firstValue("ETag").orElseThrow();
@@ -195,6 +207,19 @@ class VocabularyCopyAndCsvDatabaseIT {
 
         // Non-multipart content-type -> 415 UNSUPPORTED_MEDIA_TYPE
         assertEquals(415, postJson("/ms/v1/vocabulary/decks/" + targetDeckId + "/import", teacherToken, "{}").statusCode());
+
+        // Round-trip '-ing' strips apostrophe prefix on import
+        String ingCsv = "english_word,ipa,part_of_speech,vietnamese_meaning,example_sentence_en,example_sentence_vi\n"
+                + "'-ing,/ɪŋ/,suffix,hậu tố,Walking.,Đang đi.\n";
+        assertEquals(200, postCsvImport(targetDeckId, teacherToken, ingCsv.getBytes(StandardCharsets.UTF_8)).statusCode());
+        assertEquals("-ing", jdbc.queryForObject(
+                "SELECT english_word FROM flashcards WHERE deck_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1",
+                String.class, UUID.fromString(targetDeckId)));
+
+        // XSS '<' '>' rejected -> 400 CSV_INVALID
+        String xssCsv = "english_word,ipa,part_of_speech,vietnamese_meaning,example_sentence_en,example_sentence_vi\n"
+                + "<img src=x onerror=alert(1)>,/x/,noun,xss,ex,vi\n";
+        assertEquals(400, postCsvImport(targetDeckId, teacherToken, xssCsv.getBytes(StandardCharsets.UTF_8)).statusCode());
     }
 
     @Test
@@ -266,6 +291,14 @@ class VocabularyCopyAndCsvDatabaseIT {
                 .header("If-Match", ifMatch)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> patchJsonWithIfMatch(String path, String token, String ifMatch, String body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("If-Match", ifMatch)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> delete(String path, String token) throws Exception {
