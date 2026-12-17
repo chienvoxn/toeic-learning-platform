@@ -11,7 +11,8 @@ Lệnh cần một tài khoản Admin E2E còn hoạt động trong `%LOCALAPPDA
 (POSIX dùng `~/.toeic-e2e/accounts.json`). Khi cần tạo media, script đọc các tệp demo có sẵn
 `demo-listening-video.mp4`, `demo-part1-audio.wav` và `demo-part1-photo.png` từ thư mục
 `demo/assets` của dự án Orchestrator. Đặt `TOEIC_DEMO_ASSETS` trỏ tới thư mục chứa các tệp
-nếu dùng đường dẫn khác.
+nếu dùng đường dẫn khác. Seed dùng `valid_demo_package_v5.zip` trong cùng thư mục khi cần
+chuẩn bị bản xem trước cho Teacher A.
 
 Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong thư mục E2E riêng.
 Để ghi bản mật khẩu cục bộ vào thư mục demo của Orchestrator, truyền `--account-sheet` cho
@@ -37,14 +38,15 @@ Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong 
 | Tra từ | `agenda`, `applicant` có trong kho. `xenolith`, `axolotl` dùng để mở trạng thái chưa có trong kho |
 | Quiz | Part 1 có ảnh, Part 2 có audio, kết quả Part 1 trong lịch sử của Learner Active |
 | CSV bộ từ | `scripts/e2e/demo-data/vocabulary-valid.csv` và `vocabulary-invalid.csv` |
-| Gói đề thi | Dùng các ZIP hiện có trong `demo/assets` theo kịch bản demo Web |
+| Gói đề thi | Một bản xem trước hợp lệ của Teacher A, ID in cuối quá trình seed |
 
 ## Web · khoảng 10 phút
 
 1. **Teacher A · 4 phút.** Mở `/teacher/vocabulary` trên cổng 18088. Xem bộ công khai,
    riêng tư, lưu trữ và thùng rác. Tạo một bộ thử riêng để nhập CSV hợp lệ, thử CSV sai header
    rồi xuất CSV. Mở Listening Studio để xem transcript và hai câu hỏi của Demo Listening Meeting.
-   Nếu trình diễn nhập gói đề, tải một ZIP mẫu vào màn hình nhập gói và mở màn hình xem trước.
+   Mở màn hình nhập gói và dùng ZIP mẫu để trình diễn thao tác tải lên và mở bản xem trước.
+   Seed in ID bản xem trước đã chuẩn bị của Teacher A để đối chiếu.
 2. **Admin · 2 phút.** Mở `/admin/vocabulary`, chọn bộ đã gỡ và mở audit của Demo Moderation
    Removed. Mở Demo Moderation Restored để chỉ ra cả sự kiện gỡ lẫn khôi phục.
 3. **Learner Active · 4 phút.** Mở thư viện và lịch sử. Xem kết quả quiz Part 1, đề Part 2 có
@@ -69,5 +71,5 @@ Lệnh ghi mật khẩu vào `accounts.json` và `DEMO-ACCOUNTS-LOCAL.md` trong 
 - Ba bài Listening dùng chung clip MP4 và transcript mẫu để thao tác tra từ. Transcript mẫu
   phục vụ tương tác giao diện. Phần audio riêng dùng quiz Part 2 vì API tải lên của Listening
   Studio chỉ nhận MP4.
-- Dữ liệu seed có lịch sử, điểm, cấp và huy hiệu. Gói nhập đề có sẵn dưới dạng ZIP để Teacher
-  tải lên trong buổi demo.
+- Bản xem trước gói nhập tuân theo thời hạn của dịch vụ. Seed lưu ID cục bộ và tạo bản xem
+  trước mới khi job cũ hết hạn. Seed giữ lại kết quả nếu Teacher đã commit gói.

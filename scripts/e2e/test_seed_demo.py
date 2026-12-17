@@ -1,4 +1,6 @@
 import io
+import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
@@ -54,3 +56,16 @@ class DemoSeedTests(unittest.TestCase):
         self.assertIn("fixture-only", content)
         self.assertNotIn("token-only", content)
         self.assertEqual(output.getvalue(), "")
+
+    def test_import_preview_reuses_saved_job(self):
+        api = Mock()
+        job_id = "00000000-0000-4000-8000-000000000001"
+        api.get.return_value = {"importId": job_id, "state": "VALIDATED"}
+        seed = seed_demo.Seed(api, {"teacher-a": "token"})
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            receipt = seed_demo.Path(directory) / "import.json"
+            fixture_id = str(seed_demo.uuid5(seed_demo.NAMESPACE_URL, seed_demo.FIXTURE))
+            receipt.write_text(json.dumps({"fixture": fixture_id, "importId": job_id}), encoding="utf-8")
+            self.assertEqual(seed.import_preview(receipt)["exam package previews ready"], 1)
+        api.call.assert_not_called()
+        self.assertTrue(api.get.call_args.args[0].endswith(f"{job_id}/preview"))

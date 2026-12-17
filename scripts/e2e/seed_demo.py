@@ -22,6 +22,7 @@ LESSONS = "/ms/v1/contents/listening/lessons"
 EXERCISES = "/api/v1/interactions/listening/exercises"
 QUIZZES = "/ms/v1/contents/quizzes"
 ATTEMPTS = "/ms/v1/attempts"
+IMPORTS = "/ms/v1/contents/imports"
 DATA = Path(__file__).with_name("demo-data")
 MEDIA = LESSONS.rsplit("/", 1)[0] + "/media"
 ASSETS = Path(os.environ.get(
@@ -465,6 +466,32 @@ class Seed:
                 "active level": profile["level"], "active streak": profile["currentStreak"],
                 "active badges": len(profile["badges"]), "active reviews": vocab["totalReviews"]}
 
+    def import_preview(self, receipt):
+        teacher = self.tokens["teacher-a"]
+        job = None
+        if receipt.is_file():
+            import_id = str(uuid5(NAMESPACE_URL, FIXTURE))
+            stored = json.loads(receipt.read_text(encoding="utf-8"))
+            require(stored.get("fixture") == import_id, "Unexpected import receipt.")
+            try:
+                job = self.api.get(f"{IMPORTS}/{stored['importId']}", teacher)
+            except ApiError as error:
+                if error.status != 404:
+                    raise
+        if not job or job["state"] in {"EXPIRED", "CANCELLED"}:
+            package = ASSETS / "valid_demo_package_v5.zip"
+            job = self.api.call("POST", IMPORTS, token=teacher,
+                                binary=multipart(package.name, "application/zip", package.read_bytes()))
+            safe_write(receipt, json.dumps({
+                "fixture": str(uuid5(NAMESPACE_URL, FIXTURE)), "importId": job["importId"],
+            }) + "\n")
+        if job["state"] == "COMMITTED":
+            return {"exam package previews ready": 0, "exam packages already committed": 1}
+        require(job["state"] == "VALIDATED", f"Demo import returned state {job['state']}.")
+        self.api.get(f"{IMPORTS}/{job['importId']}/preview", teacher)
+        print(f"Teacher A exam package preview ID: {job['importId']}")
+        return {"exam package previews ready": 1, "exam packages already committed": 0}
+
 
 def run(dry_run=False, account_sheet=None):
     if dry_run:
@@ -482,6 +509,7 @@ def run(dry_run=False, account_sheet=None):
         counts.update(seed.listening())
         counts.update(seed.quizzes())
         counts.update(seed.progress())
+        counts.update(seed.import_preview(directory / "vg-demo-import.json"))
     print("Account                                  Role")
     for account, _ in accounts.values():
         print(f"{account['email']:40} {account['role']}")
