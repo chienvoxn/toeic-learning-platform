@@ -251,6 +251,7 @@ public class VocabularyApplicationService {
                     dueAt,
                     isDueNow,
                     version,
+                    (deck.getOwnerId() != null || f.getContentVersion() > 1) ? f.getContentVersion() : null,
                     f.getDeletedAt()
             ));
         }

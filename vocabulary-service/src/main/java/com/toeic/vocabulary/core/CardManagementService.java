@@ -285,6 +285,7 @@ public class CardManagementService {
                 null,
                 false,
                 0L,
+                card.getContentVersion(),
                 card.getDeletedAt()
         );
     }

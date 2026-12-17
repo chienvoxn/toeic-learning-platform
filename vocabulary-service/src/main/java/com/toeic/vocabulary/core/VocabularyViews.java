@@ -76,6 +76,8 @@ public final class VocabularyViews {
             boolean isDueNow,
             Long version,
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Integer contentVersion,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
             Instant deletedAt
     ) {}
 

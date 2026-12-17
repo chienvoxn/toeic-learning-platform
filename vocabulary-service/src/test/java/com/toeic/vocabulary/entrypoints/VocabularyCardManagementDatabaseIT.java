@@ -96,13 +96,20 @@ class VocabularyCardManagementDatabaseIT {
         assertEquals(1, progressBefore);
         assertEquals(1, logsBefore);
 
-        // Edit card on PUBLIC deck with If-Match from ETag
-        HttpResponse<String> patch = send("PATCH", "/decks/" + deckId + "/cards/" + cardId, teacherToken, cardEtag,
+        // Edit card on PUBLIC deck with If-Match read from GET /decks/{id}
+        HttpResponse<String> deckBeforePatch = send("GET", "/decks/" + deckId, teacherToken, null, null);
+        assertEquals(200, deckBeforePatch.statusCode());
+        String versionFromDeckDetail = json.readTree(deckBeforePatch.body())
+                .get("cards").get(0).get("contentVersion").asText();
+        assertEquals("1", versionFromDeckDetail);
+
+        HttpResponse<String> patch = send("PATCH", "/decks/" + deckId + "/cards/" + cardId, teacherToken, versionFromDeckDetail,
                 """
                 {"englishWord":"negotiate","vietnameseMeaning":"thuong luong"}
                 """);
         assertEquals(200, patch.statusCode());
         assertEquals("\"2\"", patch.headers().firstValue("ETag").orElseThrow());
+        assertEquals(2, json.readTree(patch.body()).get("contentVersion").asInt());
         JsonNode updated = json.readTree(patch.body());
         assertEquals(cardId.toString(), updated.get("cardId").asText());
         assertEquals("thuong luong", updated.get("vietnameseMeaning").asText());
