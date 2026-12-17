@@ -123,10 +123,11 @@ public class Deck {
                 source.cefrLevel, false, Integer.MAX_VALUE - 1, now);
         deck.ownerId = newOwner;
         deck.copiedFromDeckId = source.deckId;
-        deck.sourceOwnerId = source.ownerId;
-        deck.sourceLicense = source.license;
-        deck.sourceAttribution = source.authorAttribution;
-        deck.sourceRevision = source.contentVersion;
+        boolean isCopy = source.copiedFromDeckId != null;
+        deck.sourceOwnerId = isCopy ? source.sourceOwnerId : source.ownerId;
+        deck.sourceLicense = isCopy ? source.sourceLicense : source.license;
+        deck.sourceAttribution = isCopy ? source.sourceAttribution : source.authorAttribution;
+        deck.sourceRevision = isCopy ? source.sourceRevision : source.contentVersion;
         deck.copiedAt = now;
         return deck;
     }

@@ -111,6 +111,15 @@ class VocabularyCopyAndCsvDatabaseIT {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM learner_card_progress WHERE card_id = ?", Integer.class, UUID.fromString(copiedCardId)));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM review_logs WHERE deck_id = ?", Integer.class, UUID.fromString(copiedDeckId)));
 
+        // Copy-of-copy preserves upstream provenance (sourceOwnerId, sourceLicense, sourceAttribution)
+        HttpResponse<String> copyOfCopyRes = postJson("/ms/v1/vocabulary/decks/" + copiedDeckId + "/copy", learnerToken,
+                "{\"title\":\"Copy of Copy\"}");
+        assertEquals(201, copyOfCopyRes.statusCode());
+        String copyOfCopyId = json.readTree(copyOfCopyRes.body()).get("deck").get("deckId").asText();
+        assertEquals(teacherId, jdbc.queryForObject("SELECT source_owner_id FROM decks WHERE deck_id = ?", UUID.class, UUID.fromString(copyOfCopyId)));
+        assertEquals("CC_BY", jdbc.queryForObject("SELECT source_license FROM decks WHERE deck_id = ?", String.class, UUID.fromString(copyOfCopyId)));
+        assertEquals("Teacher A", jdbc.queryForObject("SELECT source_attribution FROM decks WHERE deck_id = ?", String.class, UUID.fromString(copyOfCopyId)));
+
         // Copied deck cannot be published -> 409 COPY_NOT_PUBLISHABLE
         String copyEtag = copyRes.headers().firstValue("ETag").orElseThrow();
         HttpResponse<String> publishCopy = postJsonWithIfMatch("/ms/v1/vocabulary/decks/" + copiedDeckId + "/publish",
