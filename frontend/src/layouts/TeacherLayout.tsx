@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Headphones,
   Upload,
+  Library,
 } from 'lucide-react';
 
 export function TeacherLayout() {
@@ -24,9 +25,13 @@ export function TeacherLayout() {
     { label: 'Biên soạn đề mới', path: '/teacher/quizzes/new', icon: BookPlus },
     ...(hasPermission('content:write') ? [{ label: 'Nhập gói đề thi', path: '/teacher/quizzes/import', icon: Upload }] : []),
     { label: 'Bài nghe', path: '/teacher/listening', icon: Headphones },
+    { label: 'Bộ từ vựng', path: '/teacher/vocabulary', icon: Library },
   ];
 
   const getPageTitle = () => {
+    if (location.pathname === '/teacher/vocabulary/new') return 'Tạo bộ từ vựng mới';
+    if (location.pathname.startsWith('/teacher/vocabulary/')) return 'Chi tiết bộ từ vựng';
+    if (location.pathname === '/teacher/vocabulary') return 'Bộ từ vựng của tôi';
     if (location.pathname === '/teacher/listening/new') return 'Tạo bài nghe';
     if (location.pathname.startsWith('/teacher/listening/') && location.pathname.endsWith('/edit')) return 'Chỉnh sửa bài nghe';
     if (location.pathname === '/teacher/listening') return 'Bài nghe';
