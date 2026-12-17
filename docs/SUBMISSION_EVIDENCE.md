@@ -47,7 +47,7 @@ Revision mã đã xác minh trên GitHub là `730dd5cca4a9f8690720b4379bda8458e6
 
 ### Bộ hình DEF-F4
 
-Baseline mã và migration: **d68538e14bf4cf868530427acec9d6424996c4b2** (source-verified). Số lượng container tại 18088 lấy từ quan sát DEF-A ngày 17/12/2026 (giờ Việt Nam); SHA image của stack chưa được xác nhận.
+Baseline mã và migration: **d68538e14bf4cf868530427acec9d6424996c4b2** (source-verified). Bộ DEF-F4 có 15 PNG, gồm 10 hình ERD cho 7 database. Số lượng container tại 18088 lấy từ quan sát DEF-A ngày 17/12/2026 (giờ Việt Nam); SHA image của stack chưa được xác nhận.
 
 | Hình | Chú thích | Nguồn Mermaid |
 |---|---|---|
@@ -57,14 +57,17 @@ Baseline mã và migration: **d68538e14bf4cf868530427acec9d6424996c4b2** (source
 | [Sequence Vocabulary → XP](figures/v2/vocabulary-xp.png) | Outbox, xác nhận publish, retry, chống cấp XP lặp và DLQ. | [Mermaid](EXAM_ARCHITECTURE.md#vocabulary-review-and-xp) |
 | [Class diagram RBAC](figures/v2/rbac.png) | Role, permission, JWT, Listening V4, ownership và moderation. | [Mermaid](REPORT_TEMPLATE.md#class-diagram-for-rbac) |
 | [ERD Identity](figures/v2/erd-identity.png) | Người dùng và các bảng gán role/permission. | [Mermaid](REPORT_TEMPLATE.md#identity_db) |
-| [ERD Content](figures/v2/erd-content.png) | Quiz, Listening, provenance, import và media registry. | [Mermaid](REPORT_TEMPLATE.md#content_db) |
+| [ERD Content](figures/v2/erd-content.png) | Quiz, provenance, import và media registry. | [Mermaid](REPORT_TEMPLATE.md#content_db) |
+| [ERD Content Listening](figures/v2/erd-content-listening.png) | Lesson, media, quota, transcript, moderation và bài tập. | [Mermaid](REPORT_TEMPLATE.md#content-listening) |
 | [ERD Assessment](figures/v2/erd-assessment.png) | Attempt, snapshot, quota và outbox. | [Mermaid](REPORT_TEMPLATE.md#assessment_db) |
-| [ERD Interaction](figures/v2/erd-interaction.png) | Review, activity, Listening và gamification. | [Mermaid](REPORT_TEMPLATE.md#interaction_db) |
+| [ERD Interaction](figures/v2/erd-interaction.png) | Review, activity, tiến độ và bài tập Listening. | [Mermaid](REPORT_TEMPLATE.md#interaction_db) |
+| [ERD Interaction Gamification](figures/v2/erd-interaction-game.png) | Event dedup, XP, streak, badge và mục tiêu ngày. | [Mermaid](REPORT_TEMPLATE.md#interaction-gamification) |
 | [ERD Membership](figures/v2/erd-membership.png) | Plan và membership. | [Mermaid](REPORT_TEMPLATE.md#membership_db) |
-| [ERD Vocabulary](figures/v2/erd-vocabulary.png) | Deck, card, tiến độ, lưu thẻ, audit và outbox. | [Mermaid](REPORT_TEMPLATE.md#vocabulary_db) |
+| [ERD Vocabulary Catalog](figures/v2/erd-vocabulary.png) | Deck, card, quyền tác giả, vòng đời và audit. | [Mermaid](REPORT_TEMPLATE.md#vocabulary_db) |
+| [ERD Vocabulary Study](figures/v2/erd-vocabulary-study.png) | Tiến độ, lịch sử ôn, lưu thẻ và outbox. Deck và flashcard được lặp lại ở dạng PK để đọc FK. | [Mermaid](REPORT_TEMPLATE.md#vocabulary-study-and-saved-cards) |
 | [ERD Chatbot](figures/v2/erd-chatbot.png) | Hội thoại, turn, message và kho tri thức pgvector. | [Mermaid](REPORT_TEMPLATE.md#chatbot_db) |
 
-Để tái tạo, lưu nguyên khối Mermaid từ mục được liên kết thành một file .mmd trong thư mục tạm. Dùng Mermaid với theme neutral, font Arial, nền trắng, khung cách mép 24 pixel và xuất PNG ở tỷ lệ 2×. Riêng Content và Interaction, tách các thành phần liên thông theo cạnh FK, render từng thành phần với hướng TB và đặt các thành phần vào nhiều hàng dưới tên database. Bộ hình này được render từ Mermaid có sẵn trong tiện ích VS Code OpenAI ChatGPT 26.1106.51428 bằng Chrome headless. Có thể dùng Mermaid CLI trong môi trường tài liệu riêng, ví dụ `mmdc -i figure.mmd -o figure.png -t neutral -b white -s 2` (bố cục có thể thay đổi theo phiên bản render và font).
+Để tái tạo, lưu nguyên khối Mermaid từ mục được liên kết thành một file .mmd trong thư mục tạm. Dùng Mermaid với theme neutral, font Arial, nền trắng, khung cách mép 24 pixel và xuất PNG ở tỷ lệ 2×. Với Content, Interaction và Vocabulary, có thể dàn các thành phần liên thông theo cạnh FK thành hàng dưới tên database để phù hợp trang in. Bộ hình này được render từ Mermaid có sẵn trong tiện ích VS Code OpenAI ChatGPT 26.1106.51428 bằng Chrome headless. Có thể dùng Mermaid CLI trong môi trường tài liệu riêng, ví dụ `mmdc -i figure.mmd -o figure.png -t neutral -b white -s 2` (bố cục có thể thay đổi theo phiên bản render và font).
 
 ### Hình lịch sử
 

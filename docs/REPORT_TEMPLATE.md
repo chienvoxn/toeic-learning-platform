@@ -92,7 +92,7 @@ Các kiểu `<<table>>` biểu diễn cấu trúc SQL. Mỗi hàng gán nối đ
 
 ### ERD ownership (seven databases)
 
-Bảy ERD bao phủ toàn bộ bảng nghiệp vụ do migration tạo. Mỗi hình chọn các cột khóa và cột cần để đọc mô hình. PK và FK đánh dấu khóa thật, UK đánh dấu ràng buộc duy nhất một cột. Các nhóm UNIQUE ghép, index, CHECK và mặc định tra cứu tại migration. Cạnh liền biểu thị FK thuộc PK của bảng con, cạnh đứt biểu thị FK ngoài PK. Tham chiếu xuyên database dùng UUID qua API hoặc event, không có FK xuyên database.
+Bảy ERD bao phủ toàn bộ bảng nghiệp vụ do migration tạo. Các hình hiển thị cột nghiệp vụ theo migration, gồm PK, FK, UUID tham chiếu, nội dung, trạng thái và thời điểm. Mật khẩu băm, khóa lưu trữ nội bộ và fencing token được lược khỏi hình. Content, Interaction và Vocabulary chia thành hai hình theo nhóm nghiệp vụ. PK và FK đánh dấu khóa thật, UK đánh dấu ràng buộc duy nhất một cột. Các nhóm UNIQUE ghép, index, CHECK và mặc định tra cứu tại migration. Cạnh liền biểu thị FK thuộc PK của bảng con, cạnh đứt biểu thị FK ngoài PK. Tham chiếu xuyên database dùng UUID qua API hoặc event, không có FK xuyên database.
 
 | Database | Nguồn schema tại baseline |
 |---|---|
@@ -117,6 +117,7 @@ erDiagram
     varchar(255) email UK
     varchar(200) display_name
     timestamptz created_at
+    varchar(30) role
   }
   identity_user_roles {
     uuid user_id PK, FK
@@ -145,7 +146,7 @@ erDiagram
 
 ```mermaid
 ---
-title: content_db
+title: content_db · Catalog, media registry, provenance and import
 ---
 erDiagram
   direction TB
@@ -153,11 +154,17 @@ erDiagram
     uuid resource_id PK
     uuid owner_user_id
     varchar(240) title
+    text body
+    varchar(20) visibility
     integer version
+    timestamptz created_at
   }
   toeic_quizzes {
     uuid quiz_id PK
     varchar(255) title
+    integer part
+    boolean premium
+    boolean published
     uuid owner_user_id
     bigint version
   }
@@ -166,27 +173,174 @@ erDiagram
     uuid quiz_id FK
     text prompt
     varchar(255) option_a
+    varchar(255) option_b
+    varchar(255) option_c
+    varchar(255) option_d
+    varchar(255) correct_choice
+    text explanation
+    integer position
+    boolean answer_pending
+    text passage_text
+    varchar(512) audio_url
+    varchar(512) image_url
     uuid group_id
   }
+  content_sources {
+    text source_id PK
+    text name
+    text kind
+    text url
+    text revision
+    timestamptz retrieved_at
+    text license_spdx
+    text license_text_sha256
+    text attribution
+    text approval_ref
+    timestamptz approved_at
+    text attribution_text
+    boolean metadata_recorded
+  }
+  content_provenance {
+    text resource_type
+    uuid resource_id
+    text source_id FK
+    varchar(120) source_item_id
+    text content_hash
+    text license_spdx
+    text attribution
+    boolean third_party
+    jsonb transforms
+    timestamptz agent_check_at
+    uuid reviewed_by
+    timestamptz reviewed_at
+  }
+  import_jobs {
+    uuid import_id PK
+    text kind
+    uuid owner_user_id
+    text state
+    char(64) package_sha256
+    bigint package_bytes
+    text schema_version
+    jsonb report_json
+    timestamptz lease_expires_at
+    uuid duplicate_of FK
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz expires_at
+    bigint version
+    timestamptz dedupe_released_at
+  }
+  import_job_results {
+    uuid import_id PK, FK
+    int position PK
+    text result_kind
+    uuid result_id
+    text state
+    varchar(255) title
+    varchar(32) last_known_status
+  }
+  import_media_ledger {
+    uuid import_id FK
+    text ref
+    char(64) sha256
+    text final_name
+    text state
+  }
+  import_slots {
+    int slot_id PK
+    uuid import_id FK
+  }
+  quiz_media {
+    uuid media_id PK
+    text file_name UK
+    uuid uploader_user_id
+    text kind
+    text declared_mime
+    text verified_mime
+    char(64) sha256
+    bigint size_bytes
+    text status
+    boolean legacy
+    timestamptz created_at
+    timestamptz verified_at
+  }
+  quiz_media_links {
+    uuid link_id PK
+    uuid media_id FK
+    uuid quiz_id
+    uuid question_id
+    text role
+    timestamptz removed_at
+  }
+  toeic_quizzes ||..o{ toeic_questions : quiz_id
+  content_sources ||..o{ content_provenance : source_id
+  import_jobs o|..o{ import_jobs : duplicate_of
+  import_jobs ||--o{ import_job_results : import_id
+  import_jobs ||..o{ import_media_ledger : import_id
+  import_jobs o|..o{ import_slots : import_id
+  quiz_media ||..o{ quiz_media_links : media_id
+```
+
+##### Content Listening
+
+```mermaid
+---
+title: content_db · Listening
+---
+erDiagram
+  direction LR
   listening_media {
     uuid media_id PK
     uuid owner_user_id
     varchar(12) status
     bigint declared_size_bytes
-    varchar(64) storage_key UK
+    bigint size_bytes
+    char(64) sha256
+    varchar(255) original_name
+    boolean faststart
+    varchar(24) reject_reason
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz expires_at
+    timestamptz heartbeat_at
+    timestamptz deleted_at
+    timestamptz purged_at
+    integer purge_attempts
+    varchar(120) purge_error
   }
   listening_user_usage {
     uuid user_id PK
     integer video_count
     bigint used_bytes
     integer max_videos_override
+    bigint max_file_bytes_override
+    bigint max_total_bytes_override
+    timestamptz updated_at
   }
   listening_lessons {
     uuid lesson_id PK
     uuid owner_user_id
     varchar(8) scope
     varchar(12) status
+    varchar(12) status_before_takedown
+    varchar(8) source_type
     uuid media_id FK
+    char(11) youtube_video_id
+    timestamptz youtube_embed_checked_at
+    boolean youtube_embeddable
+    varchar(24) youtube_embed_reason
+    varchar(160) title
+    varchar(2000) description
+    varchar(24) topic
+    varchar(16) level
+    uuid linked_quiz_id
+    timestamptz rights_confirmed_at
+    bigint version
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz published_at
+    timestamptz deleted_at
   }
   listening_transcript_segments {
     uuid lesson_id PK, FK
@@ -200,6 +354,10 @@ erDiagram
     uuid actor_user_id
     uuid lesson_id
     uuid target_user_id
+    varchar(24) action
+    varchar(16) reason_code
+    varchar(500) note
+    timestamptz created_at
   }
   listening_exercise_questions {
     uuid question_id PK
@@ -207,67 +365,17 @@ erDiagram
     integer position
     varchar(500) prompt
     varchar(200) option_a
+    varchar(200) option_b
+    varchar(200) option_c
+    varchar(200) option_d
+    char(1) correct_choice
+    varchar(1000) explanation
+    integer start_ms
+    integer end_ms
   }
-  content_sources {
-    text source_id PK
-    text name
-    text kind
-    text url
-  }
-  content_provenance {
-    text resource_type
-    uuid resource_id
-    text source_id FK
-    varchar(120) source_item_id
-  }
-  import_jobs {
-    uuid import_id PK
-    uuid owner_user_id
-    text state
-    uuid duplicate_of FK
-    bigint version
-  }
-  import_job_results {
-    uuid import_id PK, FK
-    int position PK
-    text result_kind
-    uuid result_id
-    text state
-  }
-  import_media_ledger {
-    uuid import_id FK
-    text ref
-    char(64) sha256
-    text state
-  }
-  import_slots {
-    int slot_id PK
-    uuid import_id FK
-  }
-  quiz_media {
-    uuid media_id PK
-    text file_name UK
-    uuid uploader_user_id
-    text kind
-    text status
-  }
-  quiz_media_links {
-    uuid link_id PK
-    uuid media_id FK
-    uuid quiz_id
-    uuid question_id
-    text role
-  }
-  toeic_quizzes ||..o{ toeic_questions : quiz_id
   listening_media o|..o{ listening_lessons : media_id
   listening_lessons ||--o{ listening_transcript_segments : lesson_id
   listening_lessons ||..o{ listening_exercise_questions : lesson_id
-  content_sources ||..o{ content_provenance : source_id
-  import_jobs o|..o{ import_jobs : duplicate_of
-  import_jobs ||--o{ import_job_results : import_id
-  import_jobs ||..o{ import_media_ledger : import_id
-  import_jobs o|..o{ import_slots : import_id
-  quiz_media ||..o{ quiz_media_links : media_id
 ```
 
 
@@ -326,7 +434,7 @@ erDiagram
 
 ```mermaid
 ---
-title: interaction_db
+title: interaction_db · Reviews, activity and Listening
 ---
 erDiagram
   direction TB
@@ -335,12 +443,16 @@ erDiagram
     uuid user_id
     uuid content_id
     integer stars
+    varchar(1000) comment
+    timestamptz created_at
+    timestamptz updated_at
   }
   learning_activities {
     uuid event_id PK
     uuid user_id
     uuid attempt_id
     varchar(50) kind
+    timestamptz recorded_at
   }
   listening_progress {
     uuid user_id PK
@@ -348,18 +460,33 @@ erDiagram
     integer last_position_ms
     integer max_position_ms
     boolean completed
+    numeric playback_rate
+    timestamptz updated_at
   }
   listening_notes {
     uuid note_id PK
     uuid user_id
     uuid lesson_id
+    integer position_ms
+    varchar(2000) body
     bigint version
+    timestamptz created_at
+    timestamptz updated_at
   }
   listening_exercise_attempts {
     uuid attempt_id PK
     uuid user_id
     uuid lesson_id
+    bigint lesson_version
+    varchar(160) lesson_title
+    varchar(24) lesson_topic
+    varchar(16) lesson_level
     varchar(12) status
+    integer total_questions
+    integer correct_count
+    timestamptz started_at
+    timestamptz expires_at
+    timestamptz submitted_at
   }
   listening_exercise_answers {
     uuid attempt_id PK, FK
@@ -367,7 +494,27 @@ erDiagram
     uuid question_id
     varchar(500) prompt
     varchar(200) option_a
+    varchar(200) option_b
+    varchar(200) option_c
+    varchar(200) option_d
+    char(1) correct_choice
+    varchar(1000) explanation
+    integer start_ms
+    integer end_ms
+    char(1) chosen_choice
+    boolean is_correct
   }
+  listening_exercise_attempts ||--o{ listening_exercise_answers : attempt_id
+```
+
+##### Interaction Gamification
+
+```mermaid
+---
+title: interaction_db · Gamification
+---
+erDiagram
+  direction TB
   game_processed_events {
     uuid event_id PK
   }
@@ -378,6 +525,9 @@ erDiagram
     text activity_key UK
     varchar(24) source
     integer xp_awarded
+    date day_local
+    timestamptz occurred_at
+    timestamptz awarded_at
   }
   daily_xp {
     uuid learner_id PK
@@ -393,7 +543,12 @@ erDiagram
     uuid learner_id PK
     bigint total_xp
     integer level
+    integer current_streak
+    integer longest_streak
+    date last_active_day
+    integer daily_goal_xp
     bigint version
+    timestamptz updated_at
   }
   learner_badge {
     uuid learner_id PK
@@ -405,7 +560,6 @@ erDiagram
     date day_local PK
     timestamptz awarded_at
   }
-  listening_exercise_attempts ||--o{ listening_exercise_answers : attempt_id
 ```
 
 
@@ -437,30 +591,110 @@ erDiagram
 
 ```mermaid
 ---
-title: vocabulary_db
+title: vocabulary_db · Catalog
 ---
 erDiagram
   direction LR
   decks {
     uuid deck_id PK
     varchar(80) slug UK
+    varchar(160) title
+    varchar(500) description
+    varchar(40) category
+    varchar(10) cefr_level
     boolean published
+    integer display_order
+    timestamptz created_at
     uuid owner_id
     varchar(10) visibility
     varchar(16) status
+    bigint version
+    int content_version
+    timestamptz updated_at
+    varchar(64) license
+    varchar(300) author_attribution
+    varchar(500) source_note
+    timestamptz rights_confirmed_at
+    uuid rights_confirmed_by
+    timestamptz deleted_at
+    timestamptz removed_at
+    uuid removed_by
+    varchar(32) removed_reason_code
+    varchar(500) removed_note
+    varchar(10) removed_prev_visibility
     uuid copied_from_deck_id
     uuid source_owner_id
+    varchar(64) source_license
+    varchar(300) source_attribution
+    int source_revision
+    timestamptz copied_at
   }
   flashcards {
     uuid card_id PK
     uuid deck_id FK
+    integer position
+    varchar(120) english_word
+    varchar(120) ipa
+    varchar(32) part_of_speech
+    varchar(300) vietnamese_meaning
+    varchar(500) example_sentence_en
+    varchar(500) example_sentence_vi
+    varchar(400) toeic_tip
+    timestamptz created_at
+    timestamptz deleted_at
+    int content_version
+    timestamptz updated_at
     uuid copied_from_card_id
+  }
+  deck_audit {
+    bigint audit_id PK
+    uuid deck_id FK
+    uuid actor_id
+    varchar(16) actor_role
+    varchar(24) action
+    varchar(16) from_status
+    varchar(10) from_visibility
+    varchar(16) to_status
+    varchar(10) to_visibility
+    varchar(32) reason_code
+    varchar(500) note
+    timestamptz at
+  }
+  decks ||..o{ flashcards : deck_id
+  decks ||..o{ deck_audit : deck_id
+```
+
+##### Vocabulary Study and Saved Cards
+
+Hai bảng decks và flashcards lặp lại PK để thể hiện các FK nội bộ dẫn tới danh mục. Các cột đầy đủ của hai bảng nằm ở hình Vocabulary Catalog.
+
+```mermaid
+---
+title: vocabulary_db · Study and saved cards
+---
+erDiagram
+  direction LR
+  decks {
+    uuid deck_id PK
+  }
+  flashcards {
+    uuid card_id PK
   }
   learner_card_progress {
     uuid progress_id PK
     uuid learner_id
     uuid card_id FK
     varchar(20) state
+    numeric ease_factor
+    integer interval_days
+    integer repetitions
+    integer learning_step
+    timestamptz due_at
+    timestamptz last_reviewed_at
+    integer review_count
+    integer lapse_count
+    varchar(10) last_rating
+    bigint version
   }
   review_logs {
     uuid review_id PK
@@ -469,10 +703,35 @@ erDiagram
     uuid card_id FK
     uuid deck_id FK
     varchar(10) rating
+    smallint quality
+    varchar(20) prev_state
+    varchar(20) new_state
+    integer prev_interval_days
+    integer new_interval_days
+    bigint interval_duration_seconds
+    numeric prev_ease_factor
+    numeric new_ease_factor
+    integer repetitions
+    integer learning_step
+    integer lapse_count
+    timestamptz due_at
+    timestamptz reviewed_at
+    bigint version
+    varchar(32) algorithm_version
   }
   outbox_events {
     uuid event_id PK
+    text aggregate_type
     uuid aggregate_id
+    text event_type
+    text routing_key
+    jsonb payload
+    timestamptz occurred_at
+    timestamptz created_at
+    timestamptz published_at
+    int attempts
+    timestamptz next_attempt_at
+    text last_error
   }
   learner_saved_decks {
     uuid learner_id PK
@@ -483,18 +742,11 @@ erDiagram
     uuid card_id PK, FK
     timestamptz saved_at
   }
-  deck_audit {
-    bigint audit_id PK
-    uuid deck_id FK
-    uuid actor_id
-  }
-  decks ||..o{ flashcards : deck_id
   flashcards ||..o{ learner_card_progress : card_id
   flashcards ||..o{ review_logs : card_id
   decks ||..o{ review_logs : deck_id
   learner_saved_decks ||--o{ learner_saved_cards : learner_id
   flashcards ||--o{ learner_saved_cards : card_id
-  decks ||..o{ deck_audit : deck_id
 ```
 
 
@@ -509,35 +761,70 @@ erDiagram
   conversations {
     uuid id PK
     uuid owner_id
+    varchar title
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz deleted_at
   }
   chat_turns {
     uuid id PK
     uuid owner_id
     uuid conversation_id FK
     uuid client_message_id
+    varchar payload_hash
+    varchar intent
     varchar status
+    timestamptz lease_expires_at
+    varchar error_code
+    integer llm_calls
+    integer input_tokens
+    integer output_tokens
+    timestamptz created_at
+    timestamptz finished_at
   }
   messages {
     uuid id PK
     uuid conversation_id FK
     uuid turn_id FK
+    varchar role
     smallint ordinal
+    text content
     varchar status
+    varchar intent
+    jsonb sources
+    jsonb warnings
+    timestamptz created_at
   }
   knowledge_documents {
     uuid id PK
     varchar doc_id
+    integer version
+    varchar title
+    smallint part
+    varchar language
+    varchar source
+    varchar license
+    varchar content_sha256
     varchar status
+    varchar reviewed_by
+    timestamptz published_at
   }
   knowledge_chunks {
     uuid id PK
     uuid document_id FK
     integer ordinal
+    varchar section
+    text context_header
+    smallint part
+    text text
+    integer token_count
     vector(768) embedding
+    varchar embedding_model
   }
   knowledge_revision {
     smallint id PK
     bigint revision
+    timestamptz updated_at
   }
   conversations ||..o{ chat_turns : conversation_id
   conversations ||..o{ messages : conversation_id
@@ -558,7 +845,7 @@ erDiagram
 | Vocabulary: learner_id của progress, reviews và saved cards | Identity: người dùng |
 | Chatbot: conversations.owner_id và chat_turns.owner_id | Identity: người dùng |
 
-Một số liên kết trong cùng database cũng được ứng dụng kiểm tra theo UUID, ví dụ lesson → linked quiz và quiz media link → quiz/question trong Content. Các liên kết đó nằm ngoài tập cạnh FK của ERD.
+Một số liên kết trong cùng database cũng được ứng dụng kiểm tra theo UUID, ví dụ lesson → linked quiz và quiz media link → quiz/question trong Content. Các liên kết đó nằm ngoài tập cạnh FK của ERD. Theo Flyway V5 của Vocabulary, learner_saved_cards.learner_id tham chiếu learner_saved_decks.learner_id và learner_saved_cards.card_id tham chiếu flashcards.card_id. learner_saved_decks.deck_id là UUID UNIQUE, không có FK đến decks.
 
 ## II. KTPM — ADD / arc42 / C4
 

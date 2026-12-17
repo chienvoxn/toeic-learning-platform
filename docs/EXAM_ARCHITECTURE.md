@@ -69,33 +69,27 @@ Learner, Teacher and Admin use the React web through Gateway. Learners can also 
 flowchart TB
   React["React web /"] --> G["Nginx Gateway"]
   Expo["Expo web /play/"] --> G
-  Legacy["Legacy web (Vanilla JS source)"] -.->|API access when served separately| G
-  G --> I["Identity · Java"]
-  G --> C["Content · Java"]
-  G --> A["Assessment · Java"]
-  G --> M["Membership · Java"]
-  G --> X["Interaction · Java"]
-  G --> V["Vocabulary · Java"]
-  G --> B["Chatbot · Python / FastAPI"]
-  I --> ID[(identity-db)]
-  C --> CD[(content-db)]
-  A --> AD[(assessment-db)]
-  M --> MD[(membership-db)]
-  X --> XD[(interaction-db)]
-  V --> VD[(vocabulary-db)]
-  B --> BD[(chatbot-db with pgvector)]
-  A -->|Snapshot| C
-  A -->|Entitlement| M
-  X -->|Listening internal reads| C
-  B -->|Read-only lookup| V
-  B -->|Read-only lookup| C
-  B -->|Optional LLM and embeddings| P["Gemini"]
-  A -->|attempt.graded| R["RabbitMQ toeic.events"]
-  V -->|vocabulary.review.completed| R
-  R -->|Activity and Game queues| X
+  Legacy["Legacy web · Vanilla JS source"] -.->|API when served separately| G
+  G --> I["Identity · Java"] --> ID[(identity-db)]
+  G --> C["Content · Java"] --> CD[(content-db)]
+  G --> A["Assessment · Java"] --> AD[(assessment-db)]
+  G --> X["Interaction · Java"] --> XD[(interaction-db)]
+  G --> M["Membership · Java"] --> MD[(membership-db)]
+  G --> V["Vocabulary · Java"] --> VD[(vocabulary-db)]
+  G --> B["Chatbot · Python"] --> BD[("chatbot-db · pgvector")]
+
+  XD ~~~ integrations
+  subgraph integrations["Service integrations"]
+    direction LR
+    HTTP["Internal HTTP<br/>Assessment → Content (snapshot)<br/>Assessment → Membership (entitlement)<br/>Interaction → Content (Listening)<br/>Chatbot → Content, Vocabulary (read-only)"]
+    Ass["Assessment"] -->|attempt.graded| R["RabbitMQ · toeic.events"]
+    Voc["Vocabulary"] -->|review.completed| R
+    R -->|Activity / Game queues| Int["Interaction"]
+    Bot["Chatbot"] -->|Optional LLM / embeddings| P["Gemini"]
+  end
 ```
 
-The browser surfaces are served by the Gateway image. The legacy Vanilla JS code is maintained in [web/](../web/). The separate databases are defined by [Base Compose](../docker-compose.yml).
+The integration panel repeats service names to show the HTTP and event dependencies separately from Gateway routing and database ownership. The Vocabulary routing key is `vocabulary.review.completed`. React and Expo are served by the Gateway image. The legacy Vanilla JS code is maintained in [web/](../web/). The separate databases are defined by [Base Compose](../docker-compose.yml).
 
 ### C4 Level 3 — Assessment components
 
