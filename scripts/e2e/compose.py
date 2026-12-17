@@ -529,7 +529,7 @@ def arguments(argv):
     parser.add_argument("--since")
     parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
                                             "flyway", "probe-media", "media-space", "content-flags",
-                                            "recreate-content", "seed", "check-accounts",
+                                            "recreate-content", "seed", "seed-demo", "check-accounts",
                                             "smoke-sql", "smoke-internal", "smoke-logs", *QA_ACTIONS))
     parser.add_argument("parameters", nargs="*")
     parser.add_argument("-d", action="store_true")
@@ -725,6 +725,11 @@ def main(argv):
     try:
         # Parse and reject unknown flags before creating files or reaching Docker.
         args = arguments(argv)
+        if args.action == "seed-demo":
+            require(not args.minimal, "Demo seed requires the full E2E stack.")
+            from seed_demo import run as seed_demo
+            seed_demo(dry_run=args.dry_run)
+            return 0
         directory = private_directory()
         with locked(directory):
             run(args, Stack(directory, args.minimal))
