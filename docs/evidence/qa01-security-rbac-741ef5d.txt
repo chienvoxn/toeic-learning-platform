@@ -1,0 +1,30 @@
+Command: TOEIC_E2E=1 GATEWAY_URL=http://127.0.0.1:18088 python -B -u <temporary QA-01 harness>
+Harness used tests/smoke.py req for Gateway calls and docker exec toeic-e2e-content-db-1 psql for BEGIN READ ONLY / COUNT / ROLLBACK on toeic_quizzes.
+Valid Part 5 payload with one question; same fixture shape as tests/smoke.py. Unique titles isolate the Learner, Teacher and Admin SQL samples.
+Target per EXAM_ARCHITECTURE: valid Learner JWT, HTTP 403, unchanged total and fixture-title counts.
+Credentials and tokens stay in-process. Synthetic test attempts and two authoring fixtures remain.
+
+Start 2026-12-17T19:49:32.1499788+07:00; SHA 741ef5d7e7ae86b999eaaf80be868567e8c80f9e
+Synthetic Learner registration: HTTP 200
+Synthetic Learner registration: HTTP 200
+Learner JWT accepted: HTTP 200
+TEACHER fixture login: HTTP 200
+ADMIN fixture login: HTTP 200
+Learner quiz creation: HTTP 403
+SQL read-only COUNT all/title before=(56, 0); after=(56, 0)
+QA-01 core criterion PASS
+Seed catalog: HTTP 200
+Learner starts FREE quiz: HTTP 200
+Owner reads attempt: HTTP 200
+Unrelated Learner reads attempt: HTTP 404
+Unrelated Admin reads attempt: HTTP 404
+Learner FREE plan: HTTP 200
+FREE starts Premium quiz: HTTP 403
+Demo self-enroll PRO: HTTP 200
+PRO starts Premium quiz: HTTP 200
+TEACHER quiz creation: HTTP 200
+TEACHER SQL read-only COUNT all/title before=(56, 0); after=(57, 1)
+ADMIN quiz creation: HTTP 200
+ADMIN SQL read-only COUNT all/title before=(57, 0); after=(58, 1)
+QA-01 PASS
+Exit=0; end 2026-12-17T19:49:37.4908617+07:00

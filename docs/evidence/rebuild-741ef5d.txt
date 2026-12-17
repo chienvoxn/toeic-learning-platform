@@ -1,0 +1,110 @@
+Command: python -B scripts/e2e/compose.py up -d
+Project: toeic-e2e; gateway: http://127.0.0.1:18088
+Clean checkout matched origin/develop-micro. Existing volumes retained.
+SHA=741ef5d7e7ae86b999eaaf80be868567e8c80f9e START=2026-12-17T19:43:20.7711616+07:00
+Free RAM KiB=7098720
+Before
+/toeic-e2e-chatbot-service-1 sha256:37e0c0d8ba83b0e7ee1eeef88ccbd6e08f337fc6c9a586b0bd38eb1f3c081611 running
+/toeic-e2e-gateway-1 sha256:2aef39121bcc10bf37e81eee76b2e3b0d87494a86e0fe8a0646b8e360a560667 running
+/toeic-e2e-assessment-service-1 sha256:7c115452bd3a34ff7ab9cd946e0424798bdfb9137098c3f97b686c4d41bcc278 running
+/toeic-e2e-content-service-1 sha256:9d50934eb7617c226260cd8d5780c6b88ffd99ac765db4f70c36b7789ab8bd23 running
+/toeic-e2e-identity-service-1 sha256:d5ab02eda661ce83613fc3b2d9a27b04bd649b5181f4cd476acde06b1979dbdd running
+/toeic-e2e-interaction-service-1 sha256:cce05b0151a558f0ad45c721288389fd8820b9d5a67c48234a6390420e0d8f29 running
+/toeic-e2e-membership-service-1 sha256:03ea1b34b6da0404f7aae837d95c909cad36683697cee0f7d84a75a634231743 running
+/toeic-e2e-vocabulary-service-1 sha256:bf3319939a81e50ba80bb563805699b67f3f8619e0abee58f4b966087d8c95c9 running
+/toeic-e2e-content-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-assessment-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-identity-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-rabbitmq-1 sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281 running
+/toeic-e2e-membership-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-vocabulary-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-interaction-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-chatbot-db-1 sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061 running
+Build identity-service: RAM 7076 MiB, disk 404 MiB free.
+Build content-service: RAM 7072 MiB, disk 404 MiB free.
+Build interaction-service: RAM 7057 MiB, disk 403 MiB free.
+Build assessment-service: RAM 7069 MiB, disk 403 MiB free.
+Build membership-service: RAM 7004 MiB, disk 403 MiB free.
+Build vocabulary-service: RAM 6985 MiB, disk 403 MiB free.
+Build chatbot-service: RAM 6361 MiB, disk 410 MiB free.
+Build gateway: RAM 6461 MiB, disk 410 MiB free.
+Chatbot running in degraded mode (fake LLM, no Gemini key).
+Media usable bytes: 993365901312
+Wrapper exit=0
+After
+/toeic-e2e-chatbot-service-1 sha256:3cab51d7f674159d58dd9ecc21773f2d212a2b98c0054bf5c2d19b8b26875c5a running
+/toeic-e2e-gateway-1 sha256:aef8940a1f51befcdebd7983ab3e9d0c5324c67aaf03708d6a71aff11033cc5f running
+/toeic-e2e-assessment-service-1 sha256:2b14b27197ce33b1e8235fb2982cd6ca7d6ca210dfc5cfb693609291224e5f7f running
+/toeic-e2e-content-service-1 sha256:e037f978ad4cafce44dd61d35d9613c9f508853932e887c3c1fafcdb9eb5da04 running
+/toeic-e2e-identity-service-1 sha256:5e29484d6a7d3801de415e739f8b9c49e079b232fa51c63dc93a06bf9785f983 running
+/toeic-e2e-membership-service-1 sha256:f92978e26eb2cdf195de5304254842e902c1aabbb624a9f1a727c3756a3d5274 running
+/toeic-e2e-interaction-service-1 sha256:0ad740d459776ebe37256ede12bd91a84de7ef11d4bb7a1e75dfd1036a68abd5 running
+/toeic-e2e-vocabulary-service-1 sha256:7f7601d68283f1e2bce20047fefb408c8db6368a87d926de67990aef6b51af5a running
+/toeic-e2e-vocabulary-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-membership-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-chatbot-db-1 sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061 running
+/toeic-e2e-content-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-identity-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-interaction-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+/toeic-e2e-rabbitmq-1 sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281 running
+/toeic-e2e-assessment-db-1 sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 running
+
+Flyway (read-only):
+Captured 2026-12-17T19:48:49.3875299+07:00
+Command: python -B scripts/e2e/compose.py flyway identity-db
+1|t
+2|t
+3|t
+4|t
+exit=0
+Command: python -B scripts/e2e/compose.py flyway content-db
+1|t
+2|t
+3|t
+4|t
+5|t
+6|t
+7|t
+8|t
+9|t
+10|t
+11|t
+12|t
+13|t
+exit=0
+Command: python -B scripts/e2e/compose.py flyway interaction-db
+1|t
+2|t
+3|t
+4|t
+5|t
+exit=0
+Command: python -B scripts/e2e/compose.py flyway assessment-db
+1|t
+2|t
+3|t
+4|t
+5|t
+exit=0
+Command: python -B scripts/e2e/compose.py flyway membership-db
+1|t
+exit=0
+Command: python -B scripts/e2e/compose.py flyway vocabulary-db
+1|t
+2|t
+3|t
+4|t
+5|t
+6|t
+exit=0
+
+Command: python -B scripts/e2e/compose.py seed-demo (twice)
+Start 2026-12-17T19:47:35.3339102+07:00
+seed-demo 1 exit=0
+Account                                  Role
+demo Listening lessons with transcript and exercises 4
+quiz parts with required media           2
+seed-demo 2 exit=0
+Account                                  Role
+demo Listening lessons with transcript and exercises 4
+quiz parts with required media           2

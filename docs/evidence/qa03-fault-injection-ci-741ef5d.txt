@@ -1,0 +1,52 @@
+SHA: 741ef5d7e7ae86b999eaaf80be868567e8c80f9e; branch: develop-micro; GitHub Actions overall: success.
+Run: https://github.com/chienvoxn/toeic-learning-platform/actions/runs/50054894693
+Full Stack job: https://github.com/chienvoxn/toeic-learning-platform/actions/runs/50054894693/job/154312238808
+F02 job: https://github.com/chienvoxn/toeic-learning-platform/actions/runs/50054894693/job/154310471123
+Command in isolated Actions Compose stack: python -u tests/test_fault_injection.py.
+Source command is invoked by the Python regression step; see .github/workflows/microservices-ci.yml.
+Full Stack job success with four scripts (smoke, quota concurrency, concurrent submit, fault injection), including no-SKIP gate.
+QA-03: two of two cases passed. HTTP 200 and persisted grade while each dependency was stopped.
+A: queue ready 0 to 1, zero consumers during outage. B: five outage samples with published=false.
+First matching event in SQL and the authenticated API after Compose reported running/healthy: A 11.273 s and B 5.124 s; both within 60 s.
+Recovery deltas use script log timestamps. Fault injection was not run against the 18088 demo stack.
+F02 fixture commands passed: F02InteractionPostgresIT (one PostgreSQL-only case and one combined retry case), F02RabbitPublisherIT (four cases plus one separate routed ACK invocation), F02OutboxRetryIT (one) and GameRabbitIT (one). Nine executions, zero failures/errors/skips; routed ACK also belongs to the four-case suite.
+
+Selected fault-injection log lines (timestamps converted to ICT)
+2026-12-17T19:50:07.368+07:00 A stop requested: interaction-service
+2026-12-17T19:50:08.547+07:00 A confirmed stopped: interaction-service
+2026-12-17T19:50:09.321+07:00 A outage baseline queue={'ready': 0, 'unacked': 0, 'consumers': 0}
+2026-12-17T19:50:09.482+07:00 A submit requested for 4142608e-b20b-4efc-8f56-46463eac70d6
+2026-12-17T19:50:09.500+07:00 A submit HTTP=200; 18.3ms
+2026-12-17T19:50:09.500+07:00 A submit status=GRADED; score=0/3
+2026-12-17T19:50:10.599+07:00 A outage poll 1: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue={'ready': 0, 'unacked': 0, 'consumers': 0}
+2026-12-17T19:50:13.848+07:00 A outage poll 2: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue={'ready': 1, 'unacked': 0, 'consumers': 0}
+2026-12-17T19:50:14.008+07:00 Restore interaction-service: start (try 1)
+2026-12-17T19:50:15.315+07:00 Restore interaction-service: Compose reports running/healthy
+2026-12-17T19:50:15.850+07:00 A recovery poll 1: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=502, matching event=False
+2026-12-17T19:50:18.374+07:00 A recovery poll 2: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=502, matching event=False
+2026-12-17T19:50:20.931+07:00 A recovery poll 3: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=502, matching event=False
+2026-12-17T19:50:23.607+07:00 A recovery poll 4: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=502, matching event=False
+2026-12-17T19:50:26.588+07:00 A recovery poll 5: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[{'eventId': '2e828282-f867-4451-a885-58bd805a38b6', 'attemptId': '4142608e-b20b-4efc-8f56-46463eac70d6', 'kind': 'ATTEMPT_GRADED'}]; activity HTTP=200, matching event=True
+2026-12-17T19:50:27.387+07:00 A final queue={'ready': 0, 'unacked': 0, 'consumers': 1}; submit-to-activity=17.11s
+2026-12-17T19:50:27.387+07:00 A PASS: attemptId=4142608e-b20b-4efc-8f56-46463eac70d6; eventId=2e828282-f867-4451-a885-58bd805a38b6
+2026-12-17T19:50:27.543+07:00 B stop requested: rabbitmq
+2026-12-17T19:50:29.153+07:00 B confirmed stopped: rabbitmq
+2026-12-17T19:50:29.153+07:00 B outage baseline queue=broker stopped
+2026-12-17T19:50:29.312+07:00 B submit requested for c8b827ad-1fb3-483b-a13f-b0da533f7077
+2026-12-17T19:50:29.328+07:00 B submit HTTP=200; 16.5ms
+2026-12-17T19:50:29.328+07:00 B submit status=GRADED; score=0/3
+2026-12-17T19:50:29.634+07:00 B outage poll 1: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue=broker stopped
+2026-12-17T19:50:32.069+07:00 B outage poll 2: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue=broker stopped
+2026-12-17T19:50:34.502+07:00 B outage poll 3: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue=broker stopped
+2026-12-17T19:50:36.959+07:00 B outage poll 4: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue=broker stopped
+2026-12-17T19:50:39.411+07:00 B outage poll 5: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; queue=broker stopped
+2026-12-17T19:50:39.654+07:00 B publisher retry lines observed: 0; exception types=[]
+2026-12-17T19:50:39.654+07:00 Restore rabbitmq: start (try 1)
+2026-12-17T19:50:45.976+07:00 Restore rabbitmq: Compose reports running/healthy
+2026-12-17T19:50:46.379+07:00 B recovery poll 1: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': False, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=200, matching event=False
+2026-12-17T19:50:48.688+07:00 B recovery poll 2: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[]; activity HTTP=200, matching event=False
+2026-12-17T19:50:51.100+07:00 B recovery poll 3: Assessment SQL={'status': 'GRADED', 'correct': 0, 'graded': True, 'outbox': [{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'published': True, 'type': 'AttemptGraded'}]}; Interaction SQL=[{'eventId': '42d94469-a70e-4d03-8335-86a33f7819c9', 'attemptId': 'c8b827ad-1fb3-483b-a13f-b0da533f7077', 'kind': 'ATTEMPT_GRADED'}]; activity HTTP=200, matching event=True
+2026-12-17T19:50:52.071+07:00 B final queue={'ready': 0, 'unacked': 0, 'consumers': 1}; submit-to-activity=21.79s
+2026-12-17T19:50:52.071+07:00 B PASS: attemptId=c8b827ad-1fb3-483b-a13f-b0da533f7077; eventId=42d94469-a70e-4d03-8335-86a33f7819c9
+2026-12-17T19:50:52.216+07:00 Final running services: assessment-db, assessment-service, chatbot-db, chatbot-service, content-db, content-service, gateway, identity-db, identity-service, interaction-db, interaction-service, membership-db, membership-service, rabbitmq, vocabulary-db, vocabulary-service
+2026-12-17T19:50:52.216+07:00 QA-03 summary: A=PASS; B=PASS; services restored=True; distinct attempt/event IDs=True
