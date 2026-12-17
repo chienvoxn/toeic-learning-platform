@@ -54,18 +54,22 @@ export function SubtitleToggle({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 44,
-    minWidth: 52,
+    minHeight: spacing.huge,
+    minWidth: 54,
     paddingHorizontal: spacing.sm,
-    borderRadius: radii.button,
-    borderWidth: borderWidths.thin,
-    borderColor: colors.inkPrimary,
+    borderRadius: radii.pill,
+    borderWidth: borderWidths.base,
+    borderBottomWidth: borderWidths.lipPressed,
+    borderColor: colors.borderNeutral,
+    borderBottomColor: colors.borderLipNeutral,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   active: {
-    backgroundColor: colors.accentHighlight,
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.brandSecondary,
+    borderBottomColor: colors.brandSecondaryLip,
   },
   pressed: {
     opacity: 0.85,
@@ -75,9 +79,9 @@ const styles = StyleSheet.create({
   },
   text: {
     fontFamily: fontFamilies.mono,
-    color: colors.inkPrimary,
+    color: colors.inkSecondary,
   },
   activeText: {
-    color: colors.inkPrimary,
+    color: colors.brandSecondary,
   },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Spinner, Text } from '@/components/atoms';
+import { Icon, LipButton, LipSurface, Spinner, Text } from '@/components/atoms';
 import { LessonCard, type LessonCardProps } from '@/components/molecules';
 import { colors, spacing } from '@/theme';
 
@@ -34,22 +34,35 @@ export function LessonList({
 
   if (errorMessage) {
     return (
-      <View style={styles.centered}>
-        <Text variant="body" style={{ color: colors.destructive }}>
+      <LipSurface style={styles.stateCard}>
+        <Icon name="cloud-offline-outline" size={28} color={colors.accentReward} />
+        <Text variant="body" style={styles.stateText}>
           {errorMessage}
         </Text>
-        <Button label="Thử lại" onPress={onRetry} variant="outline" />
-      </View>
+        <LipButton
+          accessibilityLabel="Thử lại"
+          onPress={onRetry}
+          fillColor={colors.surface}
+          lipColor={colors.borderLipNeutral}
+          borderColor={colors.borderNeutral}
+          style={styles.retryBtn}
+        >
+          <Text variant="label" style={{ color: colors.brandSecondary }}>
+            Thử lại
+          </Text>
+        </LipButton>
+      </LipSurface>
     );
   }
 
   if (lessons.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text variant="body" style={{ color: colors.mutedForeground }}>
-          Chưa có bài nghe công khai nào.
+      <LipSurface style={styles.stateCard}>
+        <Icon name="headset-outline" size={28} color={colors.brandSecondary} />
+        <Text variant="body" style={styles.stateText}>
+          Chưa có bài nghe phù hợp. Thử đổi bộ lọc nhé!
         </Text>
-      </View>
+      </LipSurface>
     );
   }
 
@@ -78,6 +91,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,
+  },
+  stateCard: {
+    padding: spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  stateText: {
+    color: colors.inkSecondary,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    paddingHorizontal: spacing.xl,
   },
   list: {
     gap: spacing.md,
