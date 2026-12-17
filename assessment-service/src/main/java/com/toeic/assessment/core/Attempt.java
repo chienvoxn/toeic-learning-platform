@@ -33,6 +33,11 @@ public class Attempt {
     @Column(nullable = false)
     OffsetDateTime createdAt;
 
+    Integer currentPosition;
+    Integer elapsedSeconds;
+    Long progressRevision;
+    OffsetDateTime progressUpdatedAt;
+
     Integer correctCount;
     OffsetDateTime gradedAt;
 
@@ -44,6 +49,26 @@ public class Attempt {
         this.quizId = Objects.requireNonNull(quizId, "quizId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    OffsetDateTime lastProgressAt() {
+        return progressUpdatedAt == null ? createdAt : progressUpdatedAt;
+    }
+
+    boolean canResume(OffsetDateTime now, long expiryDays) {
+        return status == AttemptStatus.IN_PROGRESS && lastProgressAt().plusDays(expiryDays).isAfter(now);
+    }
+
+    AttemptView.Progress progress() {
+        return progressRevision == null ? null
+                : new AttemptView.Progress(currentPosition, elapsedSeconds, progressRevision);
+    }
+
+    void saveProgress(int position, int elapsed, long revision, OffsetDateTime now) {
+        currentPosition = position;
+        elapsedSeconds = elapsed;
+        progressRevision = revision;
+        progressUpdatedAt = now;
     }
 
     boolean isGraded() {

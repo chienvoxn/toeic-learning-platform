@@ -14,8 +14,17 @@ public record AttemptView(
         int total,
         Integer correct,
         OffsetDateTime createdAt,
-        List<Question> questions
+        List<Question> questions,
+        Progress progress,
+        Boolean resumable
 ) {
+    public AttemptView(UUID id, UUID quizId, String status, int total, Integer correct,
+                       OffsetDateTime createdAt, List<Question> questions) {
+        this(id, quizId, status, total, correct, createdAt, questions, null, null);
+    }
+
+    public record Progress(int currentPosition, int elapsedSeconds, long clientRevision) {}
+
     public record Question(
             UUID id,
             Integer position,

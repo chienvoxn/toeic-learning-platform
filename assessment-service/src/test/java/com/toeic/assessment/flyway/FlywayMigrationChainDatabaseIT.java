@@ -29,7 +29,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("2", "real quiz snapshots", -606142214),
             new BaselineEntry("3", "daily attempt quota", 1134647623),
             new BaselineEntry("4", "attempt question position", 2041507012),
-            new BaselineEntry("5", "attempt toeic domain", 769113862)
+            new BaselineEntry("5", "attempt toeic domain", 769113862),
+            new BaselineEntry("6", "attempt resume progress", -1006480819)
     );
 
     private static String url;
@@ -65,11 +66,24 @@ class FlywayMigrationChainDatabaseIT {
     }
 
     @Test
-    void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
+    void upgradesLegacyAttemptAndMatchesFullMigrationBaseline() {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
-
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("5").load().migrate();
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password));
+        UUID attemptId = UUID.randomUUID();
+        jdbc.update("INSERT INTO attempts (attempt_id, user_id, status) VALUES (?, ?, 'IN_PROGRESS')",
+                attemptId, UUID.randomUUID());
+
+        Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
+        assertThat(jdbc.queryForMap("""
+                SELECT status, current_position, elapsed_seconds, progress_revision, progress_updated_at
+                FROM attempts WHERE attempt_id = ?
+                """, attemptId))
+                .containsEntry("status", "IN_PROGRESS")
+                .containsEntry("current_position", null)
+                .containsEntry("elapsed_seconds", null)
+                .containsEntry("progress_revision", null)
+                .containsEntry("progress_updated_at", null);
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 

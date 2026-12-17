@@ -35,6 +35,29 @@ class AttemptControllerContractTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AttemptController(application, mock(QuizClient.class))).build();
 
     @Test
+    void progressRouteRequiresAuthAndReturnsOnlyProgressFields() throws Exception {
+        UUID id = UUID.randomUUID();
+        String path = "/ms/v1/attempts/{id}/progress";
+        String body = """
+                {"currentPosition": 3, "elapsedSeconds": 25, "clientRevision": 7}
+                """;
+        when(application.saveProgress(null, id, 3, 25, 7))
+                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(application.saveProgress("Bearer token", id, 3, 25, 7))
+                .thenReturn(new AttemptView.Progress(3, 25, 7));
+
+        mvc.perform(put(path, id).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(path, id).header("Authorization", "Bearer token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        var response = mvc.perform(put(path, id).header("Authorization", "Bearer token")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals(json.readTree(body), json.readTree(response.getContentAsString()));
+    }
+
+    @Test
     void attemptMediaRequiresAuthentication() throws Exception {
         when(application.mediaFile(isNull(),
                 any(), any(),

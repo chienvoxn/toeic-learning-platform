@@ -85,6 +85,34 @@ class AttemptMediaDatabaseIT {
     }
 
     @Test
+    void persistsOwnerProgressAndRejectsWritesAfterGrading() throws Exception {
+        String media = startAudio();
+        UUID id = UUID.fromString(media.split("/")[4]);
+        String body = """
+                {"currentPosition":1,"elapsedSeconds":0,"clientRevision":1}
+                """;
+        String progress = BASE + "/" + id + "/progress";
+        mvc.perform(put(progress).header("Authorization", bearer())
+                        .contentType("application/json").content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(progress).header("Authorization", owner)
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientRevision").value(1));
+        var attempt = getAttempt(id);
+        assertThat(attempt.at("/progress")).isEqualTo(JSON.readTree(body));
+        assertThat(attempt.at("/questions/0/correctChoice").isNull()).isTrue();
+        assertThat(attempt.at("/resumable").asBoolean()).isTrue();
+
+        mvc.perform(post(BASE + "/" + id + "/submit").header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("GRADED"));
+        mvc.perform(put(progress).header("Authorization", owner)
+                        .contentType("application/json").content(body))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void ownerGetsFullPartialUnsatisfiableAndHeadResponsesWithPrivateHeaders() throws Exception {
         String media = startAudio();
         var full = mvc.perform(get(media).header("Authorization", owner))

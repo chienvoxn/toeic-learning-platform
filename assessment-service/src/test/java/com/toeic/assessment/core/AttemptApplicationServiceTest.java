@@ -5,6 +5,8 @@ import com.toeic.assessment.adapters.security.IdentityClient;
 import com.toeic.assessment.adapters.security.TokenService;
 import com.toeic.assessment.data.jdbc.DailyAttemptQuota;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,68 @@ class AttemptApplicationServiceTest {
 
     private static void assertStatus(HttpStatus expected, ResponseStatusException exception) {
         assertEquals(expected.value(), exception.getStatusCode().value());
+    }
+
+    private Attempt progressAttempt() {
+        var attempt = new Attempt(quizId, userId);
+        attempt.createdAt = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(5);
+        when(identity.requireUser(BEARER)).thenReturn(userId);
+        when(attempts.lockOwn(attempt.attemptId, userId)).thenReturn(Optional.of(attempt));
+        return attempt;
+    }
+
+    @Test
+    void progressReadAndWriteRequireOwnership() {
+        UUID attemptId = UUID.randomUUID();
+        when(identity.requireUser(BEARER)).thenReturn(userId);
+        when(attempts.findById(attemptId)).thenReturn(Optional.of(new Attempt(quizId, UUID.randomUUID())));
+        assertStatus(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> service.get(BEARER, attemptId)));
+        assertStatus(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> service.saveProgress(BEARER, attemptId, 1, 10, 1)));
+        verifyNoInteractions(questions, outbox, dailyQuota);
+    }
+
+    @Test
+    void gradedAndExpiredAttemptsRejectProgress() {
+        var attempt = progressAttempt();
+        attempt.status = AttemptStatus.GRADED;
+        assertStatus(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.saveProgress(BEARER, attempt.attemptId, 1, 10, 1)));
+        attempt.status = AttemptStatus.IN_PROGRESS;
+        attempt.createdAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(8);
+        assertStatus(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.saveProgress(BEARER, attempt.attemptId, 1, 10, 1)));
+        verify(attempts, never()).save(any());
+    }
+
+    @Test
+    void validatesElapsedAndSnapshotPosition() {
+        var attempt = progressAttempt();
+        for (int elapsed : new int[] {-1, 401, 86401}) {
+            assertStatus(HttpStatus.UNPROCESSABLE_CONTENT, assertThrows(ResponseStatusException.class,
+                    () -> service.saveProgress(BEARER, attempt.attemptId, 1, elapsed, 1)));
+        }
+        assertStatus(HttpStatus.UNPROCESSABLE_CONTENT, assertThrows(ResponseStatusException.class,
+                () -> service.saveProgress(BEARER, attempt.attemptId, 999, 10, 1)));
+        verify(attempts, never()).save(any());
+    }
+
+    @Test
+    void progressPersistsLatestRevisionAndReturnsItForRetriesAndStaleWrites() {
+        var attempt = progressAttempt();
+        var question = new AttemptQuestion(attempt.attemptId, UUID.randomUUID(), 1,
+                "Prompt", "A", "B", "C", "D", "A", "Explanation");
+        when(questions.findByAttemptId(attempt.attemptId)).thenReturn(List.of(question));
+        when(attempts.findById(attempt.attemptId)).thenReturn(Optional.of(attempt));
+        var saved = service.saveProgress(BEARER, attempt.attemptId, 1, 10, 2);
+
+        assertEquals(new AttemptView.Progress(1, 10, 2), saved);
+        assertEquals(saved, service.saveProgress(BEARER, attempt.attemptId, 1, 10, 2));
+        assertEquals(saved, service.saveProgress(BEARER, attempt.attemptId, 1, 8, 1));
+        assertEquals(saved, service.get(BEARER, attempt.attemptId).progress());
+        verify(attempts).save(attempt);
+        verifyNoInteractions(outbox, dailyQuota);
     }
 
     @Test

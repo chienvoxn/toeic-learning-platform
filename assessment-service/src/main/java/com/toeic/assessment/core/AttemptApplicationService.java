@@ -4,10 +4,14 @@ import com.toeic.assessment.adapters.http.QuizClient;
 import com.toeic.assessment.adapters.security.IdentityClient;
 import com.toeic.assessment.data.jdbc.DailyAttemptQuota;
 
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +19,19 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AttemptApplicationService {
+    private static final int MAX_PROGRESS_SECONDS = 24 * 60 * 60;
+    private static final int PROGRESS_CLOCK_TOLERANCE_SECONDS = 2;
+    private static final long MAX_CLIENT_REVISION = 9_007_199_254_740_991L;
+
     private final AttemptStore attempts;
     private final AttemptQuestionStore questions;
     private final OutboxStore outbox;
     private final IdentityClient identity;
     private final QuizClient quizzes;
     private final DailyAttemptQuota dailyQuota;
+
+    @Value("${assessment.progress.expiry-days:7}")
+    private long progressExpiryDays = 7;
 
     AttemptApplicationService(
             AttemptStore attempts,
@@ -76,7 +87,9 @@ public class AttemptApplicationService {
                 attemptQuestions.size(),
                 attempt.correctCount,
                 attempt.createdAt,
-                attemptQuestions
+                attemptQuestions,
+                attempt.progress(),
+                attempt.canResume(OffsetDateTime.now(ZoneOffset.UTC), progressExpiryDays)
         );
     }
 
@@ -165,6 +178,39 @@ public class AttemptApplicationService {
     @Transactional(readOnly = true)
     public AttemptView get(String bearer, UUID attemptId) {
         return view(own(identity.requireUser(bearer), attemptId));
+    }
+
+    @Transactional
+    public AttemptView.Progress saveProgress(String bearer, UUID attemptId, int position, int elapsed, long revision) {
+        UUID userId = identity.requireUser(bearer);
+        Attempt attempt = attempts.lockOwn(attemptId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (!attempt.canResume(now, progressExpiryDays)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Attempt cannot be resumed");
+        }
+
+        if (position < 1 || elapsed < 0 || elapsed > MAX_PROGRESS_SECONDS
+                || revision <= 0 || revision > MAX_CLIENT_REVISION) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid attempt progress");
+        }
+        AttemptView.Progress current = attempt.progress();
+        if (current != null && revision <= current.clientRevision()) {
+            return current;
+        }
+
+        int previousElapsed = current == null ? 0 : current.elapsedSeconds();
+        long attemptAge = Math.max(0, Duration.between(attempt.createdAt, now).toSeconds());
+        long availableSeconds = Math.max(0, Duration.between(attempt.lastProgressAt(), now).toSeconds());
+        if (elapsed < previousElapsed || elapsed > attemptAge + PROGRESS_CLOCK_TOLERANCE_SECONDS
+                || elapsed - previousElapsed > availableSeconds + PROGRESS_CLOCK_TOLERANCE_SECONDS
+                || questions.findByAttemptId(attemptId).stream().noneMatch(q -> q.position != null && q.position == position)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid attempt progress");
+        }
+
+        attempt.saveProgress(position, elapsed, revision, now);
+        attempts.save(attempt);
+        return attempt.progress();
     }
 
     @Transactional
