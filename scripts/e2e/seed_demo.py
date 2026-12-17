@@ -321,33 +321,44 @@ class Seed:
                     "expectedVersion": card["version"] or 0, "rating": "AGAIN" if index < 2 else "GOOD",
                 })
 
-    def listening(self):
+    def listening_upload(self, receipt, title, asset, teacher):
+        upload = None
+        if receipt.is_file():
+            media_id = UUID(receipt.read_text(encoding="utf-8").strip())
+            try:
+                upload = self.api.get(f"{MEDIA}/{media_id}", teacher)
+            except ApiError as error:
+                if error.status not in (404, 410):
+                    raise
+        if upload and upload["status"] == "READY":
+            return upload["mediaId"]
+        clip = (ASSETS / asset).read_bytes()
+        if not upload or upload["status"] != "RESERVED":
+            upload = self.api.post(MEDIA + "/uploads", teacher, {
+                "fileName": title.replace(" ", "-") + ".mp4", "contentType": "video/mp4",
+                "sizeBytes": len(clip),
+            })
+            safe_write(receipt, upload["mediaId"] + "\n")
+        media_id = upload["mediaId"]
+        self.api.call("PUT", f"{MEDIA}/uploads/{media_id}/content", token=teacher,
+                      binary=(clip, "application/octet-stream"))
+        return media_id
+
+    def listening(self, directory):
         teacher = self.tokens["teacher-a"]
         active = self.tokens["active"]
         owned = list(self.api.pages(LESSONS + "/mine?scope=CATALOG", teacher))
         fixtures = (
-            ("Demo Listening Meeting", "Agenda. Minutes. Quorum."),
-            ("Demo Listening HR", "Applicant. Orientation. Payroll."),
-            ("Demo Listening Lookup", "Agenda. Applicant. Xenolith. Axolotl."),
+            ("Demo Listening Meeting", "Agenda. Minutes. Quorum.", "demo-listening-video.mp4"),
+            ("Demo Listening HR", "Applicant. Orientation. Payroll.", "demo-listening-video.mp4"),
+            ("Demo Listening Lookup", "Agenda. Applicant. Xenolith. Axolotl.", "demo-listening-video.mp4"),
+            ("Demo Listening Audio", "Agenda. Applicant.", "demo-listening-audio.mp4"),
         )
-        for title, transcript in fixtures:
+        for title, transcript, asset in fixtures:
             lesson = one(owned, title)
             if lesson is None:
-                clip = (ASSETS / "demo-listening-video.mp4").read_bytes()
-                file_name = title.replace(" ", "-") + ".mp4"
-                media = self.api.get(MEDIA + "/mine", teacher)
-                media_items = media if isinstance(media, list) else media["items"]
-                upload = next((item for item in media_items
-                               if item.get("fileName") == file_name
-                               and item["status"] in {"READY", "RESERVED"}), None)
-                if upload is None:
-                    upload = self.api.post(MEDIA + "/uploads", teacher, {
-                        "fileName": file_name, "contentType": "video/mp4", "sizeBytes": len(clip),
-                    })
-                media_id = upload["mediaId"]
-                if upload["status"] != "READY":
-                    self.api.call("PUT", f"{MEDIA}/uploads/{media_id}/content", token=teacher,
-                                  binary=(clip, "application/octet-stream"))
+                receipt = directory / (title.lower().replace(" ", "-") + "-media.txt")
+                media_id = self.listening_upload(receipt, title, asset, teacher)
                 lesson = self.api.post(LESSONS, teacher, {
                     "scope": "CATALOG", "title": title, "description": FIXTURE, "topic": "OFFICE",
                     "level": "BEGINNER", "sourceType": "UPLOAD", "mediaId": media_id, "rightsConfirmed": True,
@@ -476,7 +487,7 @@ class Seed:
             try:
                 job = self.api.get(f"{IMPORTS}/{UUID(stored['importId'])}", teacher)
             except ApiError as error:
-                if error.status != 404:
+                if error.status not in (404, 410):
                     raise
         if not job or job["state"] in {"EXPIRED", "CANCELLED"}:
             package = ASSETS / "valid_demo_package_v5.zip"
@@ -507,7 +518,7 @@ def run(dry_run=False, account_sheet=None):
         tokens.update({name + "-id": account["userId"] for name, (account, _) in accounts.items()})
         seed = Seed(Api(), tokens)
         counts = seed.vocabulary()
-        counts.update(seed.listening())
+        counts.update(seed.listening(directory))
         counts.update(seed.quizzes())
         counts.update(seed.progress())
         counts.update(seed.import_preview(directory / "vg-demo-import.json"))

@@ -9,7 +9,8 @@ python scripts/e2e/compose.py seed-demo
 
 Lệnh cần một tài khoản Admin E2E còn hoạt động trong `%LOCALAPPDATA%\toeic-e2e\accounts.json`
 (POSIX dùng `~/.toeic-e2e/accounts.json`). Khi cần tạo media, script đọc các tệp demo có sẵn
-`demo-listening-video.mp4`, `demo-part1-audio.wav` và `demo-part1-photo.png` từ thư mục
+`demo-listening-video.mp4`, `demo-listening-audio.mp4`, `demo-part1-audio.wav` và
+`demo-part1-photo.png` từ thư mục
 `demo/assets` của dự án Orchestrator. Đặt `TOEIC_DEMO_ASSETS` trỏ tới thư mục chứa các tệp
 nếu dùng đường dẫn khác. Seed dùng `valid_demo_package_v5.zip` trong cùng thư mục khi cần
 chuẩn bị bản xem trước cho Teacher A.
@@ -35,7 +36,7 @@ tuyệt đối ngoài checkout. Giữ tệp này riêng tư.
 | Teacher và vòng đời | Demo Teacher Office, Demo Teacher Travel, Demo Teacher Private, Demo Teacher Archive, Demo Teacher Trash |
 | Kiểm duyệt | Demo Moderation Removed và Demo Moderation Restored, có audit gỡ và khôi phục tương ứng |
 | Learner đang học | Demo Learner Copy có nguồn Demo Meeting, Demo Learner Notebook, ba thẻ trong Từ đã lưu |
-| Listening | Demo Listening Meeting, Demo Listening HR, Demo Listening Lookup, mỗi bài có transcript và hai câu hỏi |
+| Listening | Demo Listening Meeting, Demo Listening HR, Demo Listening Lookup và Demo Listening Audio, mỗi bài có transcript và hai câu hỏi |
 | Tra từ | `agenda`, `applicant` có trong kho. `xenolith`, `axolotl` dùng để mở trạng thái chưa có trong kho |
 | Quiz | Part 1 có ảnh, Part 2 có audio, kết quả Part 1 trong lịch sử của Learner Active |
 | CSV bộ từ | `scripts/e2e/demo-data/vocabulary-valid.csv` và `vocabulary-invalid.csv` |
@@ -60,8 +61,9 @@ tuyệt đối ngoài checkout. Giữ tệp này riêng tư.
 2. Mở Demo Meeting, học một thẻ và chọn **Tốt**. Chờ XP và streak cập nhật.
 3. Mở Demo Listening Lookup. Chạm `agenda` rồi lưu thẻ. Chạm `xenolith` để xem thông báo
    chưa có trong kho. Vào Từ đã lưu để xem thẻ vừa lưu.
-4. Mở Demo Listening Meeting, chọn A cho hai câu hỏi và nộp. Bài nghe đạt yêu cầu lần đầu
-   cộng 30 XP. Đăng nhập Learner Active để xem cấp 2 và huy hiệu đã có.
+4. Mở Demo Listening Audio để nghe clip audio-only trong trình phát. Mở Demo Listening
+   Meeting, chọn A cho hai câu hỏi và nộp. Bài nghe đạt yêu cầu lần đầu cộng 30 XP.
+   Đăng nhập Learner Active để xem cấp 2 và huy hiệu đã có.
 
 ## Lặp lại demo và giới hạn dữ liệu
 
@@ -70,8 +72,7 @@ tuyệt đối ngoài checkout. Giữ tệp này riêng tư.
 - Trạng thái thùng rác tuân theo cửa sổ khôi phục 30 ngày. Dùng một bộ thử riêng cho thao tác
   thay đổi trạng thái trong buổi demo nếu cần giữ bộ minh họa cho lượt sau.
 - Sau lần seed đầu, đợi khoảng 10 phút để thẻ đã được đánh giá **Again** đến hạn theo lịch SRS.
-- Ba bài Listening dùng chung clip MP4 và transcript mẫu để thao tác tra từ. Transcript mẫu
-  phục vụ tương tác giao diện. Phần audio riêng dùng quiz Part 2 vì API tải lên của Listening
-  Studio chỉ nhận MP4.
+- Ba bài Listening dùng chung clip video MP4. Demo Listening Audio dùng AAC trong container
+  MP4, chuyển mã từ WAV demo. Transcript mẫu phục vụ thao tác tra từ và phần bài tập.
 - Bản xem trước gói nhập tuân theo thời hạn của dịch vụ. Seed lưu ID cục bộ và tạo bản xem
   trước mới khi job cũ hết hạn. Seed giữ lại kết quả nếu Teacher đã commit gói.

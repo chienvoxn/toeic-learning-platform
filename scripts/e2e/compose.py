@@ -715,9 +715,12 @@ def run(args, stack):
                         "Fixture accounts are missing or duplicated.")
                 for account in accounts:
                     session = auth("login", {key: account[key] for key in ("email", "password")})
-                    require(session["user"]["userId"] == account["userId"] and
-                            session["user"]["role"] == account["role"] and session["accessToken"],
-                            "Fixture login identity or role mismatch.")
+                    require(session["user"]["userId"] == account["userId"] and session["accessToken"],
+                            "Fixture login identity mismatch.")
+                    if session["user"]["role"] != account["role"]:
+                        from seed_demo import Api
+                        access = Api().get("/ms/v1/identity/rbac/me", session["accessToken"])
+                        require(account["role"] in access["roles"], "Fixture login role mismatch.")
                 print(f"Verified {len(accounts)} fixture logins.")
 
 

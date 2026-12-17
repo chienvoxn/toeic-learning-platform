@@ -69,3 +69,15 @@ class DemoSeedTests(unittest.TestCase):
             self.assertEqual(seed.import_preview(receipt)["exam package previews ready"], 1)
         api.call.assert_not_called()
         self.assertTrue(api.get.call_args.args[0].endswith(f"{job_id}/preview"))
+
+    def test_ready_upload_resumes_without_reading_media_again(self):
+        api = Mock()
+        media_id = "00000000-0000-4000-8000-000000000002"
+        api.get.return_value = {"mediaId": media_id, "status": "READY"}
+        seed = seed_demo.Seed(api, {})
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = seed_demo.Path(directory) / "media.txt"
+            receipt.write_text(media_id + "\n", encoding="utf-8")
+            self.assertEqual(seed.listening_upload(receipt, "Demo Test", "unavailable.mp4", "token"), media_id)
+        api.post.assert_not_called()
+        api.call.assert_not_called()
