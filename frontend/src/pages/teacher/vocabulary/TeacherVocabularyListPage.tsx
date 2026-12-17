@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -118,9 +118,12 @@ export function TeacherVocabularyListPage() {
   };
 
   const queryError = decksQuery.error ? formatVocabularyError(decksQuery.error) : null;
-  if (queryError?.isUnauthorized) {
-    navigate('/login');
-  }
+
+  useEffect(() => {
+    if (queryError?.isUnauthorized) {
+      navigate('/login');
+    }
+  }, [queryError?.isUnauthorized, navigate]);
 
   const decks = decksQuery.data ?? [];
 
