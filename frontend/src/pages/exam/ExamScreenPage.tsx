@@ -9,7 +9,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { formatPartName } from '@/lib/utils';
-import { AttemptView } from '@/types/attempt';
+import { AttemptView, ExamProgress } from '@/types/attempt';
 import { QuizDetail } from '@/types/quiz';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useExamLayoutContext } from '@/layouts/ExamLayout';
@@ -18,6 +18,7 @@ import { QuestionPalette } from '@/features/exam/QuestionPalette';
 import { SubmitConfirmDialog } from '@/features/exam/SubmitConfirmDialog';
 import { AutosaveIndicator } from '@/features/exam/AutosaveIndicator';
 import { useExamAutosave, isValidQuestionChoice } from '@/features/exam/useExamAutosave';
+import { getResumeProgress, useExamProgress } from '@/features/exam/useExamProgress';
 import { useExamTimer } from '@/features/exam/useExamTimer';
 import { useExamKeyboardShortcuts } from '@/features/exam/useExamKeyboardShortcuts';
 import { Card } from '@/components/atoms/Card';
@@ -97,6 +98,8 @@ export function ExamScreenPage() {
   const layoutContext = useExamLayoutContext();
   const hasDataRouter = Boolean(useContext(UNSAFE_DataRouterStateContext));
 
+  const [restoredProgress, setRestoredProgress] = useState<ExamProgress | null>(null);
+  const [progressReady, setProgressReady] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
@@ -107,6 +110,7 @@ export function ExamScreenPage() {
   const [statusAlertMessage, setStatusAlertMessage] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
+  const stopProgressRef = useRef<() => void>(() => {});
   const hydratedAttemptIdRef = useRef<string | null>(null);
   const isSubmittingRef = useRef(false);
   const isBackendGradedLockedRef = useRef(false);
@@ -127,6 +131,7 @@ export function ExamScreenPage() {
   const {
     data: attempt,
     isLoading: isAttemptLoading,
+    isFetchedAfterMount,
     isError: isAttemptError,
     error: attemptError,
     refetch: refetchAttempt,
@@ -167,6 +172,8 @@ export function ExamScreenPage() {
     isExitBypassRef.current = false;
     verifyPromiseRef.current = null;
     setCurrentIndex(0);
+    setRestoredProgress(null);
+    setProgressReady(false);
     setSelectedAnswers({});
     setBookmarks(new Set());
     setIsConfirmOpen(false);
@@ -218,6 +225,7 @@ export function ExamScreenPage() {
           }
 
           if (fresh.status === 'GRADED') {
+            stopProgressRef.current();
             stopAutosaveForGraded();
             isBackendGradedLockedRef.current = true;
             setIsBackendGradedLocked(true);
@@ -270,17 +278,32 @@ export function ExamScreenPage() {
 
   // 4. Setup Practice Timer (EX-03 + L1 isTimeUp)
   const {
+    elapsedSeconds,
     formattedRemaining,
     isWarning: isTimerWarning,
     isTimeUp,
-  } = useExamTimer(totalQuestions, undefined, attempt?.id);
+  } = useExamTimer(totalQuestions, undefined, attempt?.id, restoredProgress?.elapsedSeconds);
+
+  const { flush: saveProgress, stop: stopProgress, status: progressStatus } = useExamProgress(
+    progressReady && hydratedAttemptIdRef.current === attemptId && attempt?.id === attemptId &&
+      attempt?.status === 'IN_PROGRESS' &&
+      attempt.resumable !== false && !isBackendGradedLocked ? attemptId : undefined,
+    questions[currentIndex]?.position,
+    elapsedSeconds,
+    restoredProgress,
+    attempt?.progress ?? null,
+    attempt?.status === 'GRADED' ? attempt.id : undefined,
+  );
+
+  stopProgressRef.current = stopProgress;
 
   // 5. Initial hydration & GRADED redirect (EX-01 + M1)
   useEffect(() => {
-    if (!attempt || !attemptId || attempt.id !== attemptId) return;
+    if (!attempt || !attemptId || attempt.id !== attemptId || !isFetchedAfterMount) return;
     if (isBackendGradedLockedRef.current) return;
 
     if (attempt.status === 'GRADED') {
+      stopProgress();
       stopAutosaveForGraded();
       isBackendGradedLockedRef.current = true;
       setIsBackendGradedLocked(true);
@@ -289,8 +312,16 @@ export function ExamScreenPage() {
       return;
     }
 
+    if (attempt.resumable === false) return;
     if (hydratedAttemptIdRef.current !== attempt.id) {
       hydratedAttemptIdRef.current = attempt.id;
+      const progress = getResumeProgress(attempt);
+      if (progress) {
+        const index = attempt.questions.findIndex((question) => question.position === progress.currentPosition);
+        setCurrentIndex(Math.max(0, index));
+      }
+      setRestoredProgress(progress);
+      setProgressReady(true);
       const restored: Record<string, 'A' | 'B' | 'C' | 'D'> = {};
       attempt.questions.forEach((q) => {
         if (isValidQuestionChoice(q, q.selectedChoice)) {
@@ -299,13 +330,13 @@ export function ExamScreenPage() {
       });
       setSelectedAnswers(restored);
     }
-  }, [attempt, attemptId, navigate, stopAutosaveForGraded]);
+  }, [attempt, attemptId, isFetchedAfterMount, navigate, stopAutosaveForGraded, stopProgress]);
 
   const hasUnsyncedChanges =
     hasPendingChanges || autosaveStatus === 'saving' || autosaveStatus === 'error';
 
   const isAttemptInProgress =
-    attempt?.status === 'IN_PROGRESS' && !isBackendGradedLocked;
+    attempt?.status === 'IN_PROGRESS' && attempt.resumable !== false && !isBackendGradedLocked;
 
   // Sync guard state & bypass callback to ExamLayout header exit button (EX-07 + L1)
   const setSessionGuard = layoutContext?.setSessionGuard;
@@ -324,6 +355,7 @@ export function ExamScreenPage() {
   useEffect(() => {
     if (!registerBeforeExit) return;
     registerBeforeExit(() => {
+      void saveProgress(true);
       isExitBypassRef.current = true;
       window.setTimeout(() => {
         if (isMountedRef.current) {
@@ -339,7 +371,7 @@ export function ExamScreenPage() {
         isSubmitting: false,
       });
     };
-  }, [registerBeforeExit, setSessionGuard]);
+  }, [registerBeforeExit, saveProgress, setSessionGuard]);
 
   // Browser close / refresh warning when unsynced answers exist (EX-07)
   useEffect(() => {
@@ -386,7 +418,19 @@ export function ExamScreenPage() {
       ) {
         return;
       }
-      const currentQuestion = questions[currentIndex];
+      if (attempt.resumable === false) {
+    return (
+      <EmptyState
+        icon={Clock}
+        title="Lượt làm bài đã hết hạn tiếp tục"
+        description="Bạn có thể mở một lượt làm bài mới từ thư viện đề."
+        actionText="Về lịch sử luyện thi"
+        onAction={() => navigate('/learner/history')}
+      />
+    );
+  }
+
+  const currentQuestion = questions[currentIndex];
       if (!isValidQuestionChoice(currentQuestion, choice)) {
         return;
       }
@@ -531,6 +575,7 @@ export function ExamScreenPage() {
       }
 
       // 4. Invalidate attempt & dashboard caches
+      stopProgress();
       stopAutosaveForGraded();
       isBackendGradedLockedRef.current = true;
       setIsBackendGradedLocked(true);
@@ -570,7 +615,7 @@ export function ExamScreenPage() {
   };
 
   // Loading State
-  if (isAttemptLoading) {
+  if (isAttemptLoading || (attempt && !isFetchedAfterMount)) {
     return (
       <div className="space-y-5 py-4">
         <SkeletonLoader className="h-20 w-full rounded-lg" />
@@ -735,6 +780,20 @@ export function ExamScreenPage() {
           </div>
         )}
       </Card>
+
+      {restoredProgress && (
+        <p role="status" className="text-sm text-ink-muted">
+          Đã khôi phục bài làm: câu {restoredProgress.currentPosition}, đã làm{' '}
+          {String(Math.floor(restoredProgress.elapsedSeconds / 60)).padStart(2, '0')}:
+          {String(restoredProgress.elapsedSeconds % 60).padStart(2, '0')}
+        </p>
+      )}
+      {progressStatus === 'offline' && (
+        <Alert type="warning">Tiến độ đang chờ đồng bộ trên thiết bị này.</Alert>
+      )}
+      {progressStatus === 'conflict' && (
+        <Alert type="warning">Hãy mở lại bài để tải tiến độ mới nhất từ máy chủ.</Alert>
+      )}
 
       {statusAlertMessage && (
         <Alert type="warning" title="Trạng thái đồng bộ lượt thi">

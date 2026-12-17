@@ -281,26 +281,30 @@ export function ExamHistoryPage() {
 
                   {/* Column 4: Action CTA */}
                   <div className="md:col-span-2 flex justify-end w-full">
-                    <Link
-                      to={isGraded ? `/learner/results/${attempt.id}` : `/exam/${attempt.id}`}
-                      className="w-full md:w-auto"
-                    >
-                      <Button
-                        variant={isGraded ? 'outline' : 'primary'}
-                        size="sm"
-                        className="w-full md:w-auto gap-1.5"
+                    {isGraded || attempt.resumable !== false ? (
+                      <Link
+                        to={isGraded ? `/learner/results/${attempt.id}` : `/exam/${attempt.id}`}
+                        className="w-full md:w-auto"
                       >
-                        {isGraded ? (
-                          <>
-                            <FileCheck className="h-3.5 w-3.5" /> Xem kết quả
-                          </>
-                        ) : (
-                          <>
-                            Làm tiếp <ArrowRight className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </Button>
-                    </Link>
+                        <Button
+                          variant={isGraded ? 'outline' : 'primary'}
+                          size="sm"
+                          className="w-full md:w-auto gap-1.5"
+                        >
+                          {isGraded ? (
+                            <>
+                              <FileCheck className="h-3.5 w-3.5" /> Xem kết quả
+                            </>
+                          ) : (
+                            <>
+                              Tiếp tục làm <ArrowRight className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </Button>
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-ink-muted">Hết hạn tiếp tục</span>
+                    )}
                   </div>
                 </div>
               );

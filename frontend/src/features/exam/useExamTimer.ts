@@ -19,7 +19,8 @@ const computeInitialSeconds = (totalQuestions: number, countdownMinutes?: number
 export function useExamTimer(
   totalQuestions: number,
   countdownMinutes?: number,
-  sessionKey?: string
+  sessionKey?: string,
+  restoredElapsed?: number
 ) {
   const initialSeconds = computeInitialSeconds(totalQuestions, countdownMinutes);
 
@@ -65,7 +66,8 @@ export function useExamTimer(
     }
 
     intervalRef.current = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
+      if (document.visibilityState === "hidden") return;
+      setElapsedSeconds((prev) => Math.min(86400, prev + 1));
       setSecondsRemaining((prev) => Math.max(0, prev - 1));
     }, 1000);
 
@@ -73,6 +75,13 @@ export function useExamTimer(
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, [isRunning, totalQuestions, countdownMinutes]);
+
+  useEffect(() => {
+    if (restoredElapsed !== undefined) {
+      setElapsedSeconds(restoredElapsed);
+      setSecondsRemaining(Math.max(0, initialSeconds - restoredElapsed));
+    }
+  }, [sessionKey, initialSeconds, restoredElapsed]);
 
   const formatTime = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
