@@ -39,3 +39,4 @@ export {
   type SubtitleMode,
   type SubtitleToggleProps,
 } from './SubtitleToggle';
+export * from './WordLookupSheetBody';
