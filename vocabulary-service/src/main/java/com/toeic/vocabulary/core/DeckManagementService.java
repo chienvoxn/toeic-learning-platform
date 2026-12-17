@@ -53,6 +53,35 @@ public class DeckManagementService {
         return vocabulary.deckDetail(actor.userId(), deck);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public DeckDetailView copy(Actor actor, UUID sourceId, String titleOverride) {
+        Instant now = clock.instant();
+        Deck source = decks.findById(sourceId)
+                .orElseThrow(() -> new DeckNotFoundException("Deck not found: " + sourceId));
+        access.check(new DeckAccessPolicy.Access(actor, now, false), source, Action.COPY);
+        if (titleOverride != null && !titleOverride.isBlank()) {
+            text(titleOverride, 160, true);
+        }
+        checkQuota(actor);
+        List<Flashcard> sourceCards = cards.findByDeckIdOrderByPosition(sourceId);
+        if (sourceCards.size() > 1000) {
+            throw new DeckOperationException(409, "QUOTA_EXCEEDED", "Deck card quota exceeded",
+                    Map.of("limit", 1000, "current", sourceCards.size()));
+        }
+        int totalOwnedCards = cards.countActiveByOwnerId(actor.userId());
+        if (totalOwnedCards + sourceCards.size() > 10000) {
+            throw new DeckOperationException(409, "QUOTA_EXCEEDED", "Total card quota exceeded",
+                    Map.of("limit", 10000, "current", totalOwnedCards));
+        }
+        Deck copy = Deck.copyFrom(actor.userId(), source, titleOverride, now);
+        decks.create(copy);
+        int pos = 1;
+        for (Flashcard srcCard : sourceCards) {
+            cards.save(Flashcard.copyFrom(copy.getDeckId(), pos++, srcCard, now));
+        }
+        return vocabulary.deckDetail(actor.userId(), copy);
+    }
+
     @Transactional(readOnly = true)
     public List<DeckSummaryView> mine(Actor actor, DeckStatus status) {
         if (status == REMOVED) throw bad("VALIDATION_ERROR", "Invalid mine status");

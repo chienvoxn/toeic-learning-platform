@@ -81,6 +81,14 @@ public class Flashcard {
                 vietnameseMeaning, exampleSentenceEn, exampleSentenceVi, toeicTip, now);
     }
 
+    public static Flashcard copyFrom(UUID targetDeckId, int position, Flashcard source, Instant now) {
+        Flashcard copy = new Flashcard(UUID.randomUUID(), targetDeckId, position, source.englishWord, source.ipa,
+                source.partOfSpeech, source.vietnameseMeaning, source.exampleSentenceEn,
+                source.exampleSentenceVi, source.toeicTip, now);
+        copy.copiedFromCardId = source.cardId;
+        return copy;
+    }
+
     public void update(String englishWord, String ipa, String partOfSpeech, String vietnameseMeaning,
                        String exampleSentenceEn, String exampleSentenceVi, String toeicTip,
                        Integer position, Instant now) {
