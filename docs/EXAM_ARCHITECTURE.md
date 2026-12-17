@@ -384,6 +384,28 @@ The [E2E override](../docker-compose.e2e.yml) adjusts Gateway and Content. As of
 
 See [ADR-001 to ADR-013](ADR_MVP.md) for the original decisions and extensions covering Vocabulary, source approval, Expo and Chatbot.
 
+### Structured exam revisions and immutable snapshots
+
+Content owns the exam set, its revisions and the seven-Part blueprint. Flyway
+V14 adds the structured tables in the Content database. The public catalog
+reads the active publication and exposes metadata and plan requirements.
+Assessment uses the [structured exam contract](EXAM_STRUCTURED_CONTRACT.md)
+to fetch the ordered snapshot and persist the structure, media references and
+answer key when starting an attempt.
+
+**Decision.** Import validates and stages a complete revision. Upload validates
+each declared asset against its checksum and the shared media validators.
+Publish checks readiness and atomically swaps the active revision under a
+lock on the exam set. To edit a published exam, import a higher revision.
+Archive removes the active publication and retains previously published
+assets for existing attempts.
+
+**Consequences.** Revision-specific media IDs remain stable when the catalog
+changes. Media bytes are stored with the asset in PostgreSQL so readiness and
+storage commit together. Database capacity needs to account for retained
+audio and images. Nginx blocks the internal prefix, and Content checks the
+service key before serving snapshots and media.
+
 ## 10. arc42 — Quality requirements
 
 Use the [six-field QA-01 to QA-04 definitions](#quality-attribute-scenarios) and [ADD traceability](#add-traceability) to compare targets with the archived results. The [report template](REPORT_TEMPLATE.md) groups the measured evidence and the KTHDV diagrams.
