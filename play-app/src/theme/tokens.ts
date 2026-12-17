@@ -14,6 +14,8 @@ export const colors = {
   media: '#0F172A',
   inkPrimary: '#1E293B',
   inkSecondary: '#64748B',
+  dottedUnderline: '#94A3B8',
+  backdrop: 'rgba(15, 23, 42, 0.45)',
   borderNeutral: '#E2E8F0',
   borderLipNeutral: '#CBD5E1',
 
