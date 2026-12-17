@@ -98,7 +98,7 @@ public class DeckCsvService {
         }
 
         Instant now = clock.instant();
-        Deck deck = decks.findById(deckId)
+        Deck deck = decks.lockForUpdate(deckId)
                 .orElseThrow(() -> new DeckNotFoundException("Deck not found: " + deckId));
         access.check(new DeckAccessPolicy.Access(actor, now, false), deck, Action.IMPORT);
         if (deck.getStatus() != DeckStatus.ACTIVE || deck.getVisibility() != DeckVisibility.PRIVATE) {
@@ -163,7 +163,7 @@ public class DeckCsvService {
         }
 
         if (deck.getOwnerId() != null) {
-            locks.acquireTransactionAdvisoryLock("deck-owner:" + deck.getOwnerId());
+            locks.acquireTransactionAdvisoryLock("card-owner:" + deck.getOwnerId());
         }
         int currentDeckCards = cards.countByDeckId(deckId);
         if (currentDeckCards + parsed.size() > 1000) {

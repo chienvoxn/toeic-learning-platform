@@ -68,6 +68,7 @@ public class DeckManagementService {
             throw new DeckOperationException(409, "QUOTA_EXCEEDED", "Deck card quota exceeded",
                     Map.of("limit", 1000, "current", sourceCards.size()));
         }
+        locks.acquireTransactionAdvisoryLock("card-owner:" + actor.userId());
         int totalOwnedCards = cards.countActiveByOwnerId(actor.userId());
         if (totalOwnedCards + sourceCards.size() > 10000) {
             throw new DeckOperationException(409, "QUOTA_EXCEEDED", "Total card quota exceeded",
