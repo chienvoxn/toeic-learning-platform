@@ -49,7 +49,7 @@ export function AdminStorageSection() {
   return (
     <section
       aria-label="Dung lượng lưu trữ toàn cục"
-      className="space-y-4 rounded-md border-2 border-border bg-surface p-6"
+      className="space-y-4 rounded-md border border-border bg-surface p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-extrabold text-foreground">

@@ -201,7 +201,7 @@ export function UploadDropzone({
 
       {(isUploading || (progressPercent > 0 && !uploadedReady && !uploadError)) && (
         <div
-          className="rounded-md border-[1.5px] border-border bg-surface p-4 space-y-2.5"
+          className="rounded-md border border-border bg-surface p-4 space-y-2.5"
           aria-live="polite"
         >
           <div className="flex items-center justify-between text-xs font-bold text-foreground">

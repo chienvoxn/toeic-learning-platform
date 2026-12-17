@@ -176,7 +176,7 @@ export function TranscriptEditor({
           onChange={(e) => setRawText(e.target.value)}
           disabled={isSaving}
           placeholder={'1\n00:00:01,000 --> 00:00:04,500\nWelcome to the TOEIC listening studio.'}
-          className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 

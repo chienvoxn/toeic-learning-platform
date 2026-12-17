@@ -191,7 +191,7 @@ export function ExamHistoryPage() {
         />
       ) : (
         /* Responsive Editorial Practice Ledger */
-        <div className="border-2 border-border rounded-lg bg-surface shadow-brutal-sm overflow-hidden">
+        <div className="border border-border rounded-lg bg-surface shadow-brutal-sm overflow-hidden">
           {/* Desktop Column Header */}
           <div className="hidden md:grid md:grid-cols-12 gap-4 bg-muted border-b-2 border-border px-6 py-3 text-xs font-bold uppercase tracking-wider text-ink-muted">
             <div className="col-span-5">Đề thi &amp; phân loại</div>

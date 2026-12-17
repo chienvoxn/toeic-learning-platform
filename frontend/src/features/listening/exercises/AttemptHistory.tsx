@@ -41,11 +41,11 @@ export function AttemptHistory({ userId }: { userId: string }) {
             value={lessonFilter}
             onChange={(e) => setLessonFilter(e.target.value)}
             placeholder="Lọc theo mã bài (UUID)..."
-            className="rounded-md border-2 border-border bg-white px-3 py-1.5 text-sm"
+            className="rounded-md border border-border bg-white px-3 py-1.5 text-sm"
           />
           <button
             type="submit"
-            className="rounded-md border-2 border-border bg-white px-3 py-1.5 text-sm font-semibold hover:bg-slate-50"
+            className="rounded-md border border-border bg-white px-3 py-1.5 text-sm font-semibold hover:bg-slate-50"
           >
             Lọc
           </button>
@@ -73,7 +73,7 @@ export function AttemptHistory({ userId }: { userId: string }) {
             {historyQuery.data.items.map((item) => (
               <li
                 key={item.attemptId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-border bg-card p-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"
               >
                 <div>
                   <p className="font-bold text-ink">{item.lessonTitle}</p>

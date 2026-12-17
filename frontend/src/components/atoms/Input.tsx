@@ -21,8 +21,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           type={type}
           className={cn(
-            'flex h-10 w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-primary-light/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted transition-colors motion-reduce:transition-none',
-            error && 'border-2 border-border bg-destructive/20 focus-visible:ring-ring',
+            'flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-primary-surface/25 disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted transition-colors motion-reduce:transition-none',
+            error && 'border border-destructive-foreground bg-destructive/40 focus-visible:ring-ring',
             className
           )}
           ref={ref}
@@ -31,7 +31,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         />
         {error && (
           <p
-            className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+            className="inline-block rounded-sm border border-destructive-foreground/20 bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground"
             role="alert"
           >
             {error}

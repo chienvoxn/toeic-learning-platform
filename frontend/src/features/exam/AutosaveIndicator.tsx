@@ -22,7 +22,7 @@ export function AutosaveIndicator({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground bg-destructive/45 px-2.5 py-1 rounded-sm border-[1.5px] border-border hover:bg-destructive/65 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground bg-destructive/45 px-2.5 py-1 rounded-sm border border-border hover:bg-destructive/65 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
           title={errorMessage || 'Đồng bộ đáp án thất bại. Nhấn để thử lại.'}
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

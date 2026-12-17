@@ -226,7 +226,7 @@ export function ExamResultDetailPage() {
 
             {/* Quantitative 4-Cell Breakdown */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-md border-[1.5px] border-border bg-primary/40 text-center min-w-[100px]">
+              <div className="p-3.5 rounded-md border border-border bg-primary/40 text-center min-w-[100px]">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Tỷ lệ đúng
                 </span>
@@ -235,7 +235,7 @@ export function ExamResultDetailPage() {
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-md border-[1.5px] border-border bg-success/45 text-center min-w-[100px]">
+              <div className="p-3.5 rounded-md border border-border bg-success/45 text-center min-w-[100px]">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Câu đúng
                 </span>
@@ -244,7 +244,7 @@ export function ExamResultDetailPage() {
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-md border-[1.5px] border-border bg-destructive/40 text-center min-w-[100px]">
+              <div className="p-3.5 rounded-md border border-border bg-destructive/40 text-center min-w-[100px]">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Câu sai
                 </span>
@@ -253,7 +253,7 @@ export function ExamResultDetailPage() {
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-md border-[1.5px] border-border bg-muted text-center min-w-[100px]">
+              <div className="p-3.5 rounded-md border border-border bg-muted text-center min-w-[100px]">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Bỏ trống
                 </span>
@@ -423,17 +423,17 @@ export function ExamResultDetailPage() {
                         if (summary.isGraded) {
                           if (isSelected && isCorrect) {
                             choiceContainerStyle =
-                              'border-2 border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-success/45 text-foreground font-bold shadow-subtle';
                           } else if (isSelected && !isCorrect) {
                             choiceContainerStyle =
-                              'border-2 border-border bg-destructive/40 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-destructive/40 text-foreground font-bold shadow-subtle';
                           } else if (!isSelected && isTargetCorrectChoice) {
                             choiceContainerStyle =
-                              'border-2 border-border bg-success/45 text-foreground font-bold shadow-subtle';
+                              'border border-border bg-success/45 text-foreground font-bold shadow-subtle';
                           }
                         } else if (isSelected) {
                           choiceContainerStyle =
-                            'border-2 border-border bg-primary/50 text-foreground font-bold shadow-subtle';
+                            'border border-border bg-primary/50 text-foreground font-bold shadow-subtle';
                         }
 
                         return (

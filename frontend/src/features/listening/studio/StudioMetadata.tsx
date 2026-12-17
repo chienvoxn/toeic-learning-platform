@@ -47,7 +47,7 @@ export function StudioMetadata({ form, isPublished }: {
         <label htmlFor="studio-description" className="block text-sm font-bold">Mô tả</label>
         <textarea id="studio-description" rows={4} aria-invalid={Boolean(errors.description)}
           aria-describedby={errors.description ? 'studio-description-error' : undefined}
-          className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           {...register('description')} />
         {errors.description && <p id="studio-description-error" role="alert" className="text-sm font-bold">{errors.description.message}</p>}
       </div>

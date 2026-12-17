@@ -6,7 +6,7 @@ import { SourceBadge } from '@/features/listening/SourceBadge';
 import { LEVEL_LABELS, TOPIC_LABELS } from '@/features/listening/format';
 import type { CatalogEntry, LessonDetail } from '@/types/listening';
 
-export const catalogActionLinkClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border-2 border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+export const catalogActionLinkClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function CatalogLessonBadges({ source, topic, level }: Pick<LessonDetail, 'source' | 'topic' | 'level'>) {
   return (

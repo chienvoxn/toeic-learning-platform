@@ -32,6 +32,7 @@ const config: Config = {
           DEFAULT: 'hsl(var(--primary))',
           hover: 'hsl(var(--primary-hover))',
           light: 'hsl(var(--primary-light))',
+          surface: 'hsl(var(--primary-surface))',
           foreground: 'hsl(var(--primary-foreground))',
         },
         secondary: {
@@ -56,7 +57,12 @@ const config: Config = {
         },
         accent: {
           DEFAULT: 'hsl(var(--accent))',
+          surface: 'hsl(var(--accent-surface))',
           foreground: 'hsl(var(--accent-foreground))',
+        },
+        info: {
+          DEFAULT: 'hsl(var(--info))',
+          foreground: 'hsl(var(--info-foreground))',
         },
         popover: {
           DEFAULT: 'hsl(var(--popover))',

@@ -10,7 +10,7 @@ export function SkeletonLoader({ className }: { className?: string }) {
 
 export function QuizCardSkeleton() {
   return (
-    <div className="rounded-lg border-[1.5px] border-border bg-surface p-6 shadow-brutal-sm space-y-4">
+    <div className="rounded-lg border border-border bg-surface p-6 shadow-brutal-sm space-y-4">
       <div className="flex justify-between items-center">
         <SkeletonLoader className="h-5 w-24 rounded-sm" />
         <SkeletonLoader className="h-5 w-16 rounded-sm" />

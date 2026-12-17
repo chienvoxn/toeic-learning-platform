@@ -85,7 +85,7 @@ function ExerciseResultContent({ userId }: { userId: string }) {
 
       {detail && detail.status === 'SUBMITTED' && (
         <section className="space-y-6">
-          <div className="rounded-lg border-2 border-border bg-card p-5 shadow-brutal-sm">
+          <div className="rounded-lg border border-border bg-card p-5 shadow-brutal-sm">
             <h2 className="text-lg font-bold text-ink">{detail.lessonTitle}</h2>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <div>
@@ -118,7 +118,7 @@ function ExerciseResultContent({ userId }: { userId: string }) {
               return (
                 <article
                   key={q.position}
-                  className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm"
+                  className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-bold text-ink">

@@ -30,8 +30,8 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             id={selectId}
             ref={ref}
             className={cn(
-              'h-10 w-full appearance-none rounded-md border-[1.5px] border-border bg-surface px-3 pr-8 py-2 text-sm font-medium text-foreground transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-primary-light/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted',
-              error && 'border-2 border-border bg-destructive/20 focus-visible:ring-ring',
+              'h-10 w-full appearance-none rounded-md border border-border bg-surface px-3 pr-8 py-2 text-sm font-medium text-foreground transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-primary-surface/25 disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted',
+              error && 'border border-destructive-foreground bg-destructive/40 focus-visible:ring-ring',
               className
             )}
             aria-invalid={Boolean(error)}

@@ -177,7 +177,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
         {/* Modal Body */}
         <div className="space-y-4 overflow-y-auto flex-1 pr-1">
           {/* Action Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-background p-3 rounded-md border-[1.5px] border-border">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-background p-3 rounded-md border border-border">
             <input
               type="file"
               ref={fileInputRef}
@@ -231,7 +231,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
               value={csvText}
               onChange={(e) => handleTextChange(e.target.value)}
               placeholder={`prompt,a,b,c,d,answer,explanation\n"Question...","A","B","C","D","A","Explanation..."`}
-              className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 font-mono text-xs text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-md border border-border bg-surface p-3 font-mono text-xs text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -277,7 +277,7 @@ export function CsvImportModal({ isOpen, onClose, onImportSuccess }: CsvImportMo
                     </Badge>
                   </div>
 
-                  <div className="max-h-52 overflow-y-auto space-y-2 border-[1.5px] border-border rounded-md p-2.5 bg-background">
+                  <div className="max-h-52 overflow-y-auto space-y-2 border border-border rounded-md p-2.5 bg-background">
                     {parseResult.questions.slice(0, 3).map((q, idx) => (
                       <div key={idx} className="p-2.5 bg-surface rounded-sm border border-border text-xs space-y-1.5">
                         <p className="font-bold text-foreground">

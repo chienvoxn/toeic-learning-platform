@@ -526,7 +526,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
       {isServiceUnavailable && (
         <div
           role="alert"
-          className="shrink-0 m-2 p-2 rounded-md border-2 border-border bg-warning/20 flex flex-wrap items-center justify-between gap-3"
+          className="shrink-0 m-2 p-2 rounded-md border border-border bg-warning/20 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -620,7 +620,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
               </div>
             ) : messages.length === 0 && !pendingText && !failedDraft ? (
               <div className="min-h-full flex flex-col items-center justify-center text-center px-2 py-6 max-w-lg mx-auto space-y-4">
-                <div className="h-12 w-12 rounded-md bg-secondary/50 border-2 border-border flex items-center justify-center">
+                <div className="h-12 w-12 rounded-md bg-secondary/50 border border-border flex items-center justify-center">
                   <Sparkles className="h-6 w-6 text-foreground" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
@@ -811,7 +811,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
                   onChange={e => setInputText(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Nhập câu hỏi TOEIC (Enter để gửi, Shift+Enter xuống dòng)…"
-                  className="w-full resize-none rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <Button

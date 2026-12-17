@@ -93,7 +93,7 @@ export function RoleAssignModal({ user, isOpen, onClose, onSuccess }: RoleAssign
         </DialogHeader>
 
         {/* User Summary Info */}
-        <div className="bg-background p-3.5 rounded-md border-[1.5px] border-border space-y-2 text-xs">
+        <div className="bg-background p-3.5 rounded-md border border-border space-y-2 text-xs">
           <div className="flex justify-between gap-2">
             <span className="text-ink-muted font-medium">Tên hiển thị:</span>
             <span className="font-extrabold text-foreground truncate">{user.displayName || '(Trống)'}</span>

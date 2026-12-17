@@ -53,7 +53,7 @@ export function AttemptErrorAlert({ error, onRetry, onRestart }: AttemptErrorAle
           <button
             type="button"
             onClick={onRestart}
-            className="rounded-md border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
+            className="rounded-md border border-border bg-primary px-3 py-1.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
           >
             Bắt đầu lại
           </button>
@@ -62,7 +62,7 @@ export function AttemptErrorAlert({ error, onRetry, onRestart }: AttemptErrorAle
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-md border-2 border-border bg-white px-3 py-1.5 text-sm font-semibold hover:bg-slate-100"
+            className="rounded-md border border-border bg-white px-3 py-1.5 text-sm font-semibold hover:bg-slate-100"
           >
             Thử lại
           </button>

@@ -246,7 +246,7 @@ function ListeningPlayerPageContent() {
           actions={
             <Link
               to="/learner/listening"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-[1.5px] border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Về thư viện
@@ -309,7 +309,7 @@ function ListeningPlayerPageContent() {
         actions={
           <Link
             to="/learner/listening"
-            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-[1.5px] border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Về thư viện
@@ -430,7 +430,7 @@ function ListeningPlayerPageContent() {
           onClear={() => setLoop({ startSec: null, endSec: null, enabled: false })}
         />
 
-        <div className="rounded-lg border-[1.5px] border-border bg-surface p-3.5 shadow-brutal-sm">
+        <div className="rounded-lg border border-border bg-surface p-3.5 shadow-brutal-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
               Tốc độ

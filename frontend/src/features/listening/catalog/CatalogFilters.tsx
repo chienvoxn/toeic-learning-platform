@@ -25,7 +25,7 @@ function FilterSelect({ label, value, options, onChange }: {
       <select
         value={value ?? ''}
         onChange={(event) => onChange(event.target.value)}
-        className="block h-10 w-full rounded-md border-[1.5px] border-border bg-surface px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="block h-10 w-full rounded-md border border-border bg-surface px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="">Tất cả</option>
         {Object.entries(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}

@@ -124,7 +124,7 @@ export function TranscriptPanel({
                 className={cn(
                   'w-full text-left rounded-md border px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isActive
-                    ? 'border-2 border-border bg-primary-light shadow-subtle'
+                    ? 'border border-border bg-primary-light shadow-subtle'
                     : 'border-border/50 bg-surface hover:bg-muted'
                 )}
               >

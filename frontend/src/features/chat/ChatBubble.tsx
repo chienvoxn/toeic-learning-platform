@@ -53,7 +53,7 @@ export function ChatBubble({ open, activeConversationId, onSelectConversation, o
           role="dialog"
           aria-labelledby={titleId}
           hidden={!open}
-          className="fixed inset-x-0 bottom-0 z-40 h-[min(90dvh,42rem)] overflow-hidden rounded-t-xl border-2 border-border bg-surface pb-[env(safe-area-inset-bottom)] sm:bottom-6 sm:left-auto sm:right-6 sm:h-[min(35rem,calc(100dvh-3rem))] sm:w-[380px] sm:rounded-lg sm:pb-0"
+          className="fixed inset-x-0 bottom-0 z-40 h-[min(90dvh,42rem)] overflow-hidden rounded-t-xl border border-border bg-surface pb-[env(safe-area-inset-bottom)] sm:bottom-6 sm:left-auto sm:right-6 sm:h-[min(35rem,calc(100dvh-3rem))] sm:w-[380px] sm:rounded-lg sm:pb-0"
         >
           <Suspense fallback={
             <div className="flex items-center justify-between p-3">

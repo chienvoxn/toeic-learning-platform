@@ -60,7 +60,7 @@ export function LandingPage() {
 
             <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-foreground tracking-tight leading-[1.22] sm:leading-[1.18] xl:leading-[1.16]">
               Luyện thi TOEIC{' '}
-              <span className="inline-block bg-primary px-3 py-1 border-2 border-border shadow-subtle my-1 align-baseline">
+              <span className="inline-block bg-primary px-3 py-1 border border-border shadow-subtle my-1 align-baseline">
                 đúng cấu trúc,
               </span>{' '}
               rõ từng lỗi sai.
@@ -139,7 +139,7 @@ export function LandingPage() {
                       key={opt.key}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-md border text-sm ${
                         opt.selected
-                          ? 'bg-primary border-2 border-border font-bold text-foreground shadow-subtle'
+                          ? 'bg-primary border border-border font-bold text-foreground shadow-subtle'
                           : 'bg-background border-border/40 text-foreground'
                       }`}
                     >
@@ -186,7 +186,7 @@ export function LandingPage() {
         <div className="space-y-8">
           {/* Listening Wing */}
           {showListening && (
-            <div className="border-2 border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
+            <div className="border border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
               <div className="bg-secondary border-b-2 border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <Headphones className="h-5 w-5 text-foreground" />
@@ -233,7 +233,7 @@ export function LandingPage() {
 
           {/* Reading Wing */}
           {showReading && (
-            <div className="border-2 border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
+            <div className="border border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
               <div className="bg-primary border-b-2 border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <FileText className="h-5 w-5 text-foreground" />
@@ -310,7 +310,7 @@ export function LandingPage() {
               </h2>
             </div>
 
-            <div className="border-2 border-border rounded-lg bg-surface divide-y divide-border/20 overflow-hidden">
+            <div className="border border-border rounded-lg bg-surface divide-y divide-border/20 overflow-hidden">
               {[
                 {
                   step: '01',
@@ -397,7 +397,7 @@ export function LandingPage() {
 
       {/* 4. Editorial Call to Action */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-lg bg-primary border-2 border-border shadow-brutal-lg p-8 md:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 text-foreground">
+        <div className="rounded-lg bg-primary border border-border shadow-brutal-lg p-8 md:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 text-foreground">
           <div className="space-y-2.5 max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm border border-border bg-surface inline-block">
               Bắt đầu miễn phí

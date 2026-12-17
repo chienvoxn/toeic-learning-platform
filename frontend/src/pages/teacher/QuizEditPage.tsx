@@ -1321,7 +1321,7 @@ export function QuizEditPage() {
 
             {/* Detailed Checklist Card */}
             {isChecklistOpen && (
-              <div className="rounded-md border-[1.5px] border-border bg-surface p-3.5 text-xs space-y-2.5">
+              <div className="rounded-md border border-border bg-surface p-3.5 text-xs space-y-2.5">
                 <div className="flex items-center justify-between border-b border-border/20 pb-1.5">
                   <span className="font-extrabold text-foreground uppercase tracking-wider text-[11px]">
                     Checklist kiểm tra trước khi xuất bản
@@ -1813,7 +1813,7 @@ export function QuizEditPage() {
                       className={cn(
                         'w-full flex items-center justify-between p-2.5 rounded-md border text-xs text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         isActive
-                          ? 'border-[1.5px] border-border bg-secondary/45 font-bold text-foreground shadow-subtle'
+                          ? 'border border-border bg-secondary/45 font-bold text-foreground shadow-subtle'
                           : 'border-border/40 bg-background hover:bg-muted text-foreground'
                       )}
                     >
@@ -1933,7 +1933,7 @@ export function QuizEditPage() {
                 const activeDefects = getQuestionDefects(activeQuestion, part);
                 if (activeDefects.isComplete) return null;
                 return (
-                  <div className="bg-warning/15 border-[1.5px] border-border rounded-md p-3 text-xs space-y-1.5">
+                  <div className="bg-warning/15 border border-border rounded-md p-3 text-xs space-y-1.5">
                     <div className="font-bold flex items-center gap-1.5 text-foreground">
                       <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
                       <span>Câu #{activeQuestionIdx + 1} chưa đủ điều kiện xuất bản do thiếu:</span>
@@ -1975,7 +1975,7 @@ export function QuizEditPage() {
               })()}
 
               {/* TOEIC Media & Passage Fields */}
-              <div className="space-y-4 p-4 rounded-md bg-background border-[1.5px] border-border">
+              <div className="space-y-4 p-4 rounded-md bg-background border border-border">
                 <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider">
                   Đa phương tiện & đoạn văn (Part {part})
                 </h3>
@@ -2092,7 +2092,7 @@ export function QuizEditPage() {
                     </p>
                   )}
                   {activeQuestion.imageUrl && (
-                    <div className="mt-2 max-h-48 rounded-md overflow-hidden border-[1.5px] border-border p-1.5 flex justify-center bg-surface">
+                    <div className="mt-2 max-h-48 rounded-md overflow-hidden border border-border p-1.5 flex justify-center bg-surface">
                       <ProtectedImage
                         src={activeQuestion.imageUrl}
                         alt={`Xem trước hình ảnh câu ${activeQuestionIdx + 1}`}
@@ -2117,7 +2117,7 @@ export function QuizEditPage() {
                     value={activeQuestion.passageText || ''}
                     onChange={(e) => handleUpdateActiveQuestion('passageText', e.target.value)}
                     placeholder="Dán nội dung đoạn văn, email, bài báo đọc hiểu vào đây..."
-                    className="w-full rounded-md border-[1.5px] border-border bg-surface p-2.5 text-xs text-foreground font-serif placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="w-full rounded-md border border-border bg-surface p-2.5 text-xs text-foreground font-serif placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -2134,7 +2134,7 @@ export function QuizEditPage() {
                   value={activeQuestion.prompt}
                   onChange={(e) => handleUpdateActiveQuestion('prompt', e.target.value)}
                   placeholder="Nhập nội dung câu hỏi hoặc câu điền khuyết..."
-                  className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 />
               </div>
 
@@ -2196,7 +2196,7 @@ export function QuizEditPage() {
                   value={activeQuestion.explanation}
                   onChange={(e) => handleUpdateActiveQuestion('explanation', e.target.value)}
                   placeholder="Giải thích ngữ pháp, từ vựng hoặc lý do chọn đáp án này..."
-                  className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 />
               </div>
             </Card>

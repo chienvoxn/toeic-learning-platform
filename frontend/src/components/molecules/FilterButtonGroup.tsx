@@ -26,7 +26,7 @@ export function FilterButtonGroup<T extends string | number>({
   return (
     <div
       className={cn(
-        'inline-flex flex-wrap items-center rounded-md border-[1.5px] border-border p-1 bg-muted gap-1',
+        'inline-flex flex-wrap items-center rounded-md border border-border p-1 bg-muted gap-1',
         className
       )}
       role="group"

@@ -139,7 +139,7 @@ export function VocabularyLibraryPage() {
       )}
 
       {/* 2. Daily Review Hero Card */}
-      <Card className="p-6 bg-surface border-2 border-border shadow-hard">
+      <Card className="p-6 bg-surface border border-border shadow-hard">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -280,7 +280,7 @@ export function VocabularyLibraryPage() {
               return (
                 <Card
                   key={deck.deckId}
-                  className="p-6 bg-surface border-2 border-border flex flex-col justify-between hover:shadow-hard transition-shadow"
+                  className="p-6 bg-surface border border-border flex flex-col justify-between hover:shadow-hard transition-shadow"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
@@ -353,7 +353,7 @@ export function VocabularyLibraryPage() {
       </div>
 
       {/* 5. Review History Section */}
-      <Card className="p-6 bg-surface border-2 border-border space-y-4">
+      <Card className="p-6 bg-surface border border-border space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <History className="h-5 w-5 text-ink-muted" />

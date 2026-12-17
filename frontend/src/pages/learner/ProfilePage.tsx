@@ -204,7 +204,7 @@ export function ProfilePage() {
 
       {/* Brutalist Tab Switcher */}
       <div
-        className="inline-flex flex-wrap rounded-md border-[1.5px] border-border bg-muted p-1 gap-1"
+        className="inline-flex flex-wrap rounded-md border border-border bg-muted p-1 gap-1"
         role="tablist"
         aria-label="Cài đặt tài khoản cá nhân"
       >

@@ -177,7 +177,7 @@ export function VocabularyDeckDetailPage() {
       </div>
 
       {/* Long-term Retention Progress Bar Card */}
-      <Card className="p-6 bg-surface border-2 border-border shadow-hard">
+      <Card className="p-6 bg-surface border border-border shadow-hard">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-foreground">
@@ -195,7 +195,7 @@ export function VocabularyDeckDetailPage() {
       </Card>
 
       {/* Ordered Flashcards List Table */}
-      <Card className="p-6 bg-surface border-2 border-border space-y-4">
+      <Card className="p-6 bg-surface border border-border space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">

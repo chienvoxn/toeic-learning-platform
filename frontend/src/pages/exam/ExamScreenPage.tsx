@@ -683,8 +683,8 @@ export function ExamScreenPage() {
       attemptError instanceof Error ? attemptError.message : 'Không tìm thấy lượt làm bài yêu cầu.';
     return (
       <div className="max-w-lg mx-auto py-12">
-        <Card variant="flat" className="p-6 sm:p-8 border-[1.5px] border-border shadow-brutal-sm space-y-5 text-center">
-          <div className="h-14 w-14 rounded-md bg-destructive/40 border-[1.5px] border-border text-foreground flex items-center justify-center mx-auto">
+        <Card variant="flat" className="p-6 sm:p-8 border border-border shadow-brutal-sm space-y-5 text-center">
+          <div className="h-14 w-14 rounded-md bg-destructive/40 border border-border text-foreground flex items-center justify-center mx-auto">
             <ShieldAlert className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
@@ -712,8 +712,8 @@ export function ExamScreenPage() {
   if (attempt.status === 'GRADED' || isBackendGradedLocked) {
     return (
       <div className="max-w-lg mx-auto py-12">
-        <Card variant="flat" className="p-6 sm:p-8 border-[1.5px] border-border shadow-brutal-sm space-y-4 text-center">
-          <div className="h-12 w-12 rounded-md bg-success/40 border-[1.5px] border-border text-foreground flex items-center justify-center mx-auto">
+        <Card variant="flat" className="p-6 sm:p-8 border border-border shadow-brutal-sm space-y-4 text-center">
+          <div className="h-12 w-12 rounded-md bg-success/40 border border-border text-foreground flex items-center justify-center mx-auto">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-lg font-extrabold text-foreground">Bài thi đã được chấm điểm</h1>
@@ -765,7 +765,7 @@ export function ExamScreenPage() {
       )}
 
       {/* Exam Command & Status Header */}
-      <Card variant="flat" className="p-4 sm:p-5 border-[1.5px] border-border bg-surface shadow-brutal-sm">
+      <Card variant="flat" className="p-4 sm:p-5 border border-border bg-surface shadow-brutal-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -796,7 +796,7 @@ export function ExamScreenPage() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {/* Estimated Practice Timer (clearly labeled non-blocking, L1 isTimeUp message) */}
             <div
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-md border-[1.5px] border-border ${
+              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-md border border-border ${
                 isTimeUp
                   ? 'bg-warning/45'
                   : isTimerWarning

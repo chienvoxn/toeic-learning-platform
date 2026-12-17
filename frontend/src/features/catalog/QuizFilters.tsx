@@ -48,7 +48,7 @@ export function QuizFilters({
   ];
 
   return (
-    <div className="bg-surface p-4 sm:p-5 rounded-lg border-[1.5px] border-border shadow-brutal-sm space-y-4">
+    <div className="bg-surface p-4 sm:p-5 rounded-lg border border-border shadow-brutal-sm space-y-4">
       {/* Skill Tabs Shortcut */}
       {onSkillChange && (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border/20">

@@ -14,17 +14,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-primary text-primary-foreground border-2 border-border shadow-brutal-sm hover:bg-primary-hover hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal active:translate-x-0.5 active:translate-y-0.5 active:shadow-none',
+        'bg-primary text-primary-foreground border border-primary shadow-subtle hover:bg-primary-hover hover:shadow-brutal-sm active:translate-y-px',
       secondary:
-        'bg-secondary text-secondary-foreground border border-border hover:brightness-95 active:translate-y-px',
+        'bg-surface text-primary border border-border shadow-subtle hover:bg-primary-surface active:translate-y-px',
       outline:
-        'bg-surface text-foreground border-[1.5px] border-border hover:bg-muted active:translate-y-px',
+        'bg-surface text-foreground border border-border hover:bg-muted active:translate-y-px',
       ghost:
-        'bg-transparent text-foreground border border-transparent hover:bg-muted hover:border-border/30',
+        'bg-transparent text-foreground border border-transparent hover:bg-muted hover:border-border/50',
       destructive:
-        'bg-destructive text-destructive-foreground border-2 border-border shadow-brutal-sm hover:brightness-95 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal active:translate-x-0.5 active:translate-y-0.5 active:shadow-none',
+        'bg-destructive text-destructive-foreground border border-destructive-foreground/20 shadow-subtle hover:brightness-95 active:translate-y-px',
       accent:
-        'bg-accent text-accent-foreground border-[1.5px] border-border shadow-subtle hover:brightness-95 active:translate-x-px active:translate-y-px active:shadow-none',
+        'bg-accent text-accent-foreground border border-accent shadow-subtle hover:brightness-95 active:translate-y-px',
     };
 
     const sizes = {

@@ -51,7 +51,7 @@ export function TakedownDialog({
       aria-labelledby="takedown-dialog-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
     >
-      <div className="w-full max-w-md rounded-md border-2 border-border bg-surface p-6 shadow-brutal">
+      <div className="w-full max-w-md rounded-md border border-border bg-surface p-6 shadow-brutal">
         <h3
           id="takedown-dialog-title"
           className="text-lg font-extrabold text-foreground"

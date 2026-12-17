@@ -94,13 +94,13 @@ function ListeningLibraryPageContent() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/learner/listening/stats"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-white text-sm font-bold text-ink shadow-brutal-sm hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-white text-sm font-bold text-ink shadow-brutal-sm hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Thống kê luyện nghe
             </Link>
             <Link
               to="/learner/listening/new"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Thêm video cá nhân
@@ -112,7 +112,7 @@ function ListeningLibraryPageContent() {
       <div
         role="tablist"
         aria-label="Danh mục luyện nghe"
-        className="inline-flex flex-wrap gap-2 rounded-lg border-2 border-border bg-surface p-1.5 shadow-brutal-sm"
+        className="inline-flex flex-wrap gap-2 rounded-lg border border-border bg-surface p-1.5 shadow-brutal-sm"
       >
         {TAB_ITEMS.map((tab, index) => {
           const isSelected = activeTab === tab.id;
@@ -133,7 +133,7 @@ function ListeningLibraryPageContent() {
               className={cn(
                 'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isSelected
-                  ? 'bg-primary text-primary-foreground border-2 border-border shadow-brutal-sm'
+                  ? 'bg-primary text-primary-foreground border border-border shadow-brutal-sm'
                   : 'text-ink-muted hover:text-foreground hover:bg-muted'
               )}
             >
@@ -300,7 +300,7 @@ function LearnerPrivateTab() {
             </div>
 
             {totalPages > 1 && (
-              <div className="rounded-lg border-[1.5px] border-border overflow-hidden">
+              <div className="rounded-lg border border-border overflow-hidden">
                 <Pagination
                   currentPage={lessonsPage.page}
                   totalPages={totalPages}

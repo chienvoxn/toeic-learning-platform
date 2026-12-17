@@ -62,14 +62,14 @@ function ListeningStatsContent({ userId }: { userId: string }) {
           </div>
 
           {statsQuery.data.attemptCount === 0 || statsQuery.data.averageScorePercent === null ? (
-            <div className="rounded-lg border-2 border-border bg-card p-6 text-center">
+            <div className="rounded-lg border border-border bg-card p-6 text-center">
               <p className="font-bold text-ink">Bạn chưa có lần làm bài tập nghe nào được lưu.</p>
               <p className="mt-1 text-sm text-ink-muted">
                 Hãy mở một bài nghe trong danh mục và hoàn thành bài tập để xem thống kê.
               </p>
               <Link
                 to="/listening"
-                className="mt-4 inline-flex items-center rounded-md border-2 border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+                className="mt-4 inline-flex items-center rounded-md border border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
               >
                 Khám phá bài nghe
               </Link>
@@ -77,19 +77,19 @@ function ListeningStatsContent({ userId }: { userId: string }) {
           ) : (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+                <div className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                   <p className="text-xs font-semibold text-ink-muted">Tổng số lần làm</p>
                   <p className="mt-1 text-2xl font-extrabold text-ink">
                     {statsQuery.data.attemptCount}
                   </p>
                 </div>
-                <div className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+                <div className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                   <p className="text-xs font-semibold text-ink-muted">Số bài đã luyện</p>
                   <p className="mt-1 text-2xl font-extrabold text-ink">
                     {statsQuery.data.lessonsPracticed}
                   </p>
                 </div>
-                <div className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+                <div className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                   <p className="text-xs font-semibold text-ink-muted">Điểm trung bình</p>
                   <p className="mt-1 text-2xl font-extrabold text-primary">
                     {statsQuery.data.averageScorePercent}%
@@ -97,12 +97,12 @@ function ListeningStatsContent({ userId }: { userId: string }) {
                 </div>
               </div>
 
-              <section className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+              <section className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                 <h2 className="mb-3 text-lg font-bold text-ink">Xu hướng điểm số</h2>
                 <StatsTrendChart points={statsQuery.data.trend} />
               </section>
 
-              <section className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+              <section className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                 <h2 className="mb-3 text-lg font-bold text-ink">Điểm cao nhất theo bài</h2>
                 {statsQuery.data.bestByLesson.length === 0 ? (
                   <p className="text-sm text-ink-muted">Chưa có dữ liệu.</p>
@@ -124,7 +124,7 @@ function ListeningStatsContent({ userId }: { userId: string }) {
               </section>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <section className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+                <section className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                   <h2 className="mb-3 text-base font-bold text-ink">Theo chủ đề</h2>
                   <ul className="space-y-2 text-sm">
                     {statsQuery.data.byTopic.map((item) => (
@@ -138,7 +138,7 @@ function ListeningStatsContent({ userId }: { userId: string }) {
                   </ul>
                 </section>
 
-                <section className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm">
+                <section className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm">
                   <h2 className="mb-3 text-base font-bold text-ink">Theo trình độ</h2>
                   <ul className="space-y-2 text-sm">
                     {statsQuery.data.byLevel.map((item) => (

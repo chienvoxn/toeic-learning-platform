@@ -37,7 +37,7 @@ export function LoopControls({
 
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[1.5px] border-border bg-surface p-3.5 shadow-brutal-sm"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3.5 shadow-brutal-sm"
       role="region"
       aria-label="Điều khiển tua và lặp đoạn A-B"
     >

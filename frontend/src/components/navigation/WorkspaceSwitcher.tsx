@@ -190,7 +190,7 @@ export function WorkspaceSwitcher({
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-72 rounded-lg bg-surface shadow-brutal-lg border-2 border-border p-2 z-50">
+        <div className="absolute right-0 mt-2 w-72 rounded-lg bg-surface shadow-brutal-lg border border-border p-2 z-50">
           <div className="px-2.5 py-2 border-b border-border/20 flex items-center justify-between">
             <span className="font-sans text-[10px] font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
               <ArrowRightLeft className="h-3 w-3 text-foreground" /> Chuyển không gian

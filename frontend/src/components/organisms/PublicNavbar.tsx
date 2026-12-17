@@ -52,7 +52,7 @@ export function PublicNavbar() {
           to="/"
           className="flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
-          <div className="h-9 w-9 rounded-sm border-[1.5px] border-border bg-primary text-foreground shadow-subtle flex items-center justify-center shrink-0 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none">
+          <div className="h-9 w-9 rounded-sm border border-border bg-primary text-foreground shadow-subtle flex items-center justify-center shrink-0 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none">
             <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
               <path d="M4 5.5H20V9H13.75V19H10.25V9H4V5.5Z" fill="currentColor" />
               <rect x="16.5" y="13" width="3.5" height="6" fill="currentColor" />

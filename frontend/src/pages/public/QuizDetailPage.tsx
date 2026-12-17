@@ -403,7 +403,7 @@ export function QuizDetailPage() {
                 placeholder="Chia sẻ nhận xét về độ khó hoặc nội dung của đề thi..."
                 rows={3}
                 maxLength={1000}
-                className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 required
               />
 
