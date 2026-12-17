@@ -90,7 +90,9 @@ export function TeacherVocabularyDetailPage() {
       setCategory(deck.category);
       setCefrLevel(deck.cefrLevel);
     }
-  }, [deck]);
+    // Only sync form from server when switching decks or when deck.version changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck?.deckId, deck?.version]);
 
   const invalidateDetail = () => {
     queryClient.invalidateQueries({
@@ -421,7 +423,7 @@ export function TeacherVocabularyDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {!isReadOnly && deck.visibility !== 'PUBLIC' && (
+          {!isReadOnly && deck.status === 'ACTIVE' && deck.visibility !== 'PUBLIC' && (
             <Button
               type="button"
               onClick={() => {
@@ -432,7 +434,7 @@ export function TeacherVocabularyDetailPage() {
               <Globe className="mr-1.5 h-4 w-4" /> Đăng công khai
             </Button>
           )}
-          {!isReadOnly && deck.visibility === 'PUBLIC' && (
+          {!isReadOnly && deck.status === 'ACTIVE' && deck.visibility === 'PUBLIC' && (
             <Button
               type="button"
               variant="outline"
