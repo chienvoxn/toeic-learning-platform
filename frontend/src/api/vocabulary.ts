@@ -13,6 +13,13 @@ import {
   PublishDeckRequest,
   CardInputRequest,
   ReorderCardsRequest,
+  AdminModerationScope,
+  AdminDeckPageView,
+  AdminDeckSummaryView,
+  AdminRemoveDeckRequest,
+  AdminRestoreDeckRequest,
+  DeckAuditEntryView,
+  AdminUserUsageView,
 } from '@/types/vocabulary';
 
 export async function getVocabularyDecks(): Promise<DeckSummaryView[]> {
@@ -191,5 +198,82 @@ export async function reorderVocabularyCards(
       method: 'PUT',
       body: JSON.stringify(payload),
     }
+  );
+}
+
+export interface AdminDeckListParams {
+  scope?: AdminModerationScope;
+  status?: string;
+  q?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function getAdminVocabularyDecks(
+  params: AdminDeckListParams = {}
+): Promise<AdminDeckPageView> {
+  const searchParams = new URLSearchParams();
+  if (params.scope) searchParams.set('scope', params.scope);
+  if (params.status) searchParams.set('status', params.status);
+  if (params.q && params.q.trim()) searchParams.set('q', params.q.trim());
+  if (params.page !== undefined) searchParams.set('page', String(params.page));
+  if (params.size !== undefined) searchParams.set('size', String(params.size));
+  const query = searchParams.toString();
+  return apiRequest<AdminDeckPageView>(
+    `/ms/v1/vocabulary/admin/decks${query ? `?${query}` : ''}`
+  );
+}
+
+export async function getAdminVocabularyDeckDetail(
+  deckId: string
+): Promise<DeckDetailView> {
+  return apiRequest<DeckDetailView>(
+    `/ms/v1/vocabulary/admin/decks/${encodeURIComponent(deckId)}`
+  );
+}
+
+export async function removeAdminVocabularyDeck(
+  deckId: string,
+  version: number,
+  payload: AdminRemoveDeckRequest
+): Promise<AdminDeckSummaryView> {
+  return apiRequest<AdminDeckSummaryView>(
+    `/ms/v1/vocabulary/admin/decks/${encodeURIComponent(deckId)}/remove`,
+    {
+      method: 'POST',
+      headers: { 'If-Match': String(version) },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function restoreAdminVocabularyDeck(
+  deckId: string,
+  version: number,
+  payload: AdminRestoreDeckRequest
+): Promise<AdminDeckSummaryView> {
+  return apiRequest<AdminDeckSummaryView>(
+    `/ms/v1/vocabulary/admin/decks/${encodeURIComponent(deckId)}/restore`,
+    {
+      method: 'POST',
+      headers: { 'If-Match': String(version) },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function getAdminVocabularyDeckAudit(
+  deckId: string
+): Promise<DeckAuditEntryView[]> {
+  return apiRequest<DeckAuditEntryView[]>(
+    `/ms/v1/vocabulary/admin/decks/${encodeURIComponent(deckId)}/audit`
+  );
+}
+
+export async function getAdminVocabularyUserUsage(
+  userId: string
+): Promise<AdminUserUsageView> {
+  return apiRequest<AdminUserUsageView>(
+    `/ms/v1/vocabulary/admin/usage?userId=${encodeURIComponent(userId)}`
   );
 }

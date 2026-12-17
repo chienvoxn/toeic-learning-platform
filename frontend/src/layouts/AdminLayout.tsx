@@ -22,12 +22,14 @@ export function AdminLayout() {
     { label: 'Người dùng & phân quyền', path: '/admin/users', icon: Users },
     { label: 'Kiểm duyệt đề thi', path: '/admin/quizzes', icon: ShieldCheck },
     { label: 'Kiểm duyệt bài nghe', path: '/admin/listening', icon: Headphones },
+    { label: 'Kiểm duyệt bộ từ', path: '/admin/vocabulary', icon: BookOpen },
   ];
 
   const getPageTitle = () => {
     if (location.pathname === '/admin/users') return 'Quản trị người dùng & phân quyền';
     if (location.pathname === '/admin/quizzes') return 'Kiểm duyệt kho đề thi';
     if (location.pathname === '/admin/listening') return 'Kiểm duyệt bài nghe';
+    if (location.pathname.startsWith('/admin/vocabulary')) return 'Kiểm duyệt bộ từ vựng';
     return 'Tổng quan quản trị hệ thống';
   };
 

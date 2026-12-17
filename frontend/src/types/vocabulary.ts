@@ -257,3 +257,80 @@ export interface CardInputRequest {
 export interface ReorderCardsRequest {
   orderedCardIds: string[];
 }
+
+export type AdminModerationScope = 'PUBLIC' | 'SYSTEM';
+
+export type AdminRemovalReasonCode =
+  | 'COPYRIGHT'
+  | 'INAPPROPRIATE'
+  | 'SPAM'
+  | 'INACCURATE'
+  | 'OTHER';
+
+export type AdminRestoreAs = 'PUBLIC' | 'PRIVATE';
+
+export interface AdminOwnerSummary {
+  ownerId: string;
+  ownerDisplayName: string | null;
+}
+
+export interface AdminDeckSummaryView {
+  deckId: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  category: string;
+  cefrLevel: string;
+  ownerType: string;
+  owner: AdminOwnerSummary | null;
+  visibility: DeckVisibility | string;
+  status: DeckStatus | string;
+  version: number;
+  cardCount: number;
+  license: string | null;
+  authorAttribution: string | null;
+  removedAt: string | null;
+  removedReasonCode: string | null;
+  removedNote: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AdminDeckPageView {
+  items: AdminDeckSummaryView[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface AdminRemoveDeckRequest {
+  reasonCode: AdminRemovalReasonCode;
+  note: string;
+}
+
+export interface AdminRestoreDeckRequest {
+  restoreAs: AdminRestoreAs;
+  note?: string;
+}
+
+export interface DeckAuditEntryView {
+  auditId: number;
+  deckId: string;
+  actorId: string | null;
+  actorRole: string | null;
+  action: string;
+  fromStatus: string | null;
+  fromVisibility: string | null;
+  toStatus: string | null;
+  toVisibility: string | null;
+  reasonCode: string | null;
+  note: string | null;
+  at: string;
+}
+
+export interface AdminUserUsageView {
+  userId: string;
+  activeDecks: number;
+  totalCards: number;
+}

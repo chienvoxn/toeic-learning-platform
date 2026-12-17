@@ -54,6 +54,8 @@ const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage')
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
 const AdminQuizzesPage = lazy(() => import('@/pages/admin/AdminQuizzesPage').then(m => ({ default: m.AdminQuizzesPage })));
 const AdminListeningPage = lazy(() => import('@/pages/admin/listening/AdminListeningPage').then(m => ({ default: m.AdminListeningPage })));
+const AdminVocabularyListPage = lazy(() => import('@/pages/admin/AdminVocabularyListPage').then(m => ({ default: m.AdminVocabularyListPage })));
+const AdminVocabularyDetailPage = lazy(() => import('@/pages/admin/AdminVocabularyDetailPage').then(m => ({ default: m.AdminVocabularyDetailPage })));
 
 const ExamScreenPage = lazy(() => import('@/pages/exam/ExamScreenPage').then(m => ({ default: m.ExamScreenPage })));
 
@@ -178,6 +180,8 @@ export const router = createBrowserRouter([
       { path: 'users', element: <AdminUsersPage /> },
       { path: 'quizzes', element: <AdminQuizzesPage /> },
       { path: 'listening', element: <AdminListeningPage /> },
+      { path: 'vocabulary', element: <AdminVocabularyListPage /> },
+      { path: 'vocabulary/:deckId', element: <AdminVocabularyDetailPage /> },
     ],
   },
 
