@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TeacherVocabularyListPage } from '@/pages/teacher/vocabulary/TeacherVocabularyListPage';
@@ -436,5 +436,79 @@ describe('VG-V4a Teacher Vocabulary Management', () => {
     renderRoutes(['/teacher/vocabulary/deck-1']);
     const categorySelect = (await screen.findByLabelText('Chủ đề')) as HTMLSelectElement;
     expect(categorySelect.value).toBe('SHOPPING');
+  });
+
+  it('preserves unsaved metadata edits across card additions and syncs when deck.version changes', async () => {
+    const afterCardAdd: DeckDetailView = {
+      deck: { ...sampleDeck, totalCards: 3 },
+      cards: [sampleCard1, sampleCard2],
+    };
+    const afterMetaSave: DeckDetailView = {
+      deck: { ...sampleDeck, title: 'Server Saved Title', version: 4 },
+      cards: [sampleCard1, sampleCard2],
+    };
+
+    vi.mocked(vocabApi.getVocabularyDeckDetail)
+      .mockResolvedValueOnce(sampleDetail)
+      .mockResolvedValueOnce(afterCardAdd)
+      .mockResolvedValueOnce(afterMetaSave);
+    vi.mocked(vocabApi.createVocabularyCard).mockResolvedValueOnce(sampleCard2);
+    vi.mocked(vocabApi.updateVocabularyDeck).mockResolvedValueOnce(afterMetaSave);
+
+    renderRoutes(['/teacher/vocabulary/deck-1']);
+    const titleInput = (await screen.findByLabelText('Tiêu đề *')) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: 'Unsaved Draft Title' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thẻ' }));
+    fireEvent.change(screen.getByLabelText('Từ tiếng Anh *'), { target: { value: 'contract' } });
+    fireEvent.change(screen.getByLabelText('Nghĩa tiếng Việt *'), { target: { value: 'hợp đồng' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Thêm thẻ' }));
+
+    await waitFor(() => {
+      expect(vocabApi.getVocabularyDeckDetail).toHaveBeenCalledTimes(2);
+    });
+    expect(titleInput.value).toBe('Unsaved Draft Title');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
+    await waitFor(() => {
+      expect(titleInput.value).toBe('Server Saved Title');
+    });
+  });
+
+  it('refetches list on archive/delete 409 STALE_VERSION and closes delete modal on error', async () => {
+    const refreshedDeck: DeckSummaryView = { ...sampleDeck, version: 8 };
+    vi.mocked(vocabApi.getMyVocabularyDecks)
+      .mockResolvedValueOnce([sampleDeck])
+      .mockResolvedValueOnce([refreshedDeck])
+      .mockResolvedValueOnce([refreshedDeck]);
+    vi.mocked(vocabApi.transitionVocabularyDeck)
+      .mockRejectedValueOnce(new ApiError(409, 'Stale version', { code: 'STALE_VERSION' }))
+      .mockResolvedValueOnce({ deck: { ...refreshedDeck, status: 'ARCHIVED' }, cards: [] });
+    vi.mocked(vocabApi.deleteVocabularyDeck).mockRejectedValueOnce(
+      new ApiError(409, 'Stale version', { code: 'STALE_VERSION' })
+    );
+
+    renderRoutes(['/teacher/vocabulary']);
+    await screen.findByText('TOEIC Business');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
+    await waitFor(() => {
+      expect(vocabApi.getMyVocabularyDecks).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
+    await waitFor(() => {
+      expect(vocabApi.transitionVocabularyDeck).toHaveBeenNthCalledWith(2, 'deck-1', 8, 'archive');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });
