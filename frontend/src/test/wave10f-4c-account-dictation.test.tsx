@@ -105,6 +105,7 @@ describe('Wave 10F-4c Reproduction Tests (FE-F01..FE-F04)', () => {
   it('FE-F01: AuthContext.login() clears private React Query cache when switching accounts A -> B without logout', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: async () => ({ roles: ['LEARNER'], permissions: ['listening:read'] }),
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -390,6 +391,7 @@ describe('Wave 10F-4c Reproduction Tests (FE-F01..FE-F04)', () => {
   it('FE-F03b: ListeningPlayerPage restores adapter to captured normal position (120s), not initialProgress (30s), on exit', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: async () => ({ roles: ['LEARNER'], permissions: ['listening:read'] }),
     });
     vi.stubGlobal('fetch', fetchMock);
