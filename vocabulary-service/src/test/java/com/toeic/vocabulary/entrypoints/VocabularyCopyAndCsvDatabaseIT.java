@@ -176,6 +176,16 @@ class VocabularyCopyAndCsvDatabaseIT {
             bigCsv.append("w").append(i).append(",/w/,noun,m,e,v\n");
         }
         assertEquals(413, postCsvImport(targetDeckId, teacherToken, bigCsv.toString().getBytes(StandardCharsets.UTF_8)).statusCode());
+
+        // Boundary > 1 MiB -> 413 CSV_TOO_LARGE
+        byte[] over1MiB = new byte[1_048_577];
+        java.util.Arrays.fill(over1MiB, (byte) 'a');
+        HttpResponse<String> over1MiBRes = postCsvImport(targetDeckId, teacherToken, over1MiB);
+        assertEquals(413, over1MiBRes.statusCode());
+        assertEquals("CSV_TOO_LARGE", json.readTree(over1MiBRes.body()).get("code").asText());
+
+        // Non-multipart content-type -> 415 UNSUPPORTED_MEDIA_TYPE
+        assertEquals(415, postJson("/ms/v1/vocabulary/decks/" + targetDeckId + "/import", teacherToken, "{}").statusCode());
     }
 
     @Test
