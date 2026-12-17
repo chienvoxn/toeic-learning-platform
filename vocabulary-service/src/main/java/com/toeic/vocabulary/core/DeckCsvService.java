@@ -24,7 +24,7 @@ public class DeckCsvService {
     public static final int MAX_CSV_BYTES = 1_048_576; // 1 MiB
     public static final int MAX_CSV_ROWS = 1_000;
     private static final int MAX_RECORD_CHARS = 16_384;
-    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cc}]");
+    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cc}<>]");
     private static final List<String> REQUIRED_COLUMNS = List.of(
             "english_word", "ipa", "part_of_speech", "vietnamese_meaning",
             "example_sentence_en", "example_sentence_vi"
@@ -286,7 +286,7 @@ public class DeckCsvService {
             errors.add(new CsvRowError(line, field, "CONTROL_CHAR"));
             return null;
         }
-        if (trimmed.length() > maxLen) {
+        if (trimmed.codePointCount(0, trimmed.length()) > maxLen) {
             errors.add(new CsvRowError(line, field, "TOO_LONG"));
             return null;
         }
