@@ -184,12 +184,23 @@ export type DeckLicense =
 
 export const VOCABULARY_CATEGORIES = [
   'BUSINESS',
-  'FINANCE',
-  'TRAVEL',
-  'TECHNOLOGY',
   'OFFICE',
+  'TRAVEL',
+  'SHOPPING',
+  'FINANCE',
   'OTHER',
 ] as const;
+
+export type VocabularyCategory = (typeof VOCABULARY_CATEGORIES)[number];
+
+export const VOCABULARY_CATEGORY_LABELS: Record<VocabularyCategory, string> = {
+  BUSINESS: 'Kinh doanh (BUSINESS)',
+  OFFICE: 'Văn phòng (OFFICE)',
+  TRAVEL: 'Du lịch (TRAVEL)',
+  SHOPPING: 'Mua sắm (SHOPPING)',
+  FINANCE: 'Tài chính (FINANCE)',
+  OTHER: 'Khác (OTHER)',
+};
 
 export const VOCABULARY_CEFR_LEVELS = [
   'A1',
