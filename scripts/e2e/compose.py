@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "toeic-e2e"
 GATEWAY = "http://127.0.0.1:18088"
 IMAGE = "toeic-gateway:e2e"
-FULL = ("identity", "content", "interaction", "assessment", "membership", "vocabulary")
-MINIMAL = FULL[:3]
+FLYWAY_CONTEXTS = ("identity", "content", "interaction", "assessment", "membership", "vocabulary")
+FULL = (*FLYWAY_CONTEXTS, "chatbot")
+MINIMAL = FLYWAY_CONTEXTS[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
 _SYNTHETIC_REGISTRY_FILE = ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json"
@@ -229,7 +230,11 @@ def validate_config(config, env):
     for key in ("LISTENING_ENABLED", "LISTENING_YOUTUBE_ENABLED", "YOUTUBE_API_KEY",
                 "IMPORT_SYNTHETIC_REGISTRY_JSON"):
         require(content.get(key) == env[key], f"Wrong effective {key}.")
+    chatbot = services["chatbot-service"]["environment"]
+    require(chatbot.get("CHATBOT_LLM_MODE") == "fake" and chatbot.get("GEMINI_API_KEY") == "",
+            "Unsafe Chatbot provider settings.")
     return {"project": PROJECT, "gateway": GATEWAY, "rabbitUiPort": 15673, "gatewayImage": IMAGE,
+            "chatbot": "degraded (fake LLM, no Gemini key)",
             "listening": content["LISTENING_ENABLED"],
             "youtube": content["LISTENING_YOUTUBE_ENABLED"], "youtubeKeyPresent": bool(content["YOUTUBE_API_KEY"])}
 
@@ -265,6 +270,7 @@ class Stack:
         self.accounts = directory / "accounts.json"
         self.contexts = MINIMAL if minimal else FULL
         self.databases = [f"{name}-db" for name in self.contexts]
+        self.flyway_databases = [f"{name}-db" for name in self.contexts if name in FLYWAY_CONTEXTS]
         self.apps = [f"{name}-service" for name in self.contexts] + ["gateway"]
         self.env = {key: os.environ[key] for key in OS_KEYS if key in os.environ}
         self.env["COMPOSE_DISABLE_ENV_FILE"] = "true"
@@ -393,7 +399,7 @@ class Stack:
                 try:
                     if all(self.sql(db, "SELECT EXISTS (SELECT 1 FROM flyway_schema_history) "
                                     "AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE NOT success);") == "t"
-                           for db in self.databases):
+                           for db in self.flyway_databases):
                         return
                 except Rejected:
                     pass
@@ -462,7 +468,12 @@ class Stack:
             self.build(service)
         self.compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120",
                      *self.databases, "rabbitmq", timeout=900)
-        self.compose("up", "-d", "--no-deps", *self.apps, timeout=300)
+        self.compose("up", "-d", "--no-deps",
+                     *(app for app in self.apps if app != "chatbot-service"), timeout=300)
+        if "chatbot-service" in self.apps:
+            self.compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120",
+                         "chatbot-service", timeout=300)
+            print("Chatbot running in degraded mode (fake LLM, no Gemini key).")
         self.containers(services, (*self.databases, "rabbitmq", *self.apps), active=True)
         require(self.flags() == {"listening": "true", "youtube": "false", "youtubeKeyPresent": False},
                 "Content flags are unsafe.")
@@ -556,7 +567,8 @@ def arguments(argv):
         contexts = MINIMAL if args.minimal else FULL
         apps = {f"{name}-service" for name in contexts} | {"gateway"}
         databases = {f"{name}-db" for name in contexts}
-        allowed = {"build": apps, "logs": apps | databases | {"rabbitmq"}, "flyway": databases}
+        allowed = {"build": apps, "logs": apps | databases | {"rabbitmq"},
+                   "flyway": {f"{name}-db" for name in contexts if name in FLYWAY_CONTEXTS}}
         require(len(parameters) == 1 and parameters[0] in allowed[args.action], "Unexpected service.")
     elif args.action == "recreate-content":
         require(parameters in ([], ["enable"], ["disable"], ["restore"]), "Unexpected Content operation.")

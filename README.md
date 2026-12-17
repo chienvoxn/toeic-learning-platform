@@ -125,6 +125,11 @@ Gateway chặn các tuyến snapshot và entitlement nội bộ. Danh mục côn
 
 `chatbot-service` (Python 3.14, FastAPI, SQLAlchemy async, Alembic, `pgvector`, Hybrid Dense + Okapi BM25 RRF) chạy trên cổng nội bộ `8089` và được định tuyến qua Nginx Gateway tại `/ms/v1/chatbot/`, giao diện React tại `/learner/chat`.
 
+Base Compose và profile Full của wrapper E2E đều có 16 container. Profile Minimal
+có 8 container gồm Identity, Content, Interaction, ba cơ sở dữ liệu tương ứng,
+RabbitMQ và Gateway. Wrapper E2E chạy Chatbot ở chế độ degraded (`fake`) với
+khóa Gemini để trống.
+
 1. **Khởi động toàn bộ 16 containers:**
    ```powershell
    docker compose up -d --build
