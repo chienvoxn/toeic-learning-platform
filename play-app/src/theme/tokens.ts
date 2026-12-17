@@ -7,8 +7,8 @@
  */
 
 export const colors = {
-  // DS2 Core Surfaces & Ink
-  canvas: '#F8FAFC',
+  // Indigo & Mint Core Surfaces & Ink
+  canvas: '#F7F8FC',
   surface: '#FFFFFF',
   subtle: '#F1F5F9',
   media: '#0F172A',
@@ -19,11 +19,11 @@ export const colors = {
   borderNeutral: '#E2E8F0',
   borderLipNeutral: '#CBD5E1',
 
-  // DS2 Playful Brand & Feedback Palette (Fill / 3D Bottom Lip / Tint)
-  brandPrimary: '#22C55E',
-  brandPrimaryLip: '#16A34A',
-  brandSecondary: '#0EA5E9',
-  brandSecondaryLip: '#0284C7',
+  // Indigo & Mint Brand & Feedback Palette (Fill / Lip / Tint)
+  brandPrimary: '#4F46E5',
+  brandPrimaryLip: '#4338CA',
+  brandSecondary: '#2DD4BF',
+  brandSecondaryLip: '#0D9488',
   accentReward: '#F59E0B',
   accentRewardLip: '#D97706',
   accentRewardTint: '#FEF3C7',
@@ -49,36 +49,38 @@ export const colors = {
   srsEasyTint: '#E0F2FE',
 
   // Semantic aliases (preserving component compatibility)
-  accentPrimary: '#22C55E',
+  accentPrimary: '#4F46E5',
   accentHighlight: '#FEF3C7',
-  background: '#F8FAFC',
+  background: '#F7F8FC',
   foreground: '#1E293B',
   card: '#FFFFFF',
   cardForeground: '#1E293B',
-  primary: '#22C55E',
-  primaryHover: '#16A34A',
-  primaryLight: '#DCFCE7',
+  primary: '#4F46E5',
+  primaryHover: '#4338CA',
+  primaryLight: '#818CF8',
+  primarySurface: '#E8E7FF',
   primaryForeground: '#FFFFFF',
   secondary: '#FFFFFF',
-  secondaryForeground: '#0EA5E9',
+  secondaryForeground: '#4F46E5',
   muted: '#F1F5F9',
   mutedForeground: '#64748B',
-  accent: '#0EA5E9',
-  accentForeground: '#FFFFFF',
+  accent: '#2DD4BF',
+  accentSurface: '#CCFBF1',
+  accentForeground: '#1E293B',
   highlight: '#FEF3C7',
   success: '#DCFCE7',
-  successForeground: '#16A34A',
+  successForeground: '#166534',
   warning: '#FEF3C7',
-  warningForeground: '#D97706',
+  warningForeground: '#92400E',
   destructive: '#FEE2E2',
-  destructiveForeground: '#DC2626',
+  destructiveForeground: '#991B1B',
   error: '#EF4444',
 
   // Borders & Inputs
   border: '#E2E8F0',
-  borderSubtle: '#CBD5E1',
+  borderSubtle: '#E2E8F0',
   input: '#E2E8F0',
-  ring: '#0EA5E9',
+  ring: '#4F46E5',
 
   // Gamification & Progress
   reward: '#F59E0B',
@@ -86,9 +88,9 @@ export const colors = {
   rewardTint: '#FEF3C7',
   streak: '#FEF3C7',
   streakStrong: '#D97706',
-  levelUp: '#F3E8FF',
+  levelUp: '#E8E7FF',
   progressTrack: '#E2E8F0',
-  progressFill: '#22C55E',
+  progressFill: '#4F46E5',
   progressSheen: 'rgba(255,255,255,0.3)',
   transparent: 'transparent',
 } as const;

@@ -142,7 +142,7 @@ export function AdminLessonsSection() {
 
   return (
     <section aria-label="Kiểm duyệt bài nghe" className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 rounded-md border-2 border-border bg-surface p-4 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 rounded-md border border-border bg-surface p-4 md:grid-cols-4">
         <div>
           <label
             htmlFor="admin-filter-scope"
@@ -240,7 +240,7 @@ export function AdminLessonsSection() {
           className={`rounded-md border px-4 py-3 text-sm font-semibold ${
             actionFeedback.type === 'error'
               ? 'border-destructive bg-destructive/10 text-destructive'
-              : 'border-success bg-success/10 text-foreground'
+              : 'border-success bg-success/10 text-success-foreground'
           }`}
         >
           {actionFeedback.message}
@@ -279,7 +279,7 @@ export function AdminLessonsSection() {
       )}
 
       {!lessonsQuery.isLoading && !lessonsQuery.isError && !ownerError && items.length > 0 && (
-        <div className="overflow-x-auto rounded-md border-2 border-border bg-surface">
+        <div className="overflow-x-auto rounded-md border border-border bg-surface">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b-2 border-border bg-background text-xs font-bold uppercase text-ink-muted">
@@ -428,7 +428,7 @@ export function AdminLessonsSection() {
           aria-labelledby="restore-dialog-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
-          <div className="w-full max-w-md rounded-md border-2 border-border bg-surface p-6 shadow-brutal">
+          <div className="w-full max-w-md rounded-md border border-border bg-surface p-6 shadow-brutal">
             <h3
               id="restore-dialog-title"
               className="text-lg font-extrabold text-foreground"

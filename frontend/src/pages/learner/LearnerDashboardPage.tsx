@@ -450,7 +450,7 @@ export function LearnerDashboardPage() {
                           </div>
                         ) : (
                           <div className="text-left sm:text-right">
-                            <span className="text-xs font-bold text-foreground bg-warning/50 px-2 py-0.5 rounded-sm border border-border">
+                            <span className="text-xs font-bold text-warning-foreground bg-warning/50 px-2 py-0.5 rounded-sm border border-border">
                               Chưa nộp bài
                             </span>
                           </div>
@@ -503,7 +503,7 @@ export function LearnerDashboardPage() {
               <Link to="/learner/quizzes?skill=reading" className="group">
                 <Card variant="flat" className="p-4 h-full flex flex-col justify-between gap-3 group-hover:bg-primary/25 transition-colors">
                   <div className="flex items-center justify-between">
-                    <span className="p-2 rounded-sm border border-border bg-primary text-foreground">
+                    <span className="p-2 rounded-sm border border-border bg-primary text-primary-foreground">
                       <FileText className="h-4 w-4" />
                     </span>
                     <span className="font-mono text-xs font-bold text-ink-muted">Part 5–7</span>

@@ -27,7 +27,7 @@ export function StudioPublishActions({
     : '/listening';
 
   return (
-    <div className="space-y-3 rounded-lg border-2 border-border bg-surface p-4 shadow-brutal-sm">
+    <div className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-brutal-sm">
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" disabled={disabled} onClick={onPreview}>Xem trước như học viên</Button>
         {draft && <Button type="button" disabled={disabled || dirty || !ready}

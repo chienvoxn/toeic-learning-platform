@@ -41,21 +41,21 @@ export function DashboardSidebar({
 
   const roleStyles = {
     learner: {
-      brandIconBg: 'bg-primary text-foreground border-[1.5px] border-border',
+      brandIconBg: 'bg-primary text-primary-foreground border border-border',
       brandSubtitle: 'text-ink-muted',
-      activeNav: 'bg-background text-foreground font-extrabold border-[1.5px] border-border shadow-subtle',
+      activeNav: 'bg-background text-foreground font-extrabold border border-border shadow-subtle',
       activeIcon: 'text-foreground',
     },
     teacher: {
-      brandIconBg: 'bg-secondary text-foreground border-[1.5px] border-border',
+      brandIconBg: 'bg-secondary text-foreground border border-border',
       brandSubtitle: 'text-ink-muted',
-      activeNav: 'bg-secondary/45 text-foreground font-extrabold border-[1.5px] border-border shadow-subtle',
+      activeNav: 'bg-secondary/45 text-foreground font-extrabold border border-border shadow-subtle',
       activeIcon: 'text-foreground',
     },
     admin: {
-      brandIconBg: 'bg-ink text-surface border-[1.5px] border-border',
+      brandIconBg: 'bg-ink text-surface border border-border',
       brandSubtitle: 'text-ink-muted',
-      activeNav: 'bg-warning/50 text-foreground font-extrabold border-[1.5px] border-border shadow-subtle',
+      activeNav: 'bg-warning/50 text-warning-foreground font-extrabold border border-border shadow-subtle',
       activeIcon: 'text-foreground',
     },
   };
@@ -159,7 +159,7 @@ export function DashboardSidebar({
             variant="outline"
             size="sm"
             onClick={onLogout}
-            className="w-full justify-start text-foreground hover:bg-destructive/30 text-xs font-bold"
+            className="w-full justify-start text-destructive-foreground hover:bg-destructive/30 text-xs font-bold"
           >
             <LogOut className="h-4 w-4" /> Đăng xuất
           </Button>

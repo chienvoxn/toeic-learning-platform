@@ -187,7 +187,7 @@ export function ProfilePage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-border pb-6">
         <div className="flex items-center gap-4">
           <Avatar className="h-14 w-14 shadow-brutal-sm">
-            <AvatarFallback className="text-base bg-primary text-foreground">
+            <AvatarFallback className="text-base bg-primary text-primary-foreground">
               <UserInitials name={user?.displayName} email={user?.email} />
             </AvatarFallback>
           </Avatar>
@@ -204,7 +204,7 @@ export function ProfilePage() {
 
       {/* Brutalist Tab Switcher */}
       <div
-        className="inline-flex flex-wrap rounded-md border-[1.5px] border-border bg-muted p-1 gap-1"
+        className="inline-flex flex-wrap rounded-md border border-border bg-muted p-1 gap-1"
         role="tablist"
         aria-label="Cài đặt tài khoản cá nhân"
       >
@@ -221,7 +221,7 @@ export function ProfilePage() {
           className={cn(
             'px-4 py-2 text-xs sm:text-sm font-bold rounded-sm transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             activeTab === 'info'
-              ? 'bg-primary text-foreground border border-border shadow-subtle'
+              ? 'bg-primary text-primary-foreground border border-border shadow-subtle'
               : 'text-ink-muted hover:text-foreground border border-transparent'
           )}
         >
@@ -240,7 +240,7 @@ export function ProfilePage() {
           className={cn(
             'px-4 py-2 text-xs sm:text-sm font-bold rounded-sm transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             activeTab === 'password'
-              ? 'bg-primary text-foreground border border-border shadow-subtle'
+              ? 'bg-primary text-primary-foreground border border-border shadow-subtle'
               : 'text-ink-muted hover:text-foreground border border-transparent'
           )}
         >

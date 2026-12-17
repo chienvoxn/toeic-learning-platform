@@ -7,10 +7,10 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, variant = 'default', ...props }: CardProps) {
   const variants = {
-    default: 'rounded-lg border-[1.5px] border-border bg-card text-card-foreground shadow-brutal-sm',
-    elevated: 'rounded-lg border-2 border-border bg-card text-card-foreground shadow-brutal',
-    flat: 'rounded-lg border border-border bg-card text-card-foreground shadow-none',
-    muted: 'rounded-lg border border-border bg-muted text-foreground shadow-none',
+    default: 'rounded-xl border border-border bg-card text-card-foreground shadow-brutal-sm',
+    elevated: 'rounded-xl border border-border bg-card text-card-foreground shadow-brutal',
+    flat: 'rounded-xl border border-border bg-card text-card-foreground shadow-none',
+    muted: 'rounded-xl border border-border bg-muted text-foreground shadow-none',
   };
 
   return (

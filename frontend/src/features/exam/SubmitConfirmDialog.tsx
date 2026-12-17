@@ -58,7 +58,7 @@ export function SubmitConfirmDialog({
       >
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-md bg-primary border-[1.5px] border-border text-foreground flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-md bg-primary border border-border text-foreground flex items-center justify-center shrink-0">
               <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
@@ -71,7 +71,7 @@ export function SubmitConfirmDialog({
         </DialogHeader>
 
         {/* Exam Summary Dossier */}
-        <div className="rounded-md border-[1.5px] border-border bg-background p-4 space-y-2.5 text-sm">
+        <div className="rounded-md border border-border bg-background p-4 space-y-2.5 text-sm">
           <div className="flex items-center justify-between text-ink-muted">
             <span>Tổng số câu:</span>
             <span className="font-mono tabular-nums font-extrabold text-foreground">{totalQuestions}</span>

@@ -129,7 +129,7 @@ export function LessonCard({
       <CardFooter className="pt-0 flex items-center justify-between gap-2">
         <Link
           to={`/learner/listening/${lesson.id}`}
-          className="inline-flex flex-1 items-center justify-center gap-2 h-9 px-3 rounded-md border-2 border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex flex-1 items-center justify-center gap-2 h-9 px-3 rounded-md border border-border bg-primary text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Play className="h-4 w-4" aria-hidden="true" />
           {hasProgress && !progress?.completed ? 'Nghe tiếp' : 'Phát bài'}

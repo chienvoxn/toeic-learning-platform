@@ -430,7 +430,7 @@ export function FlashcardStudyPage() {
 
     return (
       <div className="max-w-2xl mx-auto py-8 space-y-6" data-testid="flashcard-study-summary">
-        <Card className="p-8 bg-surface border-2 border-border shadow-hard space-y-6 text-center">
+        <Card className="p-8 bg-surface border border-border shadow-hard space-y-6 text-center">
           <div className="inline-flex p-4 rounded-full bg-success/20 border-2 border-success text-success-dark mx-auto">
             <CheckCircle2 className="h-12 w-12" />
           </div>
@@ -585,7 +585,7 @@ export function FlashcardStudyPage() {
 
       {/* Flashcard Canvas */}
       <Card
-        className="p-6 sm:p-10 bg-surface border-2 border-border shadow-hard min-h-[380px] flex flex-col justify-between transition-all"
+        className="p-6 sm:p-10 bg-surface border border-border shadow-hard min-h-[380px] flex flex-col justify-between transition-all"
         data-testid="study-flashcard"
       >
         {/* Front Face: English Word, IPA, POS */}

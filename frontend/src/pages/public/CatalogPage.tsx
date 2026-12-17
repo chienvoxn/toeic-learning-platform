@@ -119,12 +119,12 @@ export function CatalogPage() {
               <span>Đang tải danh mục...</span>
             </div>
           ) : isError ? (
-            <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground bg-destructive/40 px-3.5 py-2 rounded-sm border border-border">
+            <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-destructive-foreground bg-destructive/40 px-3.5 py-2 rounded-sm border border-border">
               <BookOpen className="h-4 w-4" />
               <span>Không thể tải dữ liệu</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground bg-surface px-3.5 py-2 rounded-sm border-[1.5px] border-border shadow-subtle">
+            <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground bg-surface px-3.5 py-2 rounded-sm border border-border shadow-subtle">
               <BookOpen className="h-4 w-4" />
               <span>
                 Hiển thị {filteredQuizzes.length} / {quizzes.length} đề thi

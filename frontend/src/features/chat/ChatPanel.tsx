@@ -526,7 +526,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
       {isServiceUnavailable && (
         <div
           role="alert"
-          className="shrink-0 m-2 p-2 rounded-md border-2 border-border bg-warning/20 flex flex-wrap items-center justify-between gap-3"
+          className="shrink-0 m-2 p-2 rounded-md border border-border bg-warning/20 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -620,7 +620,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
               </div>
             ) : messages.length === 0 && !pendingText && !failedDraft ? (
               <div className="min-h-full flex flex-col items-center justify-center text-center px-2 py-6 max-w-lg mx-auto space-y-4">
-                <div className="h-12 w-12 rounded-md bg-secondary/50 border-2 border-border flex items-center justify-center">
+                <div className="h-12 w-12 rounded-md bg-secondary/50 border border-border flex items-center justify-center">
                   <Sparkles className="h-6 w-6 text-foreground" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
@@ -685,7 +685,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
                           : isNeutralNotice
                             ? 'bg-muted/70 text-foreground border-border'
                             : isPartial
-                              ? 'bg-warning/15 text-foreground border-border'
+                              ? 'bg-warning/15 text-warning-foreground border-border'
                               : 'bg-background text-foreground border-border'
                       )}
                     >
@@ -700,7 +700,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
                               {msg.warnings.map(w => (
                                 <div
                                   key={w}
-                                  className="flex items-start gap-1.5 text-xs font-semibold text-foreground bg-warning/30 border border-border/60 rounded-sm px-2 py-1"
+                                  className="flex items-start gap-1.5 text-xs font-semibold text-warning-foreground bg-warning/30 border border-border/60 rounded-sm px-2 py-1"
                                 >
                                   <AlertTriangle
                                     className="h-3.5 w-3.5 shrink-0 mt-0.5"
@@ -756,7 +756,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
             {/* Failed message kept in chat with safe idempotent Retry (UI-06, UI-07) */}
             {failedDraft && !pendingText && (
               <div className="flex flex-col max-w-[92%] sm:max-w-[82%] ml-auto items-end space-y-1.5">
-                <div className="w-full rounded-md border-2 border-destructive bg-destructive/10 text-foreground px-3.5 py-2.5">
+                <div className="w-full rounded-md border-2 border-destructive bg-destructive/10 text-destructive-foreground px-3.5 py-2.5">
                   <p className="text-sm whitespace-pre-wrap break-words">
                     {failedDraft.message}
                   </p>
@@ -811,7 +811,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
                   onChange={e => setInputText(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Nhập câu hỏi TOEIC (Enter để gửi, Shift+Enter xuống dòng)…"
-                  className="w-full resize-none rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <Button

@@ -1321,7 +1321,7 @@ export function QuizEditPage() {
 
             {/* Detailed Checklist Card */}
             {isChecklistOpen && (
-              <div className="rounded-md border-[1.5px] border-border bg-surface p-3.5 text-xs space-y-2.5">
+              <div className="rounded-md border border-border bg-surface p-3.5 text-xs space-y-2.5">
                 <div className="flex items-center justify-between border-b border-border/20 pb-1.5">
                   <span className="font-extrabold text-foreground uppercase tracking-wider text-[11px]">
                     Checklist kiểm tra trước khi xuất bản
@@ -1649,7 +1649,7 @@ export function QuizEditPage() {
                   {isAttributionTextMissing && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-md border border-border bg-warning/40 px-3 py-2 text-foreground"
+                      className="flex items-start gap-2 rounded-md border border-border bg-warning/40 px-3 py-2 text-warning-foreground"
                     >
                       <AlertTriangle
                         className="h-4 w-4 text-foreground shrink-0 mt-0.5"
@@ -1813,7 +1813,7 @@ export function QuizEditPage() {
                       className={cn(
                         'w-full flex items-center justify-between p-2.5 rounded-md border text-xs text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         isActive
-                          ? 'border-[1.5px] border-border bg-secondary/45 font-bold text-foreground shadow-subtle'
+                          ? 'border border-border bg-secondary/45 font-bold text-foreground shadow-subtle'
                           : 'border-border/40 bg-background hover:bg-muted text-foreground'
                       )}
                     >
@@ -1821,7 +1821,7 @@ export function QuizEditPage() {
                         <span
                           className={cn(
                             'h-6 w-6 rounded-sm font-mono font-bold flex items-center justify-center text-[11px] shrink-0 border border-border',
-                            isActive ? 'bg-primary text-foreground' : 'bg-surface text-ink-muted'
+                            isActive ? 'bg-primary text-primary-foreground' : 'bg-surface text-ink-muted'
                           )}
                         >
                           {idx + 1}
@@ -1933,7 +1933,7 @@ export function QuizEditPage() {
                 const activeDefects = getQuestionDefects(activeQuestion, part);
                 if (activeDefects.isComplete) return null;
                 return (
-                  <div className="bg-warning/15 border-[1.5px] border-border rounded-md p-3 text-xs space-y-1.5">
+                  <div className="bg-warning/15 border border-border rounded-md p-3 text-xs space-y-1.5">
                     <div className="font-bold flex items-center gap-1.5 text-foreground">
                       <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
                       <span>Câu #{activeQuestionIdx + 1} chưa đủ điều kiện xuất bản do thiếu:</span>
@@ -1975,7 +1975,7 @@ export function QuizEditPage() {
               })()}
 
               {/* TOEIC Media & Passage Fields */}
-              <div className="space-y-4 p-4 rounded-md bg-background border-[1.5px] border-border">
+              <div className="space-y-4 p-4 rounded-md bg-background border border-border">
                 <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider">
                   Đa phương tiện & đoạn văn (Part {part})
                 </h3>
@@ -2029,7 +2029,7 @@ export function QuizEditPage() {
                     </Alert>
                   )}
                   {audioUploadSuccess && !audioUploadError && (
-                    <p className="text-xs font-semibold text-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
+                    <p className="text-xs font-semibold text-success-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
                       {audioUploadSuccess}
                     </p>
                   )}
@@ -2087,12 +2087,12 @@ export function QuizEditPage() {
                     </Alert>
                   )}
                   {imageUploadSuccess && !imageUploadError && (
-                    <p className="text-xs font-semibold text-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
+                    <p className="text-xs font-semibold text-success-foreground bg-success/40 border border-border rounded-sm px-2.5 py-1 inline-block">
                       {imageUploadSuccess}
                     </p>
                   )}
                   {activeQuestion.imageUrl && (
-                    <div className="mt-2 max-h-48 rounded-md overflow-hidden border-[1.5px] border-border p-1.5 flex justify-center bg-surface">
+                    <div className="mt-2 max-h-48 rounded-md overflow-hidden border border-border p-1.5 flex justify-center bg-surface">
                       <ProtectedImage
                         src={activeQuestion.imageUrl}
                         alt={`Xem trước hình ảnh câu ${activeQuestionIdx + 1}`}
@@ -2117,7 +2117,7 @@ export function QuizEditPage() {
                     value={activeQuestion.passageText || ''}
                     onChange={(e) => handleUpdateActiveQuestion('passageText', e.target.value)}
                     placeholder="Dán nội dung đoạn văn, email, bài báo đọc hiểu vào đây..."
-                    className="w-full rounded-md border-[1.5px] border-border bg-surface p-2.5 text-xs text-foreground font-serif placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="w-full rounded-md border border-border bg-surface p-2.5 text-xs text-foreground font-serif placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -2134,7 +2134,7 @@ export function QuizEditPage() {
                   value={activeQuestion.prompt}
                   onChange={(e) => handleUpdateActiveQuestion('prompt', e.target.value)}
                   placeholder="Nhập nội dung câu hỏi hoặc câu điền khuyết..."
-                  className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 />
               </div>
 
@@ -2161,7 +2161,7 @@ export function QuizEditPage() {
                         className={cn(
                           'h-10 w-10 rounded-md font-mono font-extrabold text-sm shrink-0 border-[1.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
                           isCorrect
-                            ? 'bg-success text-foreground border-border shadow-brutal-sm'
+                            ? 'bg-success text-success-foreground border-border shadow-brutal-sm'
                             : 'bg-background text-ink-muted border-border hover:bg-muted hover:text-foreground'
                         )}
                         title="Bấm để đánh dấu đây là đáp án đúng"
@@ -2196,7 +2196,7 @@ export function QuizEditPage() {
                   value={activeQuestion.explanation}
                   onChange={(e) => handleUpdateActiveQuestion('explanation', e.target.value)}
                   placeholder="Giải thích ngữ pháp, từ vựng hoặc lý do chọn đáp án này..."
-                  className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 />
               </div>
             </Card>

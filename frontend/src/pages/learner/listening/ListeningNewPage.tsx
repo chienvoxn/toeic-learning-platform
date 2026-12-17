@@ -340,7 +340,7 @@ function ListeningNewPageContent() {
         actions={
           <Link
             to="/learner/listening"
-            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border-[1.5px] border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-surface text-sm font-bold text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Quay lại thư viện
@@ -375,19 +375,19 @@ function ListeningNewPageContent() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <CardTitle>Chọn nguồn video</CardTitle>
               <Tabs.List
-                className="inline-flex rounded-md border-[1.5px] border-border bg-muted p-1 gap-1"
+                className="inline-flex rounded-md border border-border bg-muted p-1 gap-1"
                 aria-label="Nguồn video luyện nghe"
               >
                 <Tabs.Trigger
                   value="UPLOAD"
-                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Film className="h-4 w-4" aria-hidden="true" />
                   Tải MP4
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="YOUTUBE"
-                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Youtube className="h-4 w-4" aria-hidden="true" />
                   Link YouTube
@@ -463,12 +463,12 @@ function ListeningNewPageContent() {
                     rows={3}
                     placeholder="Ghi chú ngắn về nội dung bài nghe..."
                     disabled={isUploading || isCreatingMp4Lesson}
-                    className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     {...mp4Form.register('description')}
                   />
                   {mp4Form.formState.errors.description?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {mp4Form.formState.errors.description.message}
@@ -507,7 +507,7 @@ function ListeningNewPageContent() {
                   </label>
                   {mp4Form.formState.errors.rightsConfirmed?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {mp4Form.formState.errors.rightsConfirmed.message}
@@ -576,12 +576,12 @@ function ListeningNewPageContent() {
                     rows={3}
                     placeholder="Ghi chú ngắn về nội dung video..."
                     disabled={isCreatingYoutubeLesson}
-                    className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     {...youtubeForm.register('description')}
                   />
                   {youtubeForm.formState.errors.description?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {youtubeForm.formState.errors.description.message}
@@ -620,7 +620,7 @@ function ListeningNewPageContent() {
                   </label>
                   {youtubeForm.formState.errors.rightsConfirmed?.message && (
                     <p
-                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-foreground"
+                      className="inline-block rounded-sm border border-border bg-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive-foreground"
                       role="alert"
                     >
                       {youtubeForm.formState.errors.rightsConfirmed.message}

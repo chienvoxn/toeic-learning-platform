@@ -52,7 +52,7 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   return (
-    <Card variant="flat" className={cn('border-[1.5px] border-border bg-surface overflow-hidden flex flex-col', className)}>
+    <Card variant="flat" className={cn('border border-border bg-surface overflow-hidden flex flex-col', className)}>
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-muted">

@@ -135,7 +135,7 @@ export function PublishDeckDialog({
         </div>
 
         {isCopiedDeck && (
-          <div className="mb-4 rounded-md border border-warning bg-warning/10 p-3 text-sm text-foreground">
+          <div className="mb-4 rounded-md border border-warning bg-warning/10 p-3 text-sm text-warning-foreground">
             Bộ từ vựng này được sao chép từ bộ khác nên không thể đăng công khai lại (COPY_NOT_PUBLISHABLE).
           </div>
         )}

@@ -60,7 +60,7 @@ export function LandingPage() {
 
             <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-foreground tracking-tight leading-[1.22] sm:leading-[1.18] xl:leading-[1.16]">
               Luyện thi TOEIC{' '}
-              <span className="inline-block bg-primary px-3 py-1 border-2 border-border shadow-subtle my-1 align-baseline">
+              <span className="inline-block bg-primary px-3 py-1 border border-border shadow-subtle my-1 align-baseline">
                 đúng cấu trúc,
               </span>{' '}
               rõ từng lỗi sai.
@@ -111,7 +111,7 @@ export function LandingPage() {
                 <span className="font-sans text-xs font-bold tracking-wider uppercase">
                   Minh họa phòng thi · Part 5
                 </span>
-                <span className="font-mono tabular-nums text-xs font-bold bg-warning text-foreground px-2 py-0.5 rounded-sm border border-border">
+                <span className="font-mono tabular-nums text-xs font-bold bg-warning text-warning-foreground px-2 py-0.5 rounded-sm border border-border">
                   01:14:20
                 </span>
               </div>
@@ -119,7 +119,7 @@ export function LandingPage() {
               <div className="p-5 sm:p-6 space-y-4 bg-surface">
                 <div className="flex items-center justify-between text-xs border-b border-border/20 pb-3">
                   <span className="font-mono font-bold text-foreground">Câu 04 / 30</span>
-                  <span className="text-xs px-2 py-0.5 rounded-sm bg-success border border-border font-bold text-foreground">
+                  <span className="text-xs px-2 py-0.5 rounded-sm bg-success border border-border font-bold text-success-foreground">
                     Minh họa câu hỏi
                   </span>
                 </div>
@@ -139,7 +139,7 @@ export function LandingPage() {
                       key={opt.key}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-md border text-sm ${
                         opt.selected
-                          ? 'bg-primary border-2 border-border font-bold text-foreground shadow-subtle'
+                          ? 'bg-primary border border-border font-bold text-foreground shadow-subtle'
                           : 'bg-background border-border/40 text-foreground'
                       }`}
                     >
@@ -186,7 +186,7 @@ export function LandingPage() {
         <div className="space-y-8">
           {/* Listening Wing */}
           {showListening && (
-            <div className="border-2 border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
+            <div className="border border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
               <div className="bg-secondary border-b-2 border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <Headphones className="h-5 w-5 text-foreground" />
@@ -233,7 +233,7 @@ export function LandingPage() {
 
           {/* Reading Wing */}
           {showReading && (
-            <div className="border-2 border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
+            <div className="border border-border rounded-lg bg-surface overflow-hidden shadow-brutal-sm">
               <div className="bg-primary border-b-2 border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <FileText className="h-5 w-5 text-foreground" />
@@ -272,7 +272,7 @@ export function LandingPage() {
                 <div className="border-t border-border/20 bg-background p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5 max-w-2xl">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-sm font-extrabold px-2.5 py-0.5 rounded-sm border border-border bg-primary text-foreground">
+                      <span className="font-mono text-sm font-extrabold px-2.5 py-0.5 rounded-sm border border-border bg-primary text-primary-foreground">
                         Part {readingPart7.part}
                       </span>
                       <span className="font-mono text-xs font-bold text-foreground">
@@ -310,7 +310,7 @@ export function LandingPage() {
               </h2>
             </div>
 
-            <div className="border-2 border-border rounded-lg bg-surface divide-y divide-border/20 overflow-hidden">
+            <div className="border border-border rounded-lg bg-surface divide-y divide-border/20 overflow-hidden">
               {[
                 {
                   step: '01',
@@ -329,7 +329,7 @@ export function LandingPage() {
                 },
               ].map((item) => (
                 <div key={item.step} className="p-5 flex items-start gap-4">
-                  <span className="font-mono text-base font-extrabold px-2.5 py-1 rounded-sm border border-border bg-primary text-foreground shrink-0">
+                  <span className="font-mono text-base font-extrabold px-2.5 py-1 rounded-sm border border-border bg-primary text-primary-foreground shrink-0">
                     {item.step}
                   </span>
                   <div className="space-y-1">
@@ -366,7 +366,7 @@ export function LandingPage() {
               </Card>
 
               <Card variant="flat" className="p-6 space-y-3">
-                <div className="h-10 w-10 rounded-sm border border-border bg-success flex items-center justify-center text-foreground">
+                <div className="h-10 w-10 rounded-sm border border-border bg-success flex items-center justify-center text-success-foreground">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-extrabold text-foreground">
@@ -397,7 +397,7 @@ export function LandingPage() {
 
       {/* 4. Editorial Call to Action */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-lg bg-primary border-2 border-border shadow-brutal-lg p-8 md:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 text-foreground">
+        <div className="rounded-lg bg-primary border border-border shadow-brutal-lg p-8 md:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 text-foreground">
           <div className="space-y-2.5 max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm border border-border bg-surface inline-block">
               Bắt đầu miễn phí

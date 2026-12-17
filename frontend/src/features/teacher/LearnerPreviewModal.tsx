@@ -161,7 +161,7 @@ export function LearnerPreviewModal({
                         className={cn(
                           'h-7 min-w-[28px] px-2 rounded-sm font-mono text-xs font-bold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           active
-                            ? 'bg-primary text-foreground border-border shadow-subtle'
+                            ? 'bg-primary text-primary-foreground border-border shadow-subtle'
                             : answered
                               ? 'bg-secondary/50 text-foreground border-border'
                               : 'bg-surface text-ink-muted border-border/50 hover:bg-muted'
@@ -176,7 +176,7 @@ export function LearnerPreviewModal({
 
               {/* Media Preview (Audio / Image / Passage) */}
               {currentQ.audioUrl && (
-                <div className="p-3.5 bg-surface border-[1.5px] border-border rounded-md space-y-1.5">
+                <div className="p-3.5 bg-surface border border-border rounded-md space-y-1.5">
                   <span className="text-xs font-extrabold text-foreground uppercase tracking-wider block">
                     Audio bài nghe TOEIC
                   </span>
@@ -185,13 +185,13 @@ export function LearnerPreviewModal({
               )}
 
               {currentQ.imageUrl && (
-                <div className="rounded-md overflow-hidden border-[1.5px] border-border max-h-72 flex justify-center bg-surface p-2">
+                <div className="rounded-md overflow-hidden border border-border max-h-72 flex justify-center bg-surface p-2">
                   <ProtectedImage src={currentQ.imageUrl} alt={`Hình minh họa câu ${safeIdx + 1}`} className="max-h-64 object-contain" />
                 </div>
               )}
 
               {currentQ.passageText && (
-                <div className="p-4 bg-surface border-[1.5px] border-border rounded-md text-xs md:text-sm font-serif whitespace-pre-wrap text-foreground leading-relaxed">
+                <div className="p-4 bg-surface border border-border rounded-md text-xs md:text-sm font-serif whitespace-pre-wrap text-foreground leading-relaxed">
                   <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block font-sans mb-1.5">
                     Đoạn văn đọc hiểu
                   </span>
@@ -200,7 +200,7 @@ export function LearnerPreviewModal({
               )}
 
               {/* Question Prompt */}
-              <div className="p-5 rounded-md bg-surface border-[1.5px] border-border shadow-brutal-sm space-y-2">
+              <div className="p-5 rounded-md bg-surface border border-border shadow-brutal-sm space-y-2">
                 <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block">
                   Nội dung câu hỏi
                 </span>
@@ -234,7 +234,7 @@ export function LearnerPreviewModal({
                       <div
                         className={cn(
                           'h-7 w-7 rounded-sm font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-border transition-colors',
-                          selected ? 'bg-primary text-foreground' : 'bg-background text-foreground'
+                          selected ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground'
                         )}
                       >
                         {choiceKey}
@@ -265,7 +265,7 @@ export function LearnerPreviewModal({
                 </Button>
 
                 {showExplanation && (
-                  <div className="mt-3 p-4 rounded-md bg-success/35 border-[1.5px] border-border text-xs text-foreground space-y-2">
+                  <div className="mt-3 p-4 rounded-md bg-success/35 border border-border text-xs text-success-foreground space-y-2">
                     <div className="flex items-center gap-2 font-extrabold">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>Đáp án đúng được cài đặt: ({currentQ.answer || 'Chưa chọn'})</span>

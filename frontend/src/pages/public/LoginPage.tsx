@@ -64,12 +64,12 @@ export function LoginPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-12 lg:py-16">
-      <div className="border-2 border-border rounded-lg shadow-brutal-lg overflow-hidden bg-surface grid grid-cols-1 lg:grid-cols-12">
+      <div className="border border-border rounded-lg shadow-brutal-lg overflow-hidden bg-surface grid grid-cols-1 lg:grid-cols-12">
         {/* Left Brand & Editorial Context Panel */}
         <div className="lg:col-span-5 bg-muted border-b-2 lg:border-b-0 lg:border-r-2 border-border p-5 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 sm:gap-8">
           <div className="space-y-4 sm:space-y-5">
             <Link to="/" className="inline-flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-sm border-[1.5px] border-border bg-primary text-foreground flex items-center justify-center">
+              <div className="h-9 w-9 rounded-sm border border-border bg-primary text-primary-foreground flex items-center justify-center">
                 <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
                   <path d="M4 5.5H20V9H13.75V19H10.25V9H4V5.5Z" fill="currentColor" />
                   <rect x="16.5" y="13" width="3.5" height="6" fill="currentColor" />

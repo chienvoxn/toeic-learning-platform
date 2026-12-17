@@ -155,7 +155,7 @@ export function QuestionCanvas({
   return (
     <Card
       variant="flat"
-      className={`flex-1 flex min-w-0 flex-col border-[1.5px] border-border bg-surface shadow-brutal-sm ${question.part === 1 ? 'p-3 sm:p-4' : 'min-h-[460px] p-4 sm:p-6'}`}
+      className={`flex-1 flex min-w-0 flex-col border border-border bg-surface shadow-brutal-sm ${question.part === 1 ? 'p-3 sm:p-4' : 'min-h-[460px] p-4 sm:p-6'}`}
     >
       {/* Top Question Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b-[1.5px] border-border">
@@ -206,7 +206,7 @@ export function QuestionCanvas({
       <div className="flex-1 mb-6 space-y-5">
         {/* Listening Audio Player */}
         {question.audioUrl && (
-          <div className="p-3.5 sm:p-4 rounded-md bg-secondary/25 border-[1.5px] border-border space-y-2">
+          <div className="p-3.5 sm:p-4 rounded-md bg-secondary/25 border border-border space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-foreground uppercase tracking-wider">
               <span className="flex items-center gap-2">
                 <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -214,7 +214,7 @@ export function QuestionCanvas({
               </span>
             </div>
             {audioError || audioMedia.status === 'error' ? (
-              <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-foreground">
+              <div className="flex items-center justify-between gap-2 p-3 rounded-sm bg-destructive/30 border border-border text-xs font-semibold text-destructive-foreground">
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{audioMedia.error || 'Không thể tải tệp âm thanh cho câu hỏi này. Vui lòng kiểm tra kết nối mạng.'}</span>
@@ -256,7 +256,7 @@ export function QuestionCanvas({
 
         {/* Question Image */}
         {question.imageUrl && (
-          <div className="rounded-md border-[1.5px] border-border bg-background p-3 sm:p-4 space-y-2.5">
+          <div className="rounded-md border border-border bg-background p-3 sm:p-4 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink-muted uppercase tracking-wider">
               <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Hình ảnh minh họa</span>
@@ -304,7 +304,7 @@ export function QuestionCanvas({
         {/* Split Layout for Passage Questions on Wide Viewports */}
         <div className={hasPassage ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start' : 'space-y-5'}>
           {hasPassage && (
-            <div className="xl:col-span-6 p-4 sm:p-5 rounded-md bg-background border-[1.5px] border-border space-y-3">
+            <div className="xl:col-span-6 p-4 sm:p-5 rounded-md bg-background border border-border space-y-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-foreground uppercase tracking-wider border-b border-border/40 pb-2">
                 <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Đoạn văn đọc hiểu</span>
@@ -320,7 +320,7 @@ export function QuestionCanvas({
             <div
               ref={promptContainerRef}
               tabIndex={-1}
-              className={`rounded-md bg-background/80 border-[1.5px] border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${question.part === 1 ? 'p-3' : 'p-4 sm:p-5'}`}
+              className={`rounded-md bg-background/80 border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${question.part === 1 ? 'p-3' : 'p-4 sm:p-5'}`}
             >
               <p className="text-base sm:text-lg font-bold text-foreground leading-relaxed whitespace-pre-wrap select-text">
                 {question.part === 1
@@ -369,9 +369,9 @@ export function QuestionCanvas({
                     }`}
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-border font-mono text-xs font-extrabold transition-colors ${
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-border font-mono text-xs font-extrabold transition-colors ${
                         isSelected
-                          ? 'bg-primary text-foreground'
+                          ? 'bg-primary text-primary-foreground'
                           : 'bg-background text-foreground'
                       }`}
                     >

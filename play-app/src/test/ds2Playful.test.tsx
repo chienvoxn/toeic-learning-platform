@@ -22,7 +22,7 @@ jest.mock('expo-speech', () => ({
 
 describe('DS2 Playful & Gamified Design System', () => {
   it('locks DS2 tokens to exact specification values', () => {
-    expect(colors.canvas).toBe('#F8FAFC');
+    expect(colors.canvas).toBe('#F7F8FC');
     expect(colors.surface).toBe('#FFFFFF');
     expect(colors.subtle).toBe('#F1F5F9');
     expect(colors.media).toBe('#0F172A');
@@ -30,10 +30,10 @@ describe('DS2 Playful & Gamified Design System', () => {
     expect(colors.inkSecondary).toBe('#64748B');
     expect(colors.borderNeutral).toBe('#E2E8F0');
     expect(colors.borderLipNeutral).toBe('#CBD5E1');
-    expect(colors.brandPrimary).toBe('#22C55E');
-    expect(colors.brandPrimaryLip).toBe('#16A34A');
-    expect(colors.brandSecondary).toBe('#0EA5E9');
-    expect(colors.brandSecondaryLip).toBe('#0284C7');
+    expect(colors.brandPrimary).toBe('#4F46E5');
+    expect(colors.brandPrimaryLip).toBe('#4338CA');
+    expect(colors.brandSecondary).toBe('#2DD4BF');
+    expect(colors.brandSecondaryLip).toBe('#0D9488');
     expect(colors.accentReward).toBe('#F59E0B');
     expect(colors.accentRewardLip).toBe('#D97706');
     expect(colors.accentRewardTint).toBe('#FEF3C7');

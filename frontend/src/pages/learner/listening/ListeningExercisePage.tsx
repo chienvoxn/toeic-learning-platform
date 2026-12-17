@@ -116,7 +116,7 @@ function ListeningExerciseContent({ lessonId }: { lessonId?: string }) {
   if (summary) {
     return (
       <div className="mx-auto max-w-3xl space-y-6 p-6">
-        <div className="rounded-lg border-2 border-border bg-card p-6 shadow-brutal-sm">
+        <div className="rounded-lg border border-border bg-card p-6 shadow-brutal-sm">
           <h1 className="text-2xl font-extrabold text-ink">Đã nộp bài tập</h1>
           <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
             <div>
@@ -147,13 +147,13 @@ function ListeningExerciseContent({ lessonId }: { lessonId?: string }) {
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
               to={`/learner/listening/exercises/attempts/${encodeURIComponent(summary.attemptId)}`}
-              className="inline-flex items-center rounded-md border-2 border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover"
+              className="inline-flex items-center rounded-md border border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover"
             >
               Xem chi tiết đáp án
             </Link>
             <Link
               to={`/listening/${encodeURIComponent(lessonId)}`}
-              className="inline-flex items-center rounded-md border-2 border-border bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+              className="inline-flex items-center rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
             >
               Quay lại bài nghe
             </Link>
@@ -216,7 +216,7 @@ function ListeningExerciseContent({ lessonId }: { lessonId?: string }) {
           type="button"
           onClick={() => void handleSubmit()}
           disabled={submitting}
-          className="inline-flex items-center rounded-md border-2 border-border bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover disabled:opacity-60"
+          className="inline-flex items-center rounded-md border border-border bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover disabled:opacity-60"
         >
           {submitting ? 'Đang nộp bài...' : 'Nộp bài'}
         </button>

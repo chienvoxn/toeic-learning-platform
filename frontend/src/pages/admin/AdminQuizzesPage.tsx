@@ -401,7 +401,7 @@ export function AdminQuizzesPage() {
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
           <DialogHeader>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-md bg-warning/50 border border-border text-foreground shrink-0">
+              <div className="p-2 rounded-md bg-warning/50 border border-border text-warning-foreground shrink-0">
                 <Eye className="h-5 w-5" />
               </div>
               <div>
@@ -425,7 +425,7 @@ export function AdminQuizzesPage() {
               </Alert>
             ) : detailData ? (
               <div className="space-y-4">
-                <div className="bg-background p-4 rounded-md border-[1.5px] border-border space-y-2 text-xs">
+                <div className="bg-background p-4 rounded-md border border-border space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <p className="font-extrabold text-foreground text-sm">{detailData.quiz.title}</p>
                     <StatusBadge status={detailData.quiz.status} />
@@ -457,7 +457,7 @@ export function AdminQuizzesPage() {
                       const choiceKeys = Object.keys(q.choices || {});
 
                       return (
-                        <div key={q.id || idx} className="p-3.5 bg-surface rounded-md border-[1.5px] border-border space-y-3 text-xs">
+                        <div key={q.id || idx} className="p-3.5 bg-surface rounded-md border border-border space-y-3 text-xs">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <span className="font-mono font-extrabold bg-muted px-2 py-0.5 rounded-sm border border-border text-foreground">
                               Câu #{idx + 1}

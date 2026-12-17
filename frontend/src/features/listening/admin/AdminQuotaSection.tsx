@@ -171,7 +171,7 @@ export function AdminQuotaSection() {
     <section aria-label="Hạn mức người dùng" className="space-y-4">
       <form
         onSubmit={handleLookup}
-        className="flex flex-col gap-3 rounded-md border-2 border-border bg-surface p-4 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-end"
       >
         <div className="flex-1">
           <label
@@ -211,7 +211,7 @@ export function AdminQuotaSection() {
       {usageData && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-md border-2 border-border bg-surface p-4">
+            <div className="rounded-md border border-border bg-surface p-4">
               <h3 className="text-xs font-bold uppercase text-ink-muted">
                 Mức sử dụng hiện tại
               </h3>
@@ -224,7 +224,7 @@ export function AdminQuotaSection() {
               </p>
             </div>
 
-            <div className="rounded-md border-2 border-border bg-surface p-4">
+            <div className="rounded-md border border-border bg-surface p-4">
               <h3 className="text-xs font-bold uppercase text-ink-muted">
                 Hạn mức hiệu lực — LEARNER
               </h3>
@@ -246,7 +246,7 @@ export function AdminQuotaSection() {
               </p>
             </div>
 
-            <div className="rounded-md border-2 border-border bg-surface p-4">
+            <div className="rounded-md border border-border bg-surface p-4">
               <h3 className="text-xs font-bold uppercase text-ink-muted">
                 Hạn mức hiệu lực — TEACHER
               </h3>
@@ -271,7 +271,7 @@ export function AdminQuotaSection() {
 
           <form
             onSubmit={handleSave}
-            className="space-y-4 rounded-md border-2 border-border bg-surface p-4"
+            className="space-y-4 rounded-md border border-border bg-surface p-4"
           >
             <h3 className="text-base font-extrabold text-foreground">
               Ghi đè hạn mức người dùng

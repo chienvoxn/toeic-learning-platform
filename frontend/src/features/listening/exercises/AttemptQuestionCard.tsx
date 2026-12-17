@@ -21,7 +21,7 @@ export function AttemptQuestionCard({
 
   return (
     <fieldset
-      className="rounded-lg border-2 border-border bg-card p-4 shadow-brutal-sm"
+      className="rounded-lg border border-border bg-card p-4 shadow-brutal-sm"
       disabled={disabled}
     >
       <legend className="sr-only">Câu hỏi {question.position}</legend>

@@ -119,7 +119,7 @@ export function FlashcardPreviewPage() {
 
       {/* Flashcard Canvas */}
       <Card
-        className="p-8 sm:p-12 bg-surface border-2 border-border shadow-hard min-h-[360px] flex flex-col justify-between cursor-pointer select-none hover:border-primary transition-colors"
+        className="p-8 sm:p-12 bg-surface border border-border shadow-hard min-h-[360px] flex flex-col justify-between cursor-pointer select-none hover:border-primary transition-colors"
         onClick={() => setIsFlipped((f) => !f)}
         data-testid="preview-card-canvas"
       >

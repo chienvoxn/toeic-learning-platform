@@ -172,7 +172,7 @@ export function NotesPanel({
           onChange={(e) => setBody(e.target.value)}
           disabled={createMutation.isPending}
           placeholder="Ghi lại từ vựng, cụm câu hay cần nhớ..."
-          className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -266,7 +266,7 @@ export function NotesPanel({
                       onChange={(e) => setEditBody(e.target.value)}
                       disabled={updateMutation.isPending}
                       aria-label="Nội dung chỉnh sửa ghi chú"
-                      className="w-full rounded-md border-[1.5px] border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground">

@@ -416,7 +416,7 @@ export function PlayerShell({
                 href={status.youtube.watchUrl}
                 target="_blank"
                 rel="noopener"
-                className="inline-flex items-center gap-1.5 rounded-md border-2 border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-brutal-sm hover:bg-primary-hover transition-colors"
               >
                 Mở trên YouTube
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -443,7 +443,7 @@ export function PlayerShell({
           data-testid="youtube-player-container"
           className={
             hasMountedYoutube && (status.kind === 'ready' || status.kind === 'error')
-              ? 'w-full min-w-[200px] min-h-[200px] aspect-video rounded-lg border-2 border-border bg-ink overflow-hidden shadow-brutal-sm'
+              ? 'w-full min-w-[200px] min-h-[200px] aspect-video rounded-lg border border-border bg-ink overflow-hidden shadow-brutal-sm'
               : 'hidden'
           }
         />
@@ -464,7 +464,7 @@ export function PlayerShell({
                     href={status.watchUrl}
                     target="_blank"
                     rel="noopener"
-                    className="inline-flex items-center gap-1.5 rounded-md border-[1.5px] border-border bg-surface px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted"
                   >
                     Mở trên YouTube
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -516,7 +516,7 @@ export function PlayerShell({
         </Alert>
       )}
 
-      <div className="w-full min-w-[200px] min-h-[200px] aspect-video rounded-lg border-2 border-border bg-ink overflow-hidden shadow-brutal-sm">
+      <div className="w-full min-w-[200px] min-h-[200px] aspect-video rounded-lg border border-border bg-ink overflow-hidden shadow-brutal-sm">
         <video
           ref={videoRef}
           data-testid="listening-video-element"

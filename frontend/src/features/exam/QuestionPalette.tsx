@@ -46,7 +46,7 @@ export function QuestionPalette({
   const visibleQuestions = partGroups.find((section) => section.current)?.questions ?? indexedQuestions;
 
   return (
-    <Card variant="flat" className="p-4 sm:p-5 border-[1.5px] border-border bg-surface shadow-brutal-sm space-y-4">
+    <Card variant="flat" className="p-4 sm:p-5 border border-border bg-surface shadow-brutal-sm space-y-4">
       {partGroups.length > 0 && (
         <nav aria-label="Điều hướng theo Part" className="flex flex-wrap gap-2">
           {partGroups.map((section) => (
@@ -119,7 +119,7 @@ export function QuestionPalette({
             <span>Đã đánh dấu ({bookmarkedCount})</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-4 w-4 rounded-xs bg-surface border-2 border-border ring-2 ring-border ring-offset-1 shrink-0" />
+            <span className="h-4 w-4 rounded-xs bg-surface border border-border ring-2 ring-border ring-offset-1 shrink-0" />
             <span>Câu đang xem</span>
           </div>
         </div>
@@ -149,7 +149,7 @@ export function QuestionPalette({
                   onClick={() => onSelectQuestion(idx)}
                   aria-label={ariaLabel}
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`relative h-10 rounded-sm border-[1.5px] border-border text-xs font-mono transition-colors flex flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-60 ${
+                  className={`relative h-10 rounded-sm border border-border text-xs font-mono transition-colors flex flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-60 ${
                     isAnswered
                       ? 'bg-secondary text-foreground font-extrabold'
                       : 'bg-surface text-foreground font-semibold hover:bg-background'

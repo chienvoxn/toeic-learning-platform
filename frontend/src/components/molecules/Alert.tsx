@@ -12,9 +12,9 @@ export interface AlertProps {
 export function Alert({ type = 'info', title, children, className }: AlertProps) {
   const styles = {
     info: 'bg-secondary/35 border-border text-foreground',
-    success: 'bg-success/45 border-border text-foreground',
-    warning: 'bg-warning/50 border-border text-foreground',
-    error: 'bg-destructive/40 border-border text-foreground',
+    success: 'bg-success/45 border-border text-success-foreground',
+    warning: 'bg-warning/50 border-border text-warning-foreground',
+    error: 'bg-destructive/40 border-border text-destructive-foreground',
   };
 
   const icons = {

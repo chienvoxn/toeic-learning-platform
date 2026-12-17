@@ -21,7 +21,7 @@ export function PageHeroBanner({
   return (
     <div
       className={cn(
-        'flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-surface text-foreground p-6 sm:p-8 rounded-lg border-2 border-border border-l-8 border-l-primary shadow-brutal',
+        'flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-surface text-foreground p-6 sm:p-8 rounded-lg border border-border border-l-8 border-l-primary shadow-brutal',
         className
       )}
     >

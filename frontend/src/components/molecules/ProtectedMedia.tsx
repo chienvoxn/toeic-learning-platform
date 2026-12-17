@@ -87,7 +87,7 @@ export function ProtectedAudio({
 
   if (elementError || media.status === 'error') {
     return (
-      <div className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-destructive/20 border border-border text-xs font-medium text-foreground">
+      <div className="flex items-center justify-between gap-2 p-2.5 rounded-sm bg-destructive/20 border border-border text-xs font-medium text-destructive-foreground">
         <span className="flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{media.error || 'Không tải được âm thanh.'}</span>

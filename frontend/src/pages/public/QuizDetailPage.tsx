@@ -211,7 +211,7 @@ export function QuizDetailPage() {
           </div>
 
           {avgStars && (
-            <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground bg-warning px-2.5 py-1 rounded-sm border border-border">
+            <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-warning-foreground bg-warning px-2.5 py-1 rounded-sm border border-border">
               <Star className="h-3.5 w-3.5 fill-current" />
               <span>{avgStars}</span>
               <span className="text-ink-muted font-normal">({reviews.length} đánh giá)</span>
@@ -403,7 +403,7 @@ export function QuizDetailPage() {
                 placeholder="Chia sẻ nhận xét về độ khó hoặc nội dung của đề thi..."
                 rows={3}
                 maxLength={1000}
-                className="w-full rounded-md border-[1.5px] border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-md border border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 required
               />
 

@@ -172,7 +172,7 @@ export function QuizCreatePage() {
 
           {/* Premium Toggle */}
           <div className="pt-1">
-            <label className="flex items-start gap-3 p-4 rounded-md border-[1.5px] border-border bg-background hover:bg-muted/50 cursor-pointer transition-colors">
+            <label className="flex items-start gap-3 p-4 rounded-md border border-border bg-background hover:bg-muted/50 cursor-pointer transition-colors">
               <input
                 type="checkbox"
                 checked={premium}
