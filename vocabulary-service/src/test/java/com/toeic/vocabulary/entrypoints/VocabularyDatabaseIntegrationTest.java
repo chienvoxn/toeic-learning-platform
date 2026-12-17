@@ -79,6 +79,67 @@ class VocabularyDatabaseIntegrationTest {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    // Captured against 0cb6a89f with the same request sequence and V5 seed database.
+    @Test
+    void seedEndpointsMatchBaselineSnapshot() throws Exception {
+        String token = tokens.issue(UUID.randomUUID(), "LEARNER");
+        ObjectNode snapshot = json.createObjectNode();
+        JsonNode lookup = snapshotGet(token, "/lookup?word=obligated");
+        String deckId = lookup.get("deckId").asText();
+
+        snapshot.set("decks", snapshotGet(token, "/decks"));
+        snapshot.set("detail", snapshotGet(token, "/decks/" + deckId));
+        snapshot.set("queue", snapshotGet(token, "/reviews/queue?deckId=" + deckId + "&limit=2"));
+        var reviewed = sendPost(token, """
+                {"requestId":"eeeeeeee-1111-4111-8111-111111111001","cardId":"%s",
+                 "rating":"GOOD","expectedVersion":0}
+                """.formatted(lookup.get("cardId").asText()));
+        assertEquals(200, reviewed.statusCode(), reviewed.body());
+        snapshot.set("review", json.readTree(reviewed.body()));
+        snapshot.set("progress", snapshotGet(token, "/progress/me"));
+        snapshot.set("history", snapshotGet(token, "/reviews/history?deckId=" + deckId));
+        snapshot.set("lookup", lookup);
+
+        HttpRequest save = snapshotRequest(token, "/saved-cards").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"cardId":"%s"}
+                        """.formatted(lookup.get("cardId").asText())))
+                .build();
+        var saved = http.send(save, HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, saved.statusCode(), saved.body());
+        snapshot.set("savedCard", json.readTree(saved.body()));
+        snapshot.set("lookupAfterSave", snapshotGet(token, "/lookup?word=obligated"));
+        normalizeSnapshot(snapshot);
+        try (var resource = getClass().getResourceAsStream("/seed-endpoints-v5.json")) {
+            assertNotNull(resource);
+            assertEquals(json.readTree(resource), snapshot);
+        }
+    }
+
+    private JsonNode snapshotGet(String token, String path) throws Exception {
+        var response = http.send(snapshotRequest(token, path).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body());
+    }
+
+    private HttpRequest.Builder snapshotRequest(String token, String path) {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/ms/v1/vocabulary" + path))
+                .header("Authorization", "Bearer " + token).timeout(Duration.ofSeconds(10));
+    }
+
+    private static void normalizeSnapshot(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            if (object.has("isSystemGenerated")) {
+                object.remove(List.of("ownerType", "isMine", "visibility", "status", "version", "license",
+                        "authorAttribution", "copiedFromDeckId", "removedReasonCode"));
+            }
+            for (String field : List.of("generatedAt", "asOfUtc", "dueAt", "reviewedAt", "reviewId", "savedDeckId")) {
+                if (object.hasNonNull(field)) object.put(field, "<generated>");
+            }
+        }
+        node.forEach(VocabularyDatabaseIntegrationTest::normalizeSnapshot);
+    }
+
     @Test
     @DisplayName("Flyway V1+V2 Seed Integrity: 5 published decks and 100 cards exist")
     void testFlywaySeedIntegrity() {
