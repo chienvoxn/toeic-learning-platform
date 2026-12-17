@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from build_assets import speech_segments
-from seed_exams import (AUDIO_SOURCE, DEMO_LICENSE, EXAMS, IMAGE_SOURCE, MANIFEST_SOURCE,
+from seed_exams import (AUDIO_SOURCE, DEMO_LICENSE, EXAMS, IMAGE_SOURCE, MANIFEST_SOURCE, asset_directory,
                         ApiError, Client, manifests, media_documents, prepare_manifest,
                         read_json, seed, sha256, write_resolved)
 
@@ -126,6 +126,25 @@ class SeedTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.client = Client(f"http://127.0.0.1:{server.server_port}")
         self.client.token = self.client.post("/ms/v1/identity/login", {})["accessToken"]
+
+    def test_revision_override_reads_new_image_without_touching_base_bundle(self):
+        manifest = dict(slug="demo-test", revision=1, sections=[
+            dict(part=1, groups=[dict(documents=[dict(kind="image", assetRef="p1-image.png")])]),
+        ])
+        for revision, data in [(1, b"original image"), (2, b"new image")]:
+            directory = asset_directory(self.root, manifest, revision)
+            directory.mkdir(exist_ok=True)
+            image = directory / "p1-image.png"
+            image.write_bytes(data)
+            row = dict(assetRef=image.name, bytes=len(data), sha256=sha256(data),
+                       contentType="image/png", license="fixture")
+            (directory / "assets.json").write_text(json.dumps({"assets": [row]}), encoding="utf-8")
+        revised, _ = prepare_manifest(manifest, self.root, 2)
+        original, _ = prepare_manifest(manifest, self.root)
+        self.assertEqual(manifest["revision"], 1)
+        self.assertEqual(revised["revision"], 2)
+        self.assertEqual(next(media_documents(revised))[2]["sha256"], sha256(b"new image"))
+        self.assertEqual(next(media_documents(original))[2]["sha256"], sha256(b"original image"))
 
     def test_dry_run_and_two_seed_runs(self):
         self.assertIn("validated", seed(self.client, *self.prepared, True))

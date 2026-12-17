@@ -155,7 +155,7 @@ export function QuestionCanvas({
   return (
     <Card
       variant="flat"
-      className="flex-1 flex flex-col p-4 sm:p-6 border-[1.5px] border-border bg-surface shadow-brutal-sm min-h-[460px]"
+      className={`flex-1 flex min-w-0 flex-col border-[1.5px] border-border bg-surface shadow-brutal-sm ${question.part === 1 ? 'p-3 sm:p-4' : 'min-h-[460px] p-4 sm:p-6'}`}
     >
       {/* Top Question Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b-[1.5px] border-border">
@@ -320,10 +320,12 @@ export function QuestionCanvas({
             <div
               ref={promptContainerRef}
               tabIndex={-1}
-              className="p-4 sm:p-5 rounded-md bg-background/80 border-[1.5px] border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`rounded-md bg-background/80 border-[1.5px] border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${question.part === 1 ? 'p-3' : 'p-4 sm:p-5'}`}
             >
               <p className="text-base sm:text-lg font-bold text-foreground leading-relaxed whitespace-pre-wrap select-text">
-                {question.prompt}
+                {question.part === 1
+                  ? 'Nghe 4 phát biểu và chọn phát biểu mô tả đúng bức ảnh.'
+                  : question.prompt}
               </p>
             </div>
 
@@ -342,7 +344,7 @@ export function QuestionCanvas({
                   wasRadioFocusedRef.current = false;
                 }
               }}
-              className="space-y-3"
+              className={question.part === 1 ? 'space-y-2' : 'space-y-3'}
             >
               {validChoices.map((letter) => {
                 const optionText = question.choices[letter];
@@ -358,7 +360,9 @@ export function QuestionCanvas({
                     onClick={() => {
                       if (!disabled) onSelectChoice(letter);
                     }}
-                    className={`w-full min-h-[52px] text-left flex items-start gap-3.5 p-3.5 sm:p-4 rounded-md border-[1.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed ${
+                    className={`w-full text-left flex items-start gap-3.5 rounded-md border-[1.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed ${
+                      question.part === 1 ? 'min-h-11 px-3 py-2' : 'min-h-[52px] p-3.5 sm:p-4'
+                    } ${
                       isSelected
                         ? 'border-border bg-primary/35 shadow-brutal-sm'
                         : 'border-border bg-surface hover:bg-background'

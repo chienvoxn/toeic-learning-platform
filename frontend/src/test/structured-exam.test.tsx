@@ -171,6 +171,50 @@ describe('structured exam contract', () => {
     expect(submitted).toBe(2);
   });
 
+  it('shows the Part 1 instruction, all four choices and the audio bar', async () => {
+    const handle = api.getMockImplementation()!;
+    api.mockImplementation(async (endpoint, options) => endpoint !== path ? handle(endpoint, options) : ({
+      ...attempt,
+      progress: { currentPosition: 1, elapsedSeconds: 0, clientRevision: 0 },
+      parts: [1],
+      sections: [{ ...attempt.sections![1], part: 1, firstPosition: 1, lastPosition: 1 }],
+      questions: [{
+        ...attempt.questions[1], position: 1, part: 1, examPosition: 1, groupId: 'group-7',
+        choices: { A: 'Statement (A)', B: 'Statement (B)', C: 'Statement (C)', D: 'Statement (D)' },
+      }],
+      totalQuestions: 1,
+      total: 1,
+    }));
+    renderRoute('/exam/a');
+    expect(await screen.findByText('Nghe 4 phát biểu và chọn phát biểu mô tả đúng bức ảnh.')).toBeVisible();
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getByRole('slider', { name: 'Vị trí phát audio' })).toBeVisible();
+    expect(screen.queryByText('Private transcript')).not.toBeInTheDocument();
+  });
+
+  it('keeps the same audio element when moving within a listening group', async () => {
+    const handle = api.getMockImplementation()!;
+    api.mockImplementation(async (endpoint, options) => endpoint !== path ? handle(endpoint, options) : ({
+      ...attempt,
+      progress: { currentPosition: 1, elapsedSeconds: 0, clientRevision: 0 },
+      parts: [3],
+      sections: [{
+        part: 3, firstPosition: 1, lastPosition: 2,
+        groups: [{ ...attempt.sections![1].groups[0], questionIds: ['q1', 'q2'] }],
+      }],
+      questions: attempt.questions.map((question, index) => ({
+        ...question, part: 3, groupId: 'group-7', prompt: `Listening question ${index + 1}`,
+      })),
+    }));
+    const { container } = renderRoute('/exam/a');
+    expect(await screen.findByText('Listening question 1')).toBeVisible();
+    const audio = container.querySelector('audio');
+    expect(audio).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp theo' }));
+    expect(screen.getByText('Listening question 2')).toBeVisible();
+    expect(container.querySelector('audio')).toBe(audio);
+  });
+
   it('keeps the existing legacy catalog entry point available', async () => {
     renderRoute('/quizzes');
     await waitFor(() => expect(api).toHaveBeenCalledWith('/ms/v1/contents/quizzes'));

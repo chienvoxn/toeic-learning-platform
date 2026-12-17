@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import re
+import shutil
 import sys
 import tempfile
 from contextlib import nullcontext
@@ -11,7 +12,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from part1_art import illustration
-from seed_exams import ASSET_REF, ROOT, manifests, media_documents, read_json, sha256
+from seed_exams import ASSET_REF, ROOT, asset_directory, manifests, media_documents, read_json, sha256
 
 from windows_audio import AudioBuilder, probe
 
@@ -54,7 +55,8 @@ def raster(svg, path):
 
     image = Image.new("RGB", (1200, 800))
     draw = ImageDraw.Draw(image)
-    for element in ElementTree.fromstring(svg):
+    root = ElementTree.fromstring(svg)
+    for element in root:
         a = element.attrib
         fill = None if a.get("fill") in {None, "none"} else a["fill"]
         stroke = a.get("stroke")
@@ -78,6 +80,9 @@ def raster(svg, path):
                     draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=stroke)
         else:
             raise ValueError(f"Unsupported illustration element: {kind}")
+    x, y, width, height = (round(float(value) * 2) for value in root.attrib["viewBox"].split())
+    if (x, y, width, height) != (0, 0, 1200, 800):
+        image = image.crop((x, y, x + width, y + height)).resize((1200, 800), Image.Resampling.LANCZOS)
     image.save(path, format="PNG", optimize=True)
 
 
@@ -94,13 +99,15 @@ def write_index(path, entries):
     Path(temp.name).replace(path)
 
 
-def build(manifest, directory, audio, images_only):
+def build(manifest, directory, audio, images_only, reuse_audio_from=None, revision=None):
     from PIL import __version__ as pillow_version
 
     slug = manifest["slug"]
     directory.mkdir(parents=True, exist_ok=True)
     index = directory / "assets.json"
     previous = {row["assetRef"]: row for row in read_json(index)["assets"]} if index.exists() else {}
+    source_audio = ({row["assetRef"]: row for row in read_json(reuse_audio_from / "assets.json")["assets"]}
+                    if reuse_audio_from else {})
     entries = {}
     for part, group, doc in media_documents(manifest):
         ref = doc["assetRef"]
@@ -109,7 +116,23 @@ def build(manifest, directory, audio, images_only):
         path = directory / ref
         is_audio = doc["kind"] == "audio"
         if is_audio and images_only:
-            if ref in previous:
+            if ref in source_audio:
+                source = reuse_audio_from / ref
+                row = source_audio[ref]
+                if sha256(source.read_bytes()) != row["sha256"]:
+                    raise ValueError(f"Source audio checksum mismatch: {ref}")
+                if not path.is_file() or sha256(path.read_bytes()) != row["sha256"]:
+                    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as temp:
+                        temporary = Path(temp.name)
+                    try:
+                        shutil.copyfile(source, temporary)
+                        temporary.replace(path)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+                entries[ref] = row
+            elif reuse_audio_from:
+                raise ValueError(f"Source audio missing: {ref}")
+            elif ref in previous:
                 entries[ref] = previous[ref]
             continue
         if is_audio:
@@ -118,7 +141,7 @@ def build(manifest, directory, audio, images_only):
             fingerprint = key([source, tool, audio.encoder_id,
                                sha256(Path(__file__).read_bytes())])
         else:
-            source = illustration(slug, ref)
+            source = illustration(slug, ref, revision or manifest["revision"])
             tool, license_name, content_type = f"Original SVG / Pillow {pillow_version}", IMAGE_LICENSE, "image/png"
             fingerprint = key([source, doc["imagePrompt"], doc["altText"], tool,
                                sha256(Path(__file__).read_bytes())])
@@ -186,6 +209,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--only")
+    parser.add_argument("--revision", type=int)
     parser.add_argument("--images-only", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -197,11 +221,11 @@ def main():
         totals = [0, 0, 0]
         with audio_context as builder:
             for manifest in manifests(args.only):
-                directory = output / manifest["slug"]
-                if not directory.resolve().is_relative_to(output):
-                    raise ValueError("Demo directory must stay inside --output")
+                directory = asset_directory(output, manifest, args.revision)
+                base_directory = asset_directory(output, manifest)
                 if not args.check:
-                    build(manifest, directory, builder, args.images_only)
+                    reuse = base_directory if args.images_only and directory != base_directory else None
+                    build(manifest, directory, builder, args.images_only, reuse, args.revision)
                 result = audit(manifest, directory, args.images_only)
                 totals = [a + b for a, b in zip(totals, result)]
         print(f"Total: {totals[0]} MP3, {totals[1]} PNG, {totals[2]} missing MP3")
