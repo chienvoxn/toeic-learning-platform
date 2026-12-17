@@ -50,7 +50,11 @@ public class Deck {
     private UUID rightsConfirmedBy;
     private Instant deletedAt;
     private Instant removedAt;
+    private UUID removedBy;
     private String removedReasonCode;
+    private String removedNote;
+    @Enumerated(EnumType.STRING)
+    private DeckVisibility removedPrevVisibility;
     private UUID copiedFromDeckId;
 
     protected Deck() {}
@@ -87,6 +91,9 @@ public class Deck {
     public UUID getCopiedFromDeckId() { return copiedFromDeckId; }
     public Instant getDeletedAt() { return deletedAt; }
     public Instant getRemovedAt() { return removedAt; }
+    public UUID getRemovedBy() { return removedBy; }
+    public String getRemovedNote() { return removedNote; }
+    public DeckVisibility getRemovedPrevVisibility() { return removedPrevVisibility; }
 
     static Deck create(UUID owner, VocabularyViews.DeckMetadata data, Instant now) {
         UUID id = UUID.randomUUID();
@@ -123,6 +130,30 @@ public class Deck {
         touch(now);
     }
 
+    void adminRemove(UUID adminId, String reasonCode, String note, Instant now) {
+        this.removedPrevVisibility = this.visibility;
+        this.removedAt = now;
+        this.removedBy = adminId;
+        this.removedReasonCode = reasonCode;
+        this.removedNote = note;
+        this.status = DeckStatus.REMOVED;
+        this.published = false;
+        touch(now);
+    }
+
+    void adminRestore(DeckVisibility restoreAs, Instant now) {
+        this.status = DeckStatus.ACTIVE;
+        this.visibility = restoreAs;
+        this.published = restoreAs == DeckVisibility.PUBLIC;
+        this.deletedAt = null;
+        this.removedAt = null;
+        this.removedBy = null;
+        this.removedReasonCode = null;
+        this.removedNote = null;
+        this.removedPrevVisibility = null;
+        touch(now);
+    }
+
     public void touchContent(Instant now) {
         updatedAt = now;
     }
@@ -133,4 +164,5 @@ public class Deck {
     }
     public int getDisplayOrder() { return displayOrder; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }

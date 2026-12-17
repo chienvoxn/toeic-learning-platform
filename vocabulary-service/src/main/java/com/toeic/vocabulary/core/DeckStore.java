@@ -19,4 +19,10 @@ public interface DeckStore {
     void create(Deck deck);
     void audit(Deck deck, UUID actorId, String role, String action,
                DeckStatus previousStatus, DeckVisibility previousVisibility, Instant now);
+    void audit(Deck deck, UUID actorId, String role, String action,
+               DeckStatus previousStatus, DeckVisibility previousVisibility,
+               String reasonCode, String note, Instant now);
+    List<Deck> findAdminDecks(String scope, DeckStatus status, String query, int page, int size);
+    long countAdminDecks(String scope, DeckStatus status, String query);
+    List<VocabularyViews.DeckAuditEntryView> findAuditEntries(UUID deckId);
 }

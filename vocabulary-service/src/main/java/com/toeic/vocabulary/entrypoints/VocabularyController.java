@@ -2,6 +2,7 @@ package com.toeic.vocabulary.entrypoints;
 
 import com.toeic.vocabulary.adapters.security.IdentityClient;
 import com.toeic.vocabulary.adapters.security.TokenService;
+import com.toeic.vocabulary.core.AdminModerationService;
 import com.toeic.vocabulary.core.CardManagementService;
 import com.toeic.vocabulary.core.DeckManagementService;
 import com.toeic.vocabulary.core.DeckManagementService.LifecycleAction;
@@ -27,13 +28,16 @@ public class VocabularyController {
     private final IdentityClient identityClient;
     private final DeckManagementService deckManagement;
     private final CardManagementService cardManagement;
+    private final AdminModerationService adminModeration;
 
     public VocabularyController(VocabularyApplicationService applicationService, IdentityClient identityClient,
-                                DeckManagementService deckManagement, CardManagementService cardManagement) {
+                                DeckManagementService deckManagement, CardManagementService cardManagement,
+                                AdminModerationService adminModeration) {
         this.applicationService = applicationService;
         this.identityClient = identityClient;
         this.deckManagement = deckManagement;
         this.cardManagement = cardManagement;
+        this.adminModeration = adminModeration;
     }
 
     @GetMapping("/lookup")
@@ -220,5 +224,72 @@ public class VocabularyController {
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
         return applicationService.getReviewHistory(actor.hasRole("LEARNER"), actor.userId(), deckId, page, size);
+    }
+
+    @GetMapping("/admin/decks")
+    public VocabularyViews.AdminDeckPageView listAdminDecks(
+            @RequestParam(defaultValue = "PUBLIC") String scope,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.listDecks(actor, scope, status, q, page, size);
+    }
+
+    @GetMapping("/admin/decks/{deckId}")
+    public VocabularyViews.DeckDetailView getAdminDeckDetail(
+            @PathVariable UUID deckId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.getDeckDetail(actor, deckId);
+    }
+
+    @PostMapping("/admin/decks/{deckId}/remove")
+    public VocabularyViews.AdminDeckSummaryView removeDeck(
+            @PathVariable UUID deckId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestBody(required = false) VocabularyViews.AdminRemoveDeckRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.removeDeck(actor, deckId, parseIfMatch(ifMatch), request);
+    }
+
+    @PostMapping("/admin/decks/{deckId}/restore")
+    public VocabularyViews.AdminDeckSummaryView restoreDeckByAdmin(
+            @PathVariable UUID deckId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestBody(required = false) VocabularyViews.AdminRestoreDeckRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.restoreDeck(actor, deckId, parseIfMatch(ifMatch), request);
+    }
+
+    @GetMapping("/admin/decks/{deckId}/audit")
+    public List<VocabularyViews.DeckAuditEntryView> getDeckAudit(
+            @PathVariable UUID deckId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.getAudit(actor, deckId);
+    }
+
+    @GetMapping("/admin/usage")
+    public VocabularyViews.AdminUserUsageView getUserUsage(
+            @RequestParam(required = false) UUID userId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        TokenService.Actor actor = identityClient.requireStudyActor(authHeader);
+        return adminModeration.getUsage(actor, userId);
+    }
+
+    private static long parseIfMatch(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank()) {
+            throw new com.toeic.vocabulary.core.DeckOperationException(400, "VALIDATION_ERROR", "If-Match header is required");
+        }
+        try {
+            return Long.parseLong(ifMatch.replace("\"", "").trim());
+        } catch (NumberFormatException ex) {
+            throw new com.toeic.vocabulary.core.DeckOperationException(400, "VALIDATION_ERROR", "Invalid If-Match header");
+        }
     }
 }

@@ -234,4 +234,70 @@ public final class VocabularyViews {
             String message,
             Object details
     ) {}
+
+    public record AdminOwnerSummary(
+            UUID ownerId,
+            String ownerDisplayName
+    ) {}
+
+    public record AdminDeckSummaryView(
+            UUID deckId,
+            String slug,
+            String title,
+            String description,
+            String category,
+            String cefrLevel,
+            String ownerType,
+            AdminOwnerSummary owner,
+            String visibility,
+            String status,
+            long version,
+            long cardCount,
+            String license,
+            String authorAttribution,
+            Instant removedAt,
+            String removedReasonCode,
+            String removedNote,
+            Instant createdAt,
+            Instant updatedAt
+    ) {}
+
+    public record AdminDeckPageView(
+            List<AdminDeckSummaryView> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages
+    ) {}
+
+    public record AdminRemoveDeckRequest(
+            String reasonCode,
+            String note
+    ) {}
+
+    public record AdminRestoreDeckRequest(
+            String restoreAs,
+            String note
+    ) {}
+
+    public record DeckAuditEntryView(
+            long auditId,
+            UUID deckId,
+            UUID actorId,
+            String actorRole,
+            String action,
+            String fromStatus,
+            String fromVisibility,
+            String toStatus,
+            String toVisibility,
+            String reasonCode,
+            String note,
+            Instant at
+    ) {}
+
+    public record AdminUserUsageView(
+            UUID userId,
+            long activeDecks,
+            long totalCards
+    ) {}
 }
