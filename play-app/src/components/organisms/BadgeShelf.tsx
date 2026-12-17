@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, HardShadow, Icon, Text } from '@/components/atoms';
+import { Badge, Icon, LipSurface, Text } from '@/components/atoms';
 import { getBadgeDisplayName } from '@/lib/badgeNames';
-import { borderWidths, colors, radii, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 export interface EarnedBadgeItem {
   code: string;
@@ -15,8 +15,7 @@ export interface BadgeShelfProps {
 
 export function BadgeShelf({ badges }: BadgeShelfProps) {
   return (
-    <HardShadow offset={2} borderRadius={radii.card}>
-      <View style={styles.container}>
+    <LipSurface style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Icon name="ribbon" size={20} color={colors.foreground} />
@@ -44,17 +43,12 @@ export function BadgeShelf({ badges }: BadgeShelfProps) {
           })}
         </View>
       )}
-      </View>
-    </HardShadow>
+    </LipSurface>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    borderWidth: borderWidths.thin,
-    borderColor: colors.inkPrimary,
-    borderRadius: radii.card,
     padding: spacing.lg,
     gap: spacing.md,
   },
