@@ -2387,15 +2387,15 @@
           "questions": [
             {
               "examPosition": 105,
-              "prompt": "Neither of the two cash drawers _____ properly after the technician reconnected it.",
+              "prompt": "During yesterday's final checkout test, neither of the two cash drawers _____ when the technician pressed the release button.",
               "choices": {
-                "A": "were opening",
+                "A": "will open",
                 "B": "have opened",
                 "C": "open",
                 "D": "opened"
               },
               "correct": "D",
-              "explanation": "Opened phù hợp với chủ ngữ số ít neither và sự việc đã xảy ra."
+              "explanation": "Mốc “yesterday” và thao tác bấm nút trong lần kiểm tra đã kết thúc yêu cầu thì quá khứ đơn. “Opened” phù hợp; các phương án còn lại dùng thì hiện tại, hiện tại hoàn thành hoặc tương lai."
             }
           ]
         },
