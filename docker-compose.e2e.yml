@@ -5,3 +5,7 @@ services:
     environment:
       LISTENING_YOUTUBE_ENABLED: ${LISTENING_YOUTUBE_ENABLED:-false}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+  chatbot-service:
+    environment:
+      CHATBOT_LLM_MODE: "fake"
+      GEMINI_API_KEY: ""

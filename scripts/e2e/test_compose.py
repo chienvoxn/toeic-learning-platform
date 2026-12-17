@@ -37,6 +37,7 @@ def model():
             service["ports"] = [{"target": target, "published": published,
                                  "host_ip": "127.0.0.1", "protocol": "tcp"}]
     services["content-service"]["environment"] = {**compose.FIXED, "YOUTUBE_API_KEY": ""}
+    services["chatbot-service"]["environment"] = {"CHATBOT_LLM_MODE": "fake", "GEMINI_API_KEY": ""}
     return {"name": compose.PROJECT, "services": services,
             "volumes": {volume: {"name": f"{compose.PROJECT}_{volume}"}
                         for mounts in compose.MOUNTS.values() for volume in mounts.values()},
@@ -44,6 +45,37 @@ def model():
 
 
 class SafetyTests(unittest.TestCase):
+    def test_full_waits_for_chatbot_health_and_minimal_keeps_its_inventory(self):
+        for minimal, count in ((False, 16), (True, 8)):
+            with self.subTest(minimal=minimal):
+                stack = compose.Stack(Path("unused"), minimal)
+                self.assertEqual(len(stack.apps) + len(stack.databases) + 1, count)
+                self.assertEqual("chatbot-db" in stack.databases, not minimal)
+                self.assertNotIn("chatbot-db", stack.flyway_databases)
+                if minimal:
+                    self.assertEqual(stack.apps, [
+                        "identity-service", "content-service", "interaction-service", "gateway",
+                    ])
+                with patch.object(stack, "containers", return_value={}), patch.object(stack, "build"), \
+                        patch.object(stack, "flags", return_value={
+                            "listening": "true", "youtube": "false", "youtubeKeyPresent": False,
+                        }), patch.object(stack, "compose") as docker, patch.object(stack, "ready"), \
+                        patch.object(stack, "media_space"), contextlib.redirect_stdout(io.StringIO()):
+                    stack.up(model()["services"])
+                chatbot_calls = [call.args for call in docker.call_args_list if "chatbot-service" in call.args]
+                self.assertEqual(chatbot_calls, [] if minimal else [
+                    ("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120", "chatbot-service"),
+                ])
+
+    def test_reject_live_chatbot_provider_settings(self):
+        env = {**compose.FIXED, "YOUTUBE_API_KEY": ""}
+        for key, value in (("CHATBOT_LLM_MODE", "gemini"), ("GEMINI_API_KEY", "canary")):
+            with self.subTest(key=key):
+                config = model()
+                config["services"]["chatbot-service"]["environment"][key] = value
+                with self.assertRaisesRegex(compose.Rejected, "Unsafe Chatbot provider settings"):
+                    compose.validate_config(config, env)
+
     def test_reject_unsafe_command_before_docker(self):
         cases = (["down", "-v"], ["stop", "--volumes"], ["up", "-d", "-v"],
                  ["-p", "toeic-microservices-mvp", "stop"], ["--env-file", "fake", "stop"],
@@ -93,7 +125,7 @@ class SafetyTests(unittest.TestCase):
     def test_inherited_canaries_are_not_passed_to_docker(self):
         canaries = {key: "canary" for key in (*compose.SECRET_KEYS, *compose.FIXED, "YOUTUBE_API_KEY",
                                                "COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_ENV_FILES",
-                                               "LISTENING_MEDIA_HOST_DIR")}
+                                               "LISTENING_MEDIA_HOST_DIR", "GEMINI_API_KEY", "CHATBOT_LLM_MODE")}
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, canaries):
             stack = compose.Stack(Path(directory), False)
             with patch.object(stack, "docker", return_value=""):
@@ -198,7 +230,8 @@ class SafetyTests(unittest.TestCase):
             shutil.copy2(compose.ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json",
                          checkout / "scripts" / "e2e" / "import" / "synthetic-registry.json")
 
-            canary_lines = [f"{key}=CANARY-{key}" for key in (*compose.SECRET_KEYS, "YOUTUBE_API_KEY")]
+            canary_lines = [f"{key}=CANARY-{key}" for key in
+                            (*compose.SECRET_KEYS, "YOUTUBE_API_KEY", "GEMINI_API_KEY", "CHATBOT_LLM_MODE")]
             (checkout / ".env").write_text("\n".join(canary_lines) + "\n", encoding="utf-8")
 
             env_values = {**compose.FIXED, "ALLOW_DEMO_PLAN_CHANGE": "true",
@@ -231,6 +264,7 @@ class SafetyTests(unittest.TestCase):
             self.assertIn("E2E config-check: PASS", result.stdout)
             self.assertNotIn("CANARY-", combined)
             self.assertIn('"project": "toeic-e2e"', result.stdout)
+            self.assertIn('"chatbot": "degraded (fake LLM, no Gemini key)"', result.stdout)
 
     def test_load_ignores_stale_or_missing_registry_in_e2e_env_and_uses_repo_file(self):
         expected_registry = json.dumps(

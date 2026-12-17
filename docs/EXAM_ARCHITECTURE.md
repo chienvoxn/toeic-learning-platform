@@ -372,7 +372,7 @@ flowchart TB
   end
 ```
 
-The [E2E override](../docker-compose.e2e.yml) adjusts Gateway and Content. The wrapper uses the isolated `toeic-e2e` project and loopback 18088/15673. **runtime-verified by DEF-A.** The live 18088 stack had 14 containers. The two absent containers were Chatbot and its database. Image SHA and digest are pending. **test-verified by DEF-A.** Full wrapper validation at `6d3a216` fails its service inventory check. [Validation evidence](VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
+The [E2E override](../docker-compose.e2e.yml) adjusts Gateway and Content. As of `8ed885d`, Full includes Chatbot and its database and configures local fake AI adapters. Minimal keeps its eight-container subset. The wrapper uses the isolated `toeic-e2e` project and loopback 18088/15673. **runtime-verified by DEF-A.** The live 18088 stack had 14 containers. The two absent containers were Chatbot and its database. Image SHA and digest are pending. **test-verified by DEF-A.** Full wrapper validation at the historical `6d3a216` baseline failed its service inventory check. [Validation evidence](VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
 
 ## 8. arc42 — Crosscutting concepts
 

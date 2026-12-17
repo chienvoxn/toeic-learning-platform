@@ -29,7 +29,7 @@ Có thể dùng `powershell -ExecutionPolicy Bypass -File .\scripts\run-demo.ps1
 
 Cổng mặc định là `http://127.0.0.1:8088` cho web/API và `http://127.0.0.1:15672` cho RabbitMQ Management. Hai cổng bind loopback. RabbitMQ Management dùng `RABBIT_USER` và `RABBIT_PASSWORD` trong `.env`. Các cổng có thể đổi bằng `GATEWAY_PORT` và `RABBIT_UI_PORT`.
 
-E2E dùng project riêng `toeic-e2e`, override [docker-compose.e2e.yml](docker-compose.e2e.yml) và hai cổng loopback 18088/15673. Kiểm tra wrapper trong [hướng dẫn wrapper E2E](scripts/e2e/README.md) trước khi dùng chế độ Full. **test-verified tại `6d3a216`**. Full báo `Unexpected service list` vì danh sách cho phép chưa có cặp Chatbot. **runtime-verified theo DEF-A**. Target 18088 quan sát được có 14 container, thiếu Chatbot và DB của nó. SHA image của target còn thiếu. [Chi tiết kiểm chứng](docs/VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
+E2E dùng project riêng `toeic-e2e`, override [docker-compose.e2e.yml](docker-compose.e2e.yml) và hai cổng loopback 18088/15673. Từ `8ed885d`, Full có 16 container và chạy Chatbot ở chế độ `fake` với khóa Gemini để trống. Minimal có 8 container gồm Identity, Content, Interaction, ba DB tương ứng, RabbitMQ và Gateway. [Hướng dẫn wrapper E2E](scripts/e2e/README.md). **runtime-verified theo DEF-A**. Target 18088 quan sát được có 14 container, thiếu Chatbot và DB của nó. SHA image của target còn thiếu. [Chi tiết kiểm chứng](docs/VALIDATION_STATUS.md#def-a-verification-at-6d3a216).
 
 ## 3. Health và readiness
 
