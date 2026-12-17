@@ -39,6 +39,7 @@ export interface VideoPlayerPanelProps {
   subtitleMode?: SubtitleMode;
   onSubtitleModeChange?: (mode: SubtitleMode) => void;
   externalSeek?: { ms: number; seq: number } | null;
+  externalPauseSeq?: number;
   viewportHeight?: number;
 }
 
@@ -60,6 +61,7 @@ export function VideoPlayerPanel({
   subtitleMode: controlledSubtitleMode,
   onSubtitleModeChange,
   externalSeek,
+  externalPauseSeq = 0,
   viewportHeight,
 }: VideoPlayerPanelProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -72,6 +74,14 @@ export function VideoPlayerPanel({
   const [seekRequest, setSeekRequest] = useState<{ ms: number; seq: number } | null>(null);
   const webVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastExternalSeekSeqRef = useRef<number | null>(externalSeek?.seq ?? null);
+  const lastExternalPauseSeqRef = useRef<number>(externalPauseSeq);
+
+  useEffect(() => {
+    if (externalPauseSeq > 0 && externalPauseSeq !== lastExternalPauseSeqRef.current) {
+      lastExternalPauseSeqRef.current = externalPauseSeq;
+      setIsPlaying(false);
+    }
+  }, [externalPauseSeq]);
 
   const subtitleMode = controlledSubtitleMode ?? internalSubtitleMode;
   const setSubtitleMode = useCallback(
