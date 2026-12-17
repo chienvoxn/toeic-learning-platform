@@ -64,6 +64,12 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
       validatePlainText('abc\x07', 'Tên bộ từ', DECK_FIELD_LIMITS.title, true)
     ).toContain('ký tự điều khiển');
     expect(
+      validatePlainText('line1\nline2', 'Mô tả', DECK_FIELD_LIMITS.description, false)
+    ).toContain('xuống dòng hoặc ký tự điều khiển');
+    expect(
+      validatePlainText('col1\tcol2', 'Mô tả', DECK_FIELD_LIMITS.description, false)
+    ).toContain('xuống dòng hoặc ký tự điều khiển');
+    expect(
       validatePlainText(
         'a'.repeat(161),
         'Tên bộ từ',
@@ -243,11 +249,31 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
 
     fireEvent.press(getByLabelText('Tạo bộ từ mới'));
     fireEvent.changeText(getByLabelText('Tên bộ từ'), 'Bộ mới tạo');
+    // Entering newline in description should block submit without calling fetch
+    fireEvent.changeText(getByLabelText('Mô tả bộ từ'), 'Dòng 1\nDòng 2');
+    fireEvent.press(getByLabelText('Lưu bộ từ mới'));
+
+    await waitFor(() => {
+      expect(getByText(/xuống dòng hoặc ký tự điều khiển/i)).toBeTruthy();
+    });
+    const postCallsBefore = fetchMock.mock.calls.filter(
+      (c: [string, RequestInit?]) => c[1]?.method === 'POST'
+    );
+    expect(postCallsBefore).toHaveLength(0);
+
+    // Clear description -> should send description: ''
+    fireEvent.changeText(getByLabelText('Mô tả bộ từ'), '   ');
     fireEvent.press(getByLabelText('Lưu bộ từ mới'));
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith('/vocabulary/mine/mine-new');
     });
+    const postCall = fetchMock.mock.calls.find(
+      (c: [string, RequestInit?]) => c[1]?.method === 'POST'
+    );
+    expect(JSON.parse(postCall![1]!.body as string)).toEqual(
+      expect.objectContaining({ title: 'Bộ mới tạo', description: '' })
+    );
   });
 
   it('copies a public deck (201 navigates, 409 QUOTA_EXCEEDED shows numbers) and locks double submit', async () => {
@@ -430,6 +456,7 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
     // Edit deck -> first attempt hits 409 STALE_VERSION -> refetches version 3
     fireEvent.press(getByLabelText('Sửa thông tin bộ từ'));
     fireEvent.changeText(getByLabelText('Tên bộ từ'), 'Updated Title');
+    fireEvent.changeText(getByLabelText('Mô tả bộ từ'), '');
     fireEvent.press(getByLabelText('Lưu thay đổi bộ từ'));
 
     await waitFor(() => {
@@ -437,6 +464,8 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
     });
 
     // Retry with refetched version 3
+    fireEvent.changeText(getByLabelText('Tên bộ từ'), 'Updated Title');
+    fireEvent.changeText(getByLabelText('Mô tả bộ từ'), '');
     fireEvent.press(getByLabelText('Lưu thay đổi bộ từ'));
     await waitFor(() => {
       const patchCall = fetchMock.mock.calls.find(
@@ -446,6 +475,9 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
           (c[1]?.headers as Headers)?.get('If-Match') === '3'
       );
       expect(patchCall).toBeTruthy();
+      expect(JSON.parse(patchCall![1]!.body as string)).toEqual(
+        expect.objectContaining({ title: 'Updated Title', description: '' })
+      );
     });
 
     // Edit card -> sends If-Match = contentVersion (7)

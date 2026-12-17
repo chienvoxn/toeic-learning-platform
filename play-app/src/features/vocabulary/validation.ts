@@ -27,9 +27,9 @@ export const CARD_FIELD_LIMITS = {
   toeicTip: 400,
 } as const;
 
-// Control characters (0x00-0x1F, 0x7F) excluding normal newline/tab if needed,
-// but plain text single/multi-line should reject ASCII control chars.
-const CONTROL_CHAR_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+// Match Java's \p{Cc} (0x00-0x1F including tab/LF/CR, and 0x7F-0x9F)
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_REGEX = /[\x00-\x1F\x7F-\x9F]/;
 const HTML_BRACKET_REGEX = /[<>]/;
 
 export function validatePlainText(
@@ -49,7 +49,7 @@ export function validatePlainText(
     return `${fieldLabel} không được chứa ký tự '<' hoặc '>'.`;
   }
   if (CONTROL_CHAR_REGEX.test(value)) {
-    return `${fieldLabel} không được chứa ký tự điều khiển.`;
+    return `${fieldLabel} không được chứa ký tự xuống dòng hoặc ký tự điều khiển.`;
   }
   return null;
 }

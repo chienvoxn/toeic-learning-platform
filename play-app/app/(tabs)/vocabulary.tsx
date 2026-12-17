@@ -97,7 +97,7 @@ export default function VocabularyLibraryScreen() {
     try {
       const created = await createDeckMutation.mutateAsync({
         title: formValues.title.trim(),
-        description: formValues.description.trim() || undefined,
+        description: formValues.description.trim(),
         category: formValues.category,
         cefrLevel: formValues.cefrLevel,
       });

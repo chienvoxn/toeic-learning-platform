@@ -175,7 +175,7 @@ export default function MyDeckDetailScreen() {
         version: data.deck.version ?? 0,
         payload: {
           title: deckForm.title.trim(),
-          description: deckForm.description.trim() || undefined,
+          description: deckForm.description.trim(),
           category: deckForm.category,
           cefrLevel: deckForm.cefrLevel,
         },
