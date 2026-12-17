@@ -11,9 +11,11 @@ import { Alert } from '@/components/molecules/Alert';
 import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
 import { BookOpen, RefreshCw } from 'lucide-react';
+import { ExamSetCatalog } from '@/features/catalog/ExamSetCatalog';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const showExamSets = searchParams.get('view') === 'exam-sets';
   const initialPart = Number(searchParams.get('part') || '0');
   const initialSkill = searchParams.get('skill')?.toUpperCase();
 
@@ -45,6 +47,7 @@ export function CatalogPage() {
     queryKey: ['public-quizzes'],
     queryFn: () => apiRequest<QuizView[]>('/ms/v1/contents/quizzes'),
     staleTime: 1000 * 60 * 5,
+    enabled: !showExamSets,
   });
 
   // Filter quizzes client-side
@@ -102,12 +105,14 @@ export function CatalogPage() {
             Kho đề thi TOEIC Master
           </h1>
           <p className="text-sm sm:text-base text-ink-muted max-w-2xl leading-relaxed">
-            Danh mục đề luyện tập đã xuất bản, phân loại rõ theo kỹ năng Listening (Part 1–4), Reading (Part 5–7) và hạng gói FREE/PRO.
+            {showExamSets
+              ? 'Luyện cả bộ đề TOEIC hoặc chọn các Part bạn muốn luyện.'
+              : 'Danh mục đề luyện tập đã xuất bản, phân loại rõ theo kỹ năng Listening (Part 1–4), Reading (Part 5–7) và hạng gói FREE/PRO.'}
           </p>
         </div>
 
         {/* Truthful Status Counter: Never report 0 while loading or errored */}
-        <div className="shrink-0">
+        {!showExamSets && <div className="shrink-0">
           {isLoading ? (
             <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground bg-muted px-3.5 py-2 rounded-sm border border-border">
               <BookOpen className="h-4 w-4" />
@@ -126,9 +131,17 @@ export function CatalogPage() {
               </span>
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
+      <nav aria-label="Danh mục luyện thi" className="flex flex-wrap gap-2">
+        <Button variant={showExamSets ? 'outline' : 'primary'} aria-pressed={!showExamSets}
+          onClick={() => { if (showExamSets) setSearchParams({}); }}>Quiz theo Part</Button>
+        <Button variant={showExamSets ? 'primary' : 'outline'} aria-pressed={showExamSets}
+          onClick={() => { if (!showExamSets) setSearchParams({ view: 'exam-sets' }); }}>Bộ đề</Button>
+      </nav>
+
+      {showExamSets ? <ExamSetCatalog /> : <>
       {/* Filter Toolbar */}
       <QuizFilters
         searchQuery={searchQuery}
@@ -190,6 +203,7 @@ export function CatalogPage() {
           ))}
         </div>
       )}
+      </>}
     </div>
   );
 }

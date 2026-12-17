@@ -4,17 +4,9 @@ const computeInitialSeconds = (totalQuestions: number, countdownMinutes?: number
   countdownMinutes ? countdownMinutes * 60 : Math.max(15 * 60, totalQuestions * 75);
 
 /**
- * Practice timer for TOEIC examination.
- * The backend does not enforce a server-side hard timeout or deadline.
- * Standard TOEIC practice guidelines:
- * - Full practice: 120 mins (7200s)
- * - Part 5/6 short practice: 15-20 mins (e.g. 75s per question, minimum 15 mins)
- *
- * This hook provides:
- * - Elapsed time (count up)
- * - Estimated countdown mode (count down from allotted seconds)
- * - Pause / resume support
- * - Warning when <= 5 mins remaining
+ * Tracks active practice time, excluding ticks while the tab is hidden.
+ * Structured attempts cap elapsed time at the configured duration.
+ * Legacy quizzes keep counting after their estimated countdown reaches zero.
  */
 export function useExamTimer(
   totalQuestions: number,
@@ -27,7 +19,6 @@ export function useExamTimer(
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialSeconds);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isRunning, setIsRunning] = useState<boolean>(true);
-  const intervalRef = useRef<number | null>(null);
   const initializedSessionRef = useRef<string | null>(
     totalQuestions > 0 || Boolean(countdownMinutes)
       ? sessionKey ?? `q:${totalQuestions}:${countdownMinutes ?? 'default'}`
@@ -59,29 +50,56 @@ export function useExamTimer(
   }, [totalQuestions, countdownMinutes, sessionKey]);
 
   useEffect(() => {
-    const canTick = isRunning && (totalQuestions > 0 || Boolean(countdownMinutes));
-    if (!canTick) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+    if (!isRunning || !countdownMinutes) return;
+    let since = document.visibilityState === 'hidden' ? null : performance.now();
+    let partial = 0;
+    const tick = () => {
+      if (since === null) return;
+      const now = performance.now();
+      partial += now - since;
+      since = now;
+      const seconds = Math.floor(partial / 1000);
+      if (seconds === 0) return;
+      partial -= seconds * 1000;
+      setElapsedSeconds((prev) => Math.min(initialSeconds, prev + seconds));
+      setSecondsRemaining((prev) => Math.max(0, prev - seconds));
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        tick();
+        since = null;
+      } else {
+        since = performance.now();
+      }
+    };
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isRunning, countdownMinutes, initialSeconds, sessionKey]);
+
+  useEffect(() => {
+    if (!isRunning || countdownMinutes || totalQuestions === 0) {
       return;
     }
 
-    intervalRef.current = window.setInterval(() => {
+    const interval = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setElapsedSeconds((prev) => Math.min(86400, prev + 1));
       setSecondsRemaining((prev) => Math.max(0, prev - 1));
     }, 1000);
 
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
+    return () => window.clearInterval(interval);
   }, [isRunning, totalQuestions, countdownMinutes]);
 
   useEffect(() => {
     if (restoredElapsed !== undefined) {
-      setElapsedSeconds(restoredElapsed);
+      setElapsedSeconds(countdownMinutes ? Math.min(initialSeconds, restoredElapsed) : restoredElapsed);
       setSecondsRemaining(Math.max(0, initialSeconds - restoredElapsed));
     }
-  }, [sessionKey, initialSeconds, restoredElapsed]);
+  }, [sessionKey, initialSeconds, countdownMinutes, restoredElapsed]);
 
   const formatTime = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
@@ -94,6 +112,7 @@ export function useExamTimer(
 
   return {
     elapsedSeconds,
+    isCurrentSession: lastSessionKeyRef.current === sessionKey,
     secondsRemaining,
     formattedRemaining: formatTime(secondsRemaining),
     formattedElapsed: formatTime(elapsedSeconds),

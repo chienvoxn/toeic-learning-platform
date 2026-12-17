@@ -134,7 +134,7 @@ export function LearnerDashboardPage() {
     let totalQuestions = 0;
     gradedAttempts.forEach((a) => {
       totalCorrect += a.correct || 0;
-      totalQuestions += a.total || 0;
+      totalQuestions += a.totalQuestions ?? a.total ?? 0;
     });
 
     const overallAccuracy = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : null;
@@ -355,8 +355,9 @@ export function LearnerDashboardPage() {
                   </span>
                 </div>
                 <h2 className="text-base font-extrabold text-foreground truncate">
-                  {quizMap.get(metrics.latestInProgress.quizId)?.title ||
-                    `Đề thi #${metrics.latestInProgress.quizId.slice(0, 8)}`}
+                  {metrics.latestInProgress.testTitle ??
+                    quizMap.get(metrics.latestInProgress.quizId ?? '')?.title ??
+                    `Đề thi #${(metrics.latestInProgress.quizId ?? metrics.latestInProgress.id).slice(0, 8)}`}
                 </h2>
                 <p className="text-xs text-ink-muted">
                   Bạn có thể quay lại phòng thi để tiếp tục chọn đáp án và nộp bài.
@@ -405,11 +406,12 @@ export function LearnerDashboardPage() {
             ) : (
               <div className="space-y-3">
                 {recentAttempts.map((attempt) => {
-                  const quiz = quizMap.get(attempt.quizId);
+                  const quiz = attempt.quizId ? quizMap.get(attempt.quizId) : undefined;
+                  const total = attempt.totalQuestions ?? attempt.total;
                   const isGraded = attempt.status === 'GRADED';
                   const percentage =
-                    isGraded && attempt.total > 0
-                      ? Math.round(((attempt.correct || 0) / attempt.total) * 100)
+                    isGraded && total > 0
+                      ? Math.round(((attempt.correct || 0) / total) * 100)
                       : 0;
 
                   return (
@@ -432,7 +434,7 @@ export function LearnerDashboardPage() {
                           </span>
                         </div>
                         <h3 className="text-sm sm:text-base font-extrabold text-foreground truncate">
-                          {quiz ? quiz.title : `Đề luyện thi #${attempt.quizId.slice(0, 8)}`}
+                          {attempt.testTitle ?? quiz?.title ?? `Đề luyện thi #${(attempt.quizId ?? attempt.id).slice(0, 8)}`}
                         </h3>
                       </div>
 
@@ -440,7 +442,7 @@ export function LearnerDashboardPage() {
                         {isGraded ? (
                           <div className="text-left sm:text-right">
                             <div className="font-mono tabular-nums text-lg font-extrabold text-foreground">
-                              {attempt.correct ?? 0}/{attempt.total}
+                              {attempt.correct ?? 0}/{total}
                             </div>
                             <span className="font-mono text-xs font-bold text-ink-muted">
                               {percentage}% đúng

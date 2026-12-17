@@ -59,7 +59,7 @@ export function ExamHistoryPage() {
   }, [quizzes]);
 
   const getAttemptDisplayTitle = (attempt: AttemptView, quiz?: QuizView): string =>
-    quiz ? quiz.title : `Đề luyện thi TOEIC #${attempt.quizId.slice(0, 8)}`;
+    attempt.testTitle ?? quiz?.title ?? `Đề luyện thi TOEIC #${(attempt.quizId ?? attempt.id).slice(0, 8)}`;
 
   const counts = useMemo(() => {
     const graded = attempts.filter((a) => a.status === 'GRADED').length;
@@ -70,8 +70,8 @@ export function ExamHistoryPage() {
   const filteredAttempts = useMemo(() => {
     return attempts.filter((attempt) => {
       const matchStatus = filterStatus === 'ALL' || attempt.status === filterStatus;
-      const quiz = quizMap.get(attempt.quizId);
-      const matchPart = selectedPart === 0 || quiz?.part === selectedPart;
+      const quiz = attempt.quizId ? quizMap.get(attempt.quizId) : undefined;
+      const matchPart = selectedPart === 0 || quiz?.part === selectedPart || attempt.parts?.includes(selectedPart);
       const displayTitle = getAttemptDisplayTitle(attempt, quiz);
       const normalizedQuery = searchQuery.toLowerCase().trim();
       const cleanIdQuery = normalizedQuery.replace(/^#/, '');
@@ -202,11 +202,12 @@ export function ExamHistoryPage() {
 
           <div className="divide-y-[1.5px] divide-border">
             {filteredAttempts.map((attempt) => {
-              const quiz = quizMap.get(attempt.quizId);
+              const quiz = attempt.quizId ? quizMap.get(attempt.quizId) : undefined;
               const isGraded = attempt.status === 'GRADED';
+              const total = attempt.totalQuestions ?? attempt.total;
               const percentage =
-                isGraded && attempt.total > 0
-                  ? Math.round(((attempt.correct || 0) / attempt.total) * 100)
+                isGraded && total > 0
+                  ? Math.round(((attempt.correct || 0) / total) * 100)
                   : null;
 
               return (
@@ -218,7 +219,9 @@ export function ExamHistoryPage() {
                   <div className="md:col-span-5 space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={attempt.status} />
-                      {quiz ? (
+                      {attempt.testId ? (
+                        <Badge variant="outline">{attempt.mode === 'FULL' ? 'Full' : 'Theo Part'}</Badge>
+                      ) : quiz ? (
                         <Badge variant="outline" className="font-mono text-[11px]">
                           Part {quiz.part}
                         </Badge>
@@ -239,9 +242,10 @@ export function ExamHistoryPage() {
                         #{attempt.id.slice(0, 8)}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-foreground truncate">
+                    <h3 className="text-sm sm:text-base font-extrabold text-foreground break-words">
                       {getAttemptDisplayTitle(attempt, quiz)}
                     </h3>
+                    {attempt.durationMinutes && <p className="text-xs text-ink-muted">{attempt.durationMinutes} phút</p>}
                   </div>
 
                   {/* Column 2: Date & Time */}
@@ -263,7 +267,7 @@ export function ExamHistoryPage() {
                       <div className="text-right">
                         <div className="font-mono tabular-nums text-base font-extrabold text-foreground">
                           {attempt.correct ?? 0}
-                          <span className="text-xs font-semibold text-ink-muted">/{attempt.total}</span>
+                          <span className="text-xs font-semibold text-ink-muted">/{total}</span>
                         </div>
                         {percentage !== null && (
                           <span className="font-mono text-xs font-bold text-ink-muted">
@@ -274,7 +278,7 @@ export function ExamHistoryPage() {
                     ) : (
                       <div className="text-right">
                         <span className="text-xs font-bold text-foreground">Chưa nộp bài</span>
-                        <p className="font-mono text-[11px] text-ink-muted">{attempt.total} câu hỏi</p>
+                        <p className="font-mono text-[11px] text-ink-muted">{total} câu hỏi</p>
                       </div>
                     )}
                   </div>

@@ -164,7 +164,7 @@ export function QuestionCanvas({
             Câu {currentIndex + 1} / {totalQuestions}
           </Badge>
           <span className="text-xs text-ink-muted font-mono font-bold bg-background px-2 py-0.5 rounded-sm border border-border/50">
-            Vị trí #{question.position}
+            {question.examPosition == null ? `Vị trí #${question.position}` : `Câu gốc #${question.examPosition}`}
           </span>
           {question.groupId && (
             <Badge variant="outline" className="text-[11px] gap-1 font-semibold">
