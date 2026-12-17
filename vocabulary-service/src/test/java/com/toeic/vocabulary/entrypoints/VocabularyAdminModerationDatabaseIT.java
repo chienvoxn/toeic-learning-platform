@@ -128,6 +128,24 @@ class VocabularyAdminModerationDatabaseIT {
         assertEquals("SYSTEM", sysBody.get("items").get(0).get("ownerType").asText());
 
         assertEquals(400, get("/admin/decks?size=101", adminToken).statusCode());
+
+        // Large page values must not overflow int and cause 500
+        HttpResponse<String> hugePage1 = get("/admin/decks?page=21474837&size=100", adminToken);
+        assertEquals(200, hugePage1.statusCode());
+        assertEquals(0, JSON.readTree(hugePage1.body()).get("items").size());
+
+        HttpResponse<String> hugePage2 = get("/admin/decks?page=2147483647&size=100", adminToken);
+        assertEquals(200, hugePage2.statusCode());
+        assertEquals(0, JSON.readTree(hugePage2.body()).get("items").size());
+
+        // LIKE wildcards in q must be escaped
+        HttpResponse<String> pctSearch = get("/admin/decks?scope=SYSTEM&q=%25", adminToken);
+        assertEquals(200, pctSearch.statusCode());
+        assertEquals(0, JSON.readTree(pctSearch.body()).get("items").size());
+
+        HttpResponse<String> underSearch = get("/admin/decks?scope=SYSTEM&q=_", adminToken);
+        assertEquals(200, underSearch.statusCode());
+        assertEquals(0, JSON.readTree(underSearch.body()).get("items").size());
     }
 
     @Test
