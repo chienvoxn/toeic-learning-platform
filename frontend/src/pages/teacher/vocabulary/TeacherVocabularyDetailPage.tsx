@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createVocabularyCard,
   deleteVocabularyCard,
@@ -76,6 +76,7 @@ export function TeacherVocabularyDetailPage() {
     queryKey: ['teacher', 'vocabulary', 'detail', deckId, includeDeleted],
     queryFn: () => getVocabularyDeckDetail(deckId, includeDeleted),
     enabled: Boolean(deckId),
+    placeholderData: keepPreviousData,
   });
 
   const deck = detailQuery.data?.deck;
@@ -147,10 +148,15 @@ export function TeacherVocabularyDetailPage() {
         navigate('/login');
         return;
       }
-      setPublishError(formatted.message);
       if (formatted.isStaleVersion) {
+        setPublishOpen(false);
+        setPublishError(null);
+        setFeedbackError(formatted.message);
         setIsStaleConflict(true);
+        invalidateDetail();
+        return;
       }
+      setPublishError(formatted.message);
     },
   });
 
@@ -239,10 +245,16 @@ export function TeacherVocabularyDetailPage() {
         navigate('/login');
         return;
       }
-      setCardDialogError(formatted.message);
       if (formatted.isStaleVersion) {
+        setCardDialogOpen(false);
+        setEditingCard(null);
+        setCardDialogError(null);
+        setFeedbackError(formatted.message);
         setIsStaleConflict(true);
+        invalidateDetail();
+        return;
       }
+      setCardDialogError(formatted.message);
     },
   });
 
@@ -318,14 +330,18 @@ export function TeacherVocabularyDetailPage() {
   };
 
   const handleCardSubmit = async (payload: CardInputRequest) => {
-    if (editingCard) {
-      await updateCardMutation.mutateAsync({
-        cardId: editingCard.cardId,
-        contentVersion: editingCard.contentVersion ?? editingCard.version ?? 1,
-        payload,
-      });
-    } else {
-      await createCardMutation.mutateAsync(payload);
+    try {
+      if (editingCard) {
+        await updateCardMutation.mutateAsync({
+          cardId: editingCard.cardId,
+          contentVersion: editingCard.contentVersion ?? editingCard.version ?? 1,
+          payload,
+        });
+      } else {
+        await createCardMutation.mutateAsync(payload);
+      }
+    } catch {
+      // Handled by mutation onError
     }
   };
 
@@ -347,9 +363,12 @@ export function TeacherVocabularyDetailPage() {
   };
 
   const queryError = detailQuery.error ? formatVocabularyError(detailQuery.error) : null;
-  if (queryError?.isUnauthorized) {
-    navigate('/login');
-  }
+
+  useEffect(() => {
+    if (queryError?.isUnauthorized) {
+      navigate('/login');
+    }
+  }, [queryError?.isUnauthorized, navigate]);
 
   if (detailQuery.isLoading) {
     return (
@@ -750,10 +769,14 @@ export function TeacherVocabularyDetailPage() {
         open={publishOpen}
         onClose={() => setPublishOpen(false)}
         onSubmit={async (payload) => {
-          await publishMutation.mutateAsync({
-            version: deck.version ?? 0,
-            payload,
-          });
+          try {
+            await publishMutation.mutateAsync({
+              version: deck.version ?? 0,
+              payload,
+            });
+          } catch {
+            // Handled by mutation onError
+          }
         }}
         initialLicense={deck.license}
         initialAuthorAttribution={deck.authorAttribution}
