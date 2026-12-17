@@ -204,18 +204,18 @@ class VocabularySavedCardsDatabaseIT {
                   AND event_type = 'vocab.review.completed.v1'
                 """, Integer.class, learner.toString(), fresh.toString()));
         assertEquals(source.toString(), body(request(token, history, null), 200).get("items").get(0).get("deckId").asText());
-        jdbc.update("UPDATE decks SET published = false WHERE deck_id = ?", source);
+        jdbc.update("UPDATE decks SET published = false, visibility = 'PRIVATE' WHERE deck_id = ?", source);
         assertEquals(0, body(request(token, queue, null), 200).get("cards").size());
         assertEquals(0, body(request(token, "/decks/" + savedDeck, null), 200).get("cards").size());
         error(save(token, reviewed), 404, "CARD_NOT_FOUND");
-        error(request(token, "/reviews", review(reviewed, 1)), 404, "DECK_NOT_FOUND");
+        error(request(token, "/reviews", review(reviewed, 1)), 409, "DECK_UNAVAILABLE");
         for (String path : List.of(history, "/reviews/history")) {
             JsonNode hidden = body(request(token, path, null), 200).get("items").get(1);
             assertTrue(hidden.get("englishWord").isNull());
             assertTrue(hidden.get("deckTitle").isNull());
             assertEquals(1, hidden.get("version").asInt());
         }
-        jdbc.update("UPDATE decks SET published = true WHERE deck_id = ?", source);
+        jdbc.update("UPDATE decks SET published = true, visibility = 'PUBLIC' WHERE deck_id = ?", source);
         assertEquals(due, body(request(token, queue, null), 200).get("cards").get(0));
     }
 
@@ -265,7 +265,7 @@ class VocabularySavedCardsDatabaseIT {
         var tx = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())));
         try (var workers = Executors.newSingleThreadExecutor()) {
             Future<?> pending = tx.execute(status -> {
-                jdbc.update("UPDATE decks SET published = false WHERE deck_id = ?", deck);
+                jdbc.update("UPDATE decks SET published = false, visibility = 'PRIVATE' WHERE deck_id = ?", deck);
                 var save = workers.submit(() -> service.saveCard(learner, card));
                 awaitDatabaseWait("transactionid", save);
                 return save;
@@ -287,12 +287,12 @@ class VocabularySavedCardsDatabaseIT {
         var tx = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())));
         try (var workers = Executors.newSingleThreadExecutor()) {
             var pending = tx.execute(status -> {
-                jdbc.update("UPDATE decks SET published = false WHERE deck_id = ?", deck);
+                jdbc.update("UPDATE decks SET published = false, visibility = 'PRIVATE' WHERE deck_id = ?", deck);
                 var operation = workers.submit(() -> service.submitReview(learner, review));
                 awaitDatabaseWait("transactionid", operation);
                 return operation;
             });
-            assertInstanceOf(com.toeic.vocabulary.core.DeckNotFoundException.class,
+            assertInstanceOf(com.toeic.vocabulary.core.DeckOperationException.class,
                     assertThrows(ExecutionException.class, () -> pending.get(10, TimeUnit.SECONDS)).getCause());
         }
         assertEquals(0, count("learner_card_progress", learner));
