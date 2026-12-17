@@ -1,5 +1,7 @@
 package com.toeic.vocabulary.data.persistence;
 
+import static com.toeic.vocabulary.data.persistence.PublicLibraryQueries.*;
+
 import com.toeic.vocabulary.core.Flashcard;
 import java.util.List;
 import java.util.Optional;
@@ -11,14 +13,16 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
-    List<Flashcard> findByDeckIdOrderByPositionAsc(UUID deckId);
-    int countByDeckId(UUID deckId);
+    List<Flashcard> findByDeckIdAndDeletedAtIsNullOrderByPositionAsc(UUID deckId);
+    int countByDeckIdAndDeletedAtIsNull(UUID deckId);
 
     @Query(value = """
             SELECT f.* FROM flashcards f
             JOIN decks d ON d.deck_id = f.deck_id
             LEFT JOIN learner_saved_cards s ON s.card_id = f.card_id AND s.learner_id = :learnerId
-            WHERE d.published = true AND lower(f.english_word) = :word
+            WHERE """ + " " + PUBLIC_CARD + """
+
+             AND lower(f.english_word) = :word
             ORDER BY (s.card_id IS NULL), d.display_order, d.deck_id, f.position, f.card_id
             LIMIT 1
             """, nativeQuery = true)
@@ -28,23 +32,25 @@ public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
             SELECT f.* FROM learner_saved_cards s
             JOIN flashcards f ON f.card_id = s.card_id
             JOIN decks d ON d.deck_id = f.deck_id
-            WHERE s.learner_id = :learnerId AND d.published
+            WHERE s.learner_id = :learnerId AND """ + " " + PUBLIC_CARD + """
+
             ORDER BY s.saved_at, f.card_id
             """, nativeQuery = true)
     List<Flashcard> findPublishedSavedCards(@Param("learnerId") UUID learnerId);
 
-    @Query("SELECT f FROM Flashcard f JOIN Deck d ON f.deckId = d.deckId WHERE d.published = true AND f.cardId = :cardId")
+    @Query(value = "SELECT f.* FROM flashcards f JOIN decks d ON d.deck_id = f.deck_id WHERE " + PUBLIC_CARD + " AND f.card_id = :cardId", nativeQuery = true)
     Optional<Flashcard> findPublishedById(@Param("cardId") UUID cardId);
 
-    @Query("SELECT COUNT(f) FROM Flashcard f JOIN Deck d ON f.deckId = d.deckId WHERE d.published = true")
+    @Query(value = "SELECT COUNT(*) FROM flashcards f JOIN decks d ON d.deck_id = f.deck_id WHERE " + PUBLIC_CARD, nativeQuery = true)
     int countTotalPublished();
 
     @Query(value = """
         SELECT f.* FROM flashcards f
         JOIN decks d ON f.deck_id = d.deck_id
         LEFT JOIN learner_card_progress p ON f.card_id = p.card_id AND p.learner_id = :learnerId
-        WHERE d.published = true
-          AND (:deckId IS NULL OR f.deck_id = :deckId)
+        WHERE """ + " " + STUDY_CARD + """
+
+          AND (CAST(:deckId AS uuid) IS NULL OR f.deck_id = :deckId)
           AND p.card_id IS NULL
         ORDER BY d.display_order ASC, f.position ASC, f.card_id ASC
         LIMIT :limit
@@ -57,8 +63,9 @@ public interface FlashcardRepo extends JpaRepository<Flashcard, UUID> {
         SELECT COUNT(f.card_id) FROM flashcards f
         JOIN decks d ON f.deck_id = d.deck_id
         LEFT JOIN learner_card_progress p ON f.card_id = p.card_id AND p.learner_id = :learnerId
-        WHERE d.published = true
-          AND (:deckId IS NULL OR f.deck_id = :deckId)
+        WHERE """ + " " + STUDY_CARD + """
+
+          AND (CAST(:deckId AS uuid) IS NULL OR f.deck_id = :deckId)
           AND p.card_id IS NULL
         """, nativeQuery = true)
     int countNewCards(@Param("learnerId") UUID learnerId,
