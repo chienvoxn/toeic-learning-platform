@@ -1,0 +1,4044 @@
+{
+  "manifestVersion": 1,
+  "slug": "demo-03-hotel-travel",
+  "title": "TOEIC Practice Test 03 — Hotel and Business Travel",
+  "tier": "PRO",
+  "revision": 1,
+  "theme": "Khách sạn, sự kiện và hội nghị, công tác, du lịch, nhà hàng, ngân hàng và bảo hiểm",
+  "sections": [
+    {
+      "part": 1,
+      "groups": [
+        {
+          "groupKey": "p1-g01",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Hotel reception desk. A clerk is handing a key card across the counter to a guest. Upright carry-on at guest's feet. No visible text.",
+              "altText": "A hotel reception area.",
+              "docKey": "p1-g01-image",
+              "assetRef": "p1-g01-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) A guest is lifting a suitcase onto the counter.\nW1: (B) The clerk is wiping the counter.\nW1: (C) The guest is sitting beside the desk.\nW1: (D) The clerk is handing a card to a guest.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g01-audio",
+              "assetRef": "p1-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 1,
+              "prompt": "Which statement describes the hotel reception scene?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "D",
+              "explanation": "Nhân viên đang đưa thẻ qua quầy."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g02",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Empty conference hall with parallel rows of chairs facing a lectern. No tables, people, or curtains being moved.",
+              "altText": "An indoor conference venue.",
+              "docKey": "p1-g02-image",
+              "assetRef": "p1-g02-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) A speaker is standing behind a lectern.\nW1: (B) Tables are being carried outside.\nW1: (C) Chairs have been arranged in rows.\nW1: (D) The chairs are stacked against a wall.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g02-audio",
+              "assetRef": "p1-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 2,
+              "prompt": "Which statement describes the conference hall?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "C",
+              "explanation": "Ghế được xếp thành hàng hướng về bục."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g03",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Restaurant kitchen. A chef is slicing a lemon with a knife on a cutting board. A bowl sits untouched. No pots on the stove.",
+              "altText": "A restaurant kitchen scene.",
+              "docKey": "p1-g03-image",
+              "assetRef": "p1-g03-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) The chef is washing a bowl.\nW1: (B) The chef is cutting a piece of fruit.\nW1: (C) A pot is being placed on a stove.\nW1: (D) The cutting board is hanging on a wall.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g03-audio",
+              "assetRef": "p1-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 3,
+              "prompt": "Which statement describes the kitchen scene?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Đầu bếp đang cắt quả chanh trên thớt."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g04",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Outdoor hotel shuttle stop. A driver in uniform is placing a suitcase inside the open rear luggage compartment of a van. One traveler is standing nearby.",
+              "altText": "A curbside transportation scene.",
+              "docKey": "p1-g04-image",
+              "assetRef": "p1-g04-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) A suitcase is being loaded into a vehicle.\nW1: (B) A driver is closing the rear door.\nW1: (C) A traveler is crossing the street.\nW1: (D) The van is being washed.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g04-audio",
+              "assetRef": "p1-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 4,
+              "prompt": "Which statement describes the shuttle scene?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "A",
+              "explanation": "Tài xế đang đưa vali vào khoang hành lý."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g05",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Travel office with two agents. One stands pointing at a large wall map while the other looks up from a chair. Hands clear. No legible text.",
+              "altText": "Two people in a travel office.",
+              "docKey": "p1-g05-image",
+              "assetRef": "p1-g05-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) Both people are standing at a window.\nW1: (B) One of the people is pointing at a map.\nW1: (C) A map is being folded.\nW1: (D) One of the people is moving a chair.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g05-audio",
+              "assetRef": "p1-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 5,
+              "prompt": "Which statement describes the travel office scene?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "B",
+              "explanation": "Một người đứng và chỉ tay vào bản đồ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p1-g06",
+          "kind": "photo",
+          "documents": [
+            {
+              "kind": "image",
+              "body": null,
+              "transcript": null,
+              "imagePrompt": "Bank lobby. A customer stands at a counter signing a paper form. An employee is seated behind the counter, watching. No cash visible.",
+              "altText": "A customer service area in a bank.",
+              "docKey": "p1-g06-image",
+              "assetRef": "p1-g06-image.jpg"
+            },
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: (A) A customer is writing on a document.\nW1: (B) An employee is counting banknotes.\nW1: (C) A customer is receiving a receipt.\nW1: (D) The counter is being moved.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p1-g06-audio",
+              "assetRef": "p1-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 6,
+              "prompt": "Which statement describes the bank scene?",
+              "choices": {
+                "A": "Statement (A)",
+                "B": "Statement (B)",
+                "C": "Statement (C)",
+                "D": "Statement (D)"
+              },
+              "correct": "A",
+              "explanation": "Khách đang viết trên mẫu giấy."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groups": [
+        {
+          "groupKey": "p2-g01",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Who confirmed the banquet menu?\nW1: (A) About forty servings.\nW1: (B) At the rooftop bar.\nW1: (C) The head chef did.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g01-audio",
+              "assetRef": "p2-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 7,
+              "prompt": "Nghe câu hỏi về thực đơn tiệc.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Who hỏi người xác nhận, ở đây là bếp trưởng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g02",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Where can I leave my suitcase?\nW1: (A) I packed it this morning.\nW1: (B) At the concierge desk.\nW1: (C) It's the blue one.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g02-audio",
+              "assetRef": "p2-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 8,
+              "prompt": "Nghe câu hỏi về hành lý.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Where hỏi nơi gửi vali."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g03",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: When does the travel policy take effect?\nW1: (A) Only for business trips.\nW1: (B) On the first of next month.\nW1: (C) Through our broker.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g03-audio",
+              "assetRef": "p2-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 9,
+              "prompt": "Nghe câu hỏi về hợp đồng du lịch.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Câu trả lời nêu ngày hiệu lực."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g04",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Why was the panel moved upstairs?\nW1: (A) The downstairs projector stopped working.\nW1: (B) It starts after lunch.\nW1: (C) Two speakers are joining us.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g04-audio",
+              "assetRef": "p2-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 10,
+              "prompt": "Nghe câu hỏi về phiên tọa đàm.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Máy chiếu hỏng giải thích việc đổi phòng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g05",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: How much is the airport shuttle?\nW1: (A) It's twelve dollars each way.\nW1: (B) It leaves from Gate Six.\nW1: (C) About twenty minutes.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g05-audio",
+              "assetRef": "p2-g05-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 11,
+              "prompt": "Nghe câu hỏi về xe đưa đón.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "How much hỏi giá, không hỏi thời gian."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g06",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Could you print one more name badge?\nW1: (A) The printer is new.\nW1: (B) Of course. How do you spell the name?\nW1: (C) The opening talk is over.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g06-audio",
+              "assetRef": "p2-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 12,
+              "prompt": "Nghe đề nghị về thẻ tên.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Hỏi cách viết tên để thực hiện yêu cầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g07",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Is the seafood stew still available?\nW1: (A) We sold the last portion a minute ago.\nW1: (B) It comes with bread.\nW1: (C) The fish market opens at eight.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g07-audio",
+              "assetRef": "p2-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 13,
+              "prompt": "Nghe câu hỏi về món hầm.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Đã bán suất cuối, nên món hết."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g08",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Should we reserve a minivan or take two taxis?\nW1: (A) I sent both receipts.\nW1: (B) The driver took a break.\nW1: (C) A minivan would keep everyone together.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g08-audio",
+              "assetRef": "p2-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 14,
+              "prompt": "Nghe hai phương án di chuyển.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Câu trả lời chọn minivan và nêu lợi ích."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g09",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: The deposit is refundable, isn't it?\nW1: (A) Yes, if you cancel by Thursday.\nW1: (B) I deposited the checks yesterday.\nW1: (C) The balance is in euros.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g09-audio",
+              "assetRef": "p2-g09-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 15,
+              "prompt": "Nghe câu hỏi đuôi về tiền đặt cọc.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Câu đáp xác nhận và nêu điều kiện hoàn cọc."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g10",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: What should I attach to my expense report?\nW1: (A) The itemized hotel bill.\nW1: (B) I work in accounting.\nW1: (C) Your trip starts Monday.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g10-audio",
+              "assetRef": "p2-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 16,
+              "prompt": "Nghe câu hỏi về hồ sơ chi phí.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Hóa đơn chi tiết là tài liệu cần đính kèm."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g11",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Let's eat before we go to the station.\nW1: (A) The train has a quiet car.\nW1: (B) Good idea. The café opens at six.\nW1: (C) I already bought our rail passes.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g11-audio",
+              "assetRef": "p2-g11-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 17,
+              "prompt": "Nghe lời đề xuất trước khi ra ga.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Lời đáp đồng ý và gợi ý giờ quán mở."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g12",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Has your bank replaced the damaged card?\nW1: (A) My account number is on the form.\nW1: (B) The nearest branch is on Larch Street.\nW1: (C) They mailed a new one yesterday.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g12-audio",
+              "assetRef": "p2-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 18,
+              "prompt": "Nghe câu hỏi về thẻ bị hỏng.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Việc gửi thẻ mới trả lời gián tiếp là có."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g13",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: How did you find out about the venue tour?\nW1: (A) We saw three floors.\nW1: (B) The venue is near my office.\nW1: (C) It was mentioned in the welcome email.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g13-audio",
+              "assetRef": "p2-g13-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 19,
+              "prompt": "Nghe câu hỏi về nguồn thông tin.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Email chào mừng là nguồn thông tin."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g14",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Would you mind switching to an aisle seat?\nW1: (A) The flight was full last night.\nW1: (B) That's fine. Which row?\nW1: (C) I left my bag in the aisle.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g14-audio",
+              "assetRef": "p2-g14-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 20,
+              "prompt": "Nghe lời nhờ đổi chỗ.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Câu đáp đồng ý và hỏi hàng ghế."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g15",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Who can approve a late checkout?\nW1: (A) The duty manager can.\nW1: (B) Until two at the latest.\nW1: (C) The clock is running slow.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g15-audio",
+              "assetRef": "p2-g15-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 21,
+              "prompt": "Nghe câu hỏi về trả phòng muộn.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Câu đáp nêu người có quyền duyệt."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g16",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: The restaurant doesn't take cash after ten.\nW1: (A) Then I'll bring my debit card.\nW1: (B) The cash drawer was repaired.\nW1: (C) We booked a table for six.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g16-audio",
+              "assetRef": "p2-g16-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 22,
+              "prompt": "Nghe thông báo về thanh toán.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Mang thẻ giúp thanh toán khi tiền mặt không được nhận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g17",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Aren't you joining us on the harbor tour?\nW1: (A) The harbor looks calm today.\nW1: (B) I would, but I have a client call.\nW1: (C) The ticket booth is painted green.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g17-audio",
+              "assetRef": "p2-g17-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 23,
+              "prompt": "Nghe câu hỏi về chuyến tham quan cảng.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Cuộc gọi với khách hàng là lý do không tham gia."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g18",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Where were the extra microphones stored?\nW1: (A) We tested both channels.\nW1: (B) The sound technician is called Mira.\nW1: (C) In the cabinet behind the stage.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g18-audio",
+              "assetRef": "p2-g18-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 24,
+              "prompt": "Nghe câu hỏi về thiết bị dự phòng.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Câu đáp chỉ vị trí cất micro."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g19",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: When will we hear back about the claim?\nW1: (A) I paid for two policies.\nW1: (B) That item wasn't packed properly.\nW1: (C) The adjuster said by Friday.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g19-audio",
+              "assetRef": "p2-g19-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 25,
+              "prompt": "Nghe câu hỏi về phản hồi bồi thường.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "By Friday nêu hạn dự kiến có phản hồi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g20",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Why don't we ask for a room farther from the elevator?\nW1: (A) Yes, this hallway is pretty noisy.\nW1: (B) It arrived at the lobby level.\nW1: (C) The ballroom seats two hundred.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g20-audio",
+              "assetRef": "p2-g20-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 26,
+              "prompt": "Nghe lời đề xuất về vị trí phòng.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Câu đáp đồng tình vì hành lang hiện tại ồn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g21",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Which terminal is the airline using today?\nW1: (A) There's a fee for a second bag.\nW1: (B) Let me check the departure board.\nW1: (C) The weather improved overnight.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g21-audio",
+              "assetRef": "p2-g21-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 27,
+              "prompt": "Nghe câu hỏi về nhà ga sân bay.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Bảng khởi hành giúp xác định nhà ga."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g22",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Did you remember to book a vegetarian lunch?\nW1: (A) Yes, it's under your name.\nW1: (B) The waiter brought us water.\nW1: (C) The salad has a light dressing.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g22-audio",
+              "assetRef": "p2-g22-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 28,
+              "prompt": "Nghe câu hỏi về suất chay.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "A",
+              "explanation": "Câu đáp xác nhận đã đặt suất và nêu tên đặt."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g23",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: My key card won't open the gym door.\nW1: (A) The gym overlooks the courtyard.\nW1: (B) I locked my bicycle earlier.\nW1: (C) I'll reset it for you at reception.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g23-audio",
+              "assetRef": "p2-g23-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 29,
+              "prompt": "Nghe thông báo về sự cố thẻ phòng.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Đặt lại thẻ trực tiếp xử lý sự cố."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g24",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: How many people requested interpreting headsets?\nW1: (A) They interpreted from Spanish.\nW1: (B) Fourteen, according to the registration list.\nW1: (C) The sound check takes half an hour.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g24-audio",
+              "assetRef": "p2-g24-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 30,
+              "prompt": "Nghe câu hỏi về số tai nghe phiên dịch.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "B",
+              "explanation": "Fourteen là số người yêu cầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p2-g25",
+          "kind": "item",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Would you rather pay the premium monthly?\nW1: (A) I read the policy last month.\nW1: (B) The meeting ended at noon.\nW1: (C) I'd prefer one payment a year.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p2-g25-audio",
+              "assetRef": "p2-g25-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 31,
+              "prompt": "Nghe câu hỏi về kỳ đóng phí.",
+              "choices": {
+                "A": "Response (A)",
+                "B": "Response (B)",
+                "C": "Response (C)"
+              },
+              "correct": "C",
+              "explanation": "Câu đáp chọn trả phí một lần mỗi năm."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groups": [
+        {
+          "groupKey": "p3-g01",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: I booked two nights, but my site visit has been moved to Friday.\nM1: Would you like to extend through Saturday morning?\nW1: Yes. Can I keep my current room?\nM1: A tour group needs that floor on Friday. I can move you to a courtyard room.\nW1: Will that cost more?\nM1: It'll be the same rate. Leave your bags with us after breakfast and we'll transfer them.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g01-audio",
+              "assetRef": "p3-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 32,
+              "prompt": "Why does the woman need another night?",
+              "choices": {
+                "A": "A site visit was rescheduled.",
+                "B": "Her return train was canceled.",
+                "C": "A tour ended late.",
+                "D": "Her room was unavailable yesterday."
+              },
+              "correct": "A",
+              "explanation": "Chuyến khảo sát được chuyển sang thứ Sáu."
+            },
+            {
+              "examPosition": 33,
+              "prompt": "What does the man offer at the same price?",
+              "choices": {
+                "A": "A second breakfast.",
+                "B": "A ticket for a guided tour.",
+                "C": "A ride to the site.",
+                "D": "A room facing a courtyard."
+              },
+              "correct": "D",
+              "explanation": "Ông đề nghị phòng hướng sân trong với cùng giá."
+            },
+            {
+              "examPosition": 34,
+              "prompt": "What should the woman do after breakfast?",
+              "choices": {
+                "A": "Leave her luggage with hotel staff.",
+                "B": "Collect a train ticket.",
+                "C": "Meet her clients in the lobby.",
+                "D": "Pay for a room upgrade."
+              },
+              "correct": "A",
+              "explanation": "Nhân viên sẽ chuyển hành lý nếu cô gửi lại sau bữa sáng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g02",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: We're ready to post the workshop signs, but the group has grown to twenty-eight.\nW1: Then the room we held, Birch, is too small.\nM1: We still need built-in video. The presenter is joining from overseas.\nW1: Use the smallest room on the list that meets both requirements.\nM1: Good. I can print a new sign before registration opens.\nW1: I'll notify the presenter so she knows which room to call.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g02-audio",
+              "assetRef": "p3-g02-audio.mp3"
+            },
+            {
+              "kind": "table",
+              "body": "Room | Seats | Built-in video\nBirch | 24 | Yes\nElm | 30 | No\nCedar | 36 | Yes\nPine | 60 | Yes",
+              "transcript": null,
+              "docKey": "p3-g02-table"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 35,
+              "prompt": "What has changed about the workshop?",
+              "choices": {
+                "A": "It starts earlier.",
+                "B": "An interpreter is needed.",
+                "C": "Its presenter will speak in person.",
+                "D": "More people are attending."
+              },
+              "correct": "D",
+              "explanation": "Số người tham dự tăng lên 28."
+            },
+            {
+              "examPosition": 36,
+              "prompt": "Look at the table. Which room will the workshop use?",
+              "choices": {
+                "A": "Birch.",
+                "B": "Elm.",
+                "C": "Pine.",
+                "D": "Cedar."
+              },
+              "correct": "D",
+              "explanation": "Cedar là phòng nhỏ nhất có video và đủ 28 chỗ."
+            },
+            {
+              "examPosition": 37,
+              "prompt": "What will the woman do?",
+              "choices": {
+                "A": "Contact the presenter.",
+                "B": "Print a sign.",
+                "C": "Set up extra chairs.",
+                "D": "Open registration."
+              },
+              "correct": "A",
+              "explanation": "Cô sẽ báo cho diễn giả biết phòng mới."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g03",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: My manager asked me to pay the conference fee with my company card, but it was declined.\nM1: Has the card been used outside the country before?\nW1: Last year, yes. The payment form shows the charge in foreign currency.\nM1: I see an online purchase lock. You can switch that off in the app.\nW1: I thought that setting only applied to cash withdrawals.\nM1: Those have a different setting. Try the payment again once you've made the change.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g03-audio",
+              "assetRef": "p3-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 38,
+              "prompt": "What is the woman trying to pay for?",
+              "choices": {
+                "A": "A hotel deposit.",
+                "B": "A replacement card.",
+                "C": "A cash withdrawal.",
+                "D": "Conference registration."
+              },
+              "correct": "D",
+              "explanation": "Cô đang thanh toán phí hội nghị."
+            },
+            {
+              "examPosition": 39,
+              "prompt": "What caused the payment problem?",
+              "choices": {
+                "A": "Online purchases were disabled.",
+                "B": "The card had expired.",
+                "C": "The amount exceeded the account balance.",
+                "D": "A conference booking was canceled."
+              },
+              "correct": "A",
+              "explanation": "Nhân viên thấy khóa mua hàng trực tuyến."
+            },
+            {
+              "examPosition": 40,
+              "prompt": "What does the man recommend the woman do first?",
+              "choices": {
+                "A": "Visit a branch.",
+                "B": "Change an app setting.",
+                "C": "Pay in cash.",
+                "D": "Ask for a new receipt."
+              },
+              "correct": "B",
+              "explanation": "Cần tắt khóa trong ứng dụng trước khi thử lại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g04",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Can we have our team's lunch on the terrace tomorrow?\nW1: We haven't put out the umbrellas yet. The forecast calls for strong wind.\nM1: Some guests are arriving by noon, so we can't move the meal to the evening.\nW1: The private dining room is free at twelve. We could open its glass doors if the weather clears.\nM1: Let's take it. Could the vegetarian dishes be set on a separate table?\nW1: Certainly. I'll label them and tell the servers.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g04-audio",
+              "assetRef": "p3-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 41,
+              "prompt": "What does the woman imply by mentioning the umbrellas and forecast?",
+              "choices": {
+                "A": "She intends to buy new umbrellas.",
+                "B": "The group should enter through the terrace.",
+                "C": "She expects guests to arrive late.",
+                "D": "The terrace may be unsuitable for lunch."
+              },
+              "correct": "D",
+              "explanation": "Gió mạnh khiến việc dùng sân ngoài trời thiếu thuận tiện."
+            },
+            {
+              "examPosition": 42,
+              "prompt": "What does the man agree to reserve?",
+              "choices": {
+                "A": "A terrace table in the evening.",
+                "B": "A conference room.",
+                "C": "A private dining room.",
+                "D": "An outdoor buffet station."
+              },
+              "correct": "C",
+              "explanation": "Anh đồng ý chọn phòng ăn riêng."
+            },
+            {
+              "examPosition": 43,
+              "prompt": "What does the woman agree to label?",
+              "choices": {
+                "A": "Vegetarian dishes.",
+                "B": "Glass doors.",
+                "C": "Guest seats.",
+                "D": "Umbrellas."
+              },
+              "correct": "A",
+              "explanation": "Cô sẽ dán nhãn các món chay."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g05",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We need a shuttle for two visitors landing at 3:10. They each have a large suitcase.\nM1: The driver says they need at least twenty minutes to reach the pickup point.\nW1: Book the earliest departure that allows that much time. Make sure it accepts large luggage.\nM1: Got it. I can send a confirmation to both visitors.\nW1: Please include a picture of the pickup sign.\nM1: I'll attach it to the email.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g05-audio",
+              "assetRef": "p3-g05-audio.mp3"
+            },
+            {
+              "kind": "schedule",
+              "body": "Hotel shuttle | Baggage accepted\n3:20 | Large suitcases accepted\n3:30 | Carry-ons only\n3:45 | Large suitcases accepted\n4:15 | Large suitcases accepted",
+              "transcript": null,
+              "docKey": "p3-g05-schedule"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 44,
+              "prompt": "How many visitors need a ride?",
+              "choices": {
+                "A": "Three.",
+                "B": "Four.",
+                "C": "Two.",
+                "D": "Six."
+              },
+              "correct": "C",
+              "explanation": "Cô nói hai khách sẽ hạ cánh lúc 3:10."
+            },
+            {
+              "examPosition": 45,
+              "prompt": "Look at the schedule. Which shuttle should the man book?",
+              "choices": {
+                "A": "3:20.",
+                "B": "3:30.",
+                "C": "3:45.",
+                "D": "4:15."
+              },
+              "correct": "C",
+              "explanation": "Họ đến điểm đón sớm nhất lúc 3:30. Chuyến 3:30 chỉ nhận hành lý nhỏ, còn 3:45 chở được vali lớn."
+            },
+            {
+              "examPosition": 46,
+              "prompt": "What will the man attach to an email?",
+              "choices": {
+                "A": "A luggage receipt.",
+                "B": "A boarding pass.",
+                "C": "A map of the hotel.",
+                "D": "A photo of a sign."
+              },
+              "correct": "D",
+              "explanation": "Anh đồng ý đính kèm ảnh biển điểm đón."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g06",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: I'm calling about a camera damaged during my field trip.\nW1: Did you buy the equipment coverage option on your policy?\nM1: Yes, and I have a copy of the repair estimate.\nW1: Good. We also need a photo showing the damage before the repair begins.\nM1: The shop hasn't started yet. I'll stop by this afternoon.\nW1: Once you upload the documents, the claim will appear in your online account.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g06-audio",
+              "assetRef": "p3-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 47,
+              "prompt": "What happened during the trip?",
+              "choices": {
+                "A": "A suitcase disappeared.",
+                "B": "A client canceled a visit.",
+                "C": "An insured rental car broke down.",
+                "D": "A camera was damaged."
+              },
+              "correct": "D",
+              "explanation": "Camera bị hỏng trong chuyến đi."
+            },
+            {
+              "examPosition": 48,
+              "prompt": "What document does the man already have?",
+              "choices": {
+                "A": "A police report.",
+                "B": "A repair completion notice.",
+                "C": "A baggage claim form.",
+                "D": "A repair estimate."
+              },
+              "correct": "D",
+              "explanation": "Anh đã có bản dự toán sửa chữa."
+            },
+            {
+              "examPosition": 49,
+              "prompt": "Why will the man probably visit the shop?",
+              "choices": {
+                "A": "To file the claim at a counter.",
+                "B": "To collect a new lens.",
+                "C": "To photograph the damage before repairs.",
+                "D": "To renew an insurance policy."
+              },
+              "correct": "C",
+              "explanation": "Ảnh phải cho thấy hư hỏng trước khi sửa, và cửa hàng chưa sửa."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g07",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: The keynote is over at ten, and the press will want a short interview before lunch.\nM1: The lobby gets busy then. Could we use the small studio?\nW1: It's being used to record the next session.\nM1: The garden is quiet, though there's no power outlet there.\nW1: The news crew uses battery-powered equipment. Let's go with the garden.\nM1: I'll ask the hotel to set up two chairs there by ten.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g07-audio",
+              "assetRef": "p3-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 50,
+              "prompt": "Why are the speakers choosing a location?",
+              "choices": {
+                "A": "A press interview is planned.",
+                "B": "The keynote needs a larger stage.",
+                "C": "A private lunch was postponed.",
+                "D": "A recording studio is being renovated."
+              },
+              "correct": "A",
+              "explanation": "Họ đang tìm nơi phỏng vấn báo chí."
+            },
+            {
+              "examPosition": 51,
+              "prompt": "Why is the studio unavailable?",
+              "choices": {
+                "A": "Another session will be recorded there.",
+                "B": "Its electricity has been shut off.",
+                "C": "The press declined to use it.",
+                "D": "It is too crowded with hotel guests."
+              },
+              "correct": "A",
+              "explanation": "Studio dành để ghi hình phiên tiếp theo."
+            },
+            {
+              "examPosition": 52,
+              "prompt": "What does the woman imply about the crew's equipment?",
+              "choices": {
+                "A": "It must be tested in the studio.",
+                "B": "It can operate without an outlet.",
+                "C": "It will be delivered after lunch.",
+                "D": "It requires chairs with power sockets."
+              },
+              "correct": "B",
+              "explanation": "Thiết bị chạy pin nên thiếu ổ cắm không phải trở ngại."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g08",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Is the early walking tour still going ahead?\nW1: Yes, but work on the footbridge means we're using the west entrance instead.\nM1: I already told our visitors to wait at the east entrance.\nW1: Have they left the hotel yet?\nM1: No, they're having breakfast now.\nW1: Then give them the revised map before they finish. The departure time hasn't changed.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g08-audio",
+              "assetRef": "p3-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 53,
+              "prompt": "Why was the meeting point changed?",
+              "choices": {
+                "A": "The hotel has restricted access.",
+                "B": "A bridge is under repair.",
+                "C": "A tour guide is arriving late.",
+                "D": "A breakfast reservation was canceled."
+              },
+              "correct": "B",
+              "explanation": "Công trình trên cầu đi bộ buộc đổi lối vào."
+            },
+            {
+              "examPosition": 54,
+              "prompt": "Where are the visitors now?",
+              "choices": {
+                "A": "At the hotel having breakfast.",
+                "B": "At the west entrance.",
+                "C": "On the footbridge.",
+                "D": "At the east entrance."
+              },
+              "correct": "A",
+              "explanation": "Khách vẫn đang ăn sáng tại khách sạn."
+            },
+            {
+              "examPosition": 55,
+              "prompt": "What should the man give the visitors?",
+              "choices": {
+                "A": "A breakfast voucher.",
+                "B": "A new departure time.",
+                "C": "An updated map.",
+                "D": "A hotel invoice."
+              },
+              "correct": "C",
+              "explanation": "Cô dặn đưa bản đồ đã sửa trước khi họ ăn xong."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g09",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We need to seat a party of five without making them wait more than fifteen minutes.\nM1: They told me that one guest uses a wheelchair.\nW1: Check the lower dining room first. There's no step into that room.\nM1: One of its tables is reserved, but the other hasn't been promised to anyone.\nW1: If that other table has enough seats, offer it to them.\nM1: I'll take them there myself.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g09-audio",
+              "assetRef": "p3-g09-audio.mp3"
+            },
+            {
+              "kind": "table",
+              "body": "Table | Location | Seats | Status\nL2 | Lower | 6 | Reserved\nL4 | Lower | 6 | Available\nU1 | Upper | 5 | Available\nU3 | Upper | 8 | Available",
+              "transcript": null,
+              "docKey": "p3-g09-table"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 56,
+              "prompt": "What requirement does one guest have?",
+              "choices": {
+                "A": "A table with a view.",
+                "B": "A separate bill.",
+                "C": "Step-free access.",
+                "D": "A seat next to the kitchen."
+              },
+              "correct": "C",
+              "explanation": "Có khách dùng xe lăn nên cần lối vào không bậc."
+            },
+            {
+              "examPosition": 57,
+              "prompt": "Look at the table. Which table should the man offer?",
+              "choices": {
+                "A": "L2.",
+                "B": "L4.",
+                "C": "U1.",
+                "D": "U3."
+              },
+              "correct": "B",
+              "explanation": "L4 ở tầng dưới, chưa đặt và đủ sáu chỗ."
+            },
+            {
+              "examPosition": 58,
+              "prompt": "What does the man say he will do?",
+              "choices": {
+                "A": "Escort the guests to the table.",
+                "B": "Remove a reservation sign.",
+                "C": "Call another restaurant.",
+                "D": "Check the lift controls."
+              },
+              "correct": "A",
+              "explanation": "Anh sẽ tự dẫn khách đến bàn."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g10",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: I need proof of my stay, but the bill lists a parking charge I don't recognize.\nW1: Did you leave a vehicle with the valet this morning?\nM1: I took the train here and only used the hotel shuttle.\nW1: I see the issue. The parking slip is for room 216, and you were in 261.\nM1: Can you send the corrected bill to my work email?\nW1: Yes. You should receive it shortly.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g10-audio",
+              "assetRef": "p3-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 59,
+              "prompt": "What does the man dispute?",
+              "choices": {
+                "A": "A shuttle fare.",
+                "B": "A room deposit.",
+                "C": "A parking fee.",
+                "D": "A train ticket price."
+              },
+              "correct": "C",
+              "explanation": "Khoản anh không nhận ra là phí đỗ xe."
+            },
+            {
+              "examPosition": 60,
+              "prompt": "What appears to have gone wrong?",
+              "choices": {
+                "A": "A guest was charged for two nights.",
+                "B": "A fee was posted to the wrong room.",
+                "C": "A shuttle ticket was issued twice.",
+                "D": "A car was left overnight."
+              },
+              "correct": "B",
+              "explanation": "Phiếu đỗ thuộc phòng 216, còn khách ở 261."
+            },
+            {
+              "examPosition": 61,
+              "prompt": "How will the man receive the correction?",
+              "choices": {
+                "A": "By email.",
+                "B": "By postal mail.",
+                "C": "Through a travel agency.",
+                "D": "At the railway station."
+              },
+              "correct": "A",
+              "explanation": "Anh yêu cầu gửi hóa đơn sửa qua email công việc."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g11",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Shall I convert all of our cash before the trip?\nM1: Check whether the hotel accepts cards first. We may only need cash for the museum lockers and the bus.\nW1: The booking confirmation says we can settle the hotel bill by card.\nM1: Great. Exchange enough for the small expenses, and keep the rest in our account.\nW1: The branch near the office closes at four.\nM1: Then go during lunch. The cash won't be ready if we order it online today.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g11-audio",
+              "assetRef": "p3-g11-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 62,
+              "prompt": "Why are the speakers considering a currency exchange?",
+              "choices": {
+                "A": "They are paying a supplier abroad.",
+                "B": "They are preparing for a trip.",
+                "C": "They are opening a foreign account.",
+                "D": "They are issuing a refund."
+              },
+              "correct": "B",
+              "explanation": "Họ cần tiền mặt cho một số khoản khi đi công tác."
+            },
+            {
+              "examPosition": 63,
+              "prompt": "What does the booking confirmation indicate?",
+              "choices": {
+                "A": "The hotel charges a locker fee.",
+                "B": "Cash must be paid on arrival.",
+                "C": "The hotel accepts card payments.",
+                "D": "Bus tickets are included."
+              },
+              "correct": "C",
+              "explanation": "Xác nhận đặt phòng nói có thể trả bằng thẻ."
+            },
+            {
+              "examPosition": 64,
+              "prompt": "What does the man suggest doing during lunch?",
+              "choices": {
+                "A": "Ordering currency online.",
+                "B": "Going to a bank branch.",
+                "C": "Buying museum passes.",
+                "D": "Checking in at the hotel."
+              },
+              "correct": "B",
+              "explanation": "Anh đề nghị ghé chi nhánh trong giờ trưa vì chi nhánh đóng cửa lúc bốn giờ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g12",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: The vendor dropped off some boxes for the conference. Can I leave them beside the elevators?\nW1: Keep the elevator area clear. What's in the boxes?\nM1: Just brochures for tomorrow's breakfast talks.\nW1: Put them in the registration office. The breakfast volunteers will collect them at seven.\nM1: Should I open the boxes now?\nW1: No, just attach a note with the session title to each one.",
+              "voices": [
+                "M",
+                "W"
+              ],
+              "docKey": "p3-g12-audio",
+              "assetRef": "p3-g12-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 65,
+              "prompt": "What is in the boxes?",
+              "choices": {
+                "A": "Breakfast supplies.",
+                "B": "Audio equipment.",
+                "C": "Conference brochures.",
+                "D": "Name badges."
+              },
+              "correct": "C",
+              "explanation": "Các thùng chứa tờ giới thiệu cho phiên buổi sáng."
+            },
+            {
+              "examPosition": 66,
+              "prompt": "Where should the boxes be taken?",
+              "choices": {
+                "A": "To the elevator lobby.",
+                "B": "To the registration office.",
+                "C": "To the breakfast kitchen.",
+                "D": "To the vendor's car."
+              },
+              "correct": "B",
+              "explanation": "Cô yêu cầu chuyển thùng vào văn phòng đăng ký."
+            },
+            {
+              "examPosition": 67,
+              "prompt": "What information should the man put on each box?",
+              "choices": {
+                "A": "A volunteer's phone number.",
+                "B": "A session title.",
+                "C": "A delivery fee.",
+                "D": "A room capacity."
+              },
+              "correct": "B",
+              "explanation": "Mỗi thùng cần ghi tên phiên."
+            }
+          ]
+        },
+        {
+          "groupKey": "p3-g13",
+          "kind": "conversation",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Our client needs to be back at the hotel by one, but she wants a guided tour after the morning meeting.\nM1: That meeting ends at ten thirty. She also asked us to avoid tours that require a boat.\nW1: Take a look at the tour sheet. We'll need something that leaves after the meeting.\nM1: There is one option that fits. Should I add an optional lunch?\nW1: No. The hotel is providing a lunch box for her.\nM1: All right. I'll reserve a single place.",
+              "voices": [
+                "W",
+                "M"
+              ],
+              "docKey": "p3-g13-audio",
+              "assetRef": "p3-g13-audio.mp3"
+            },
+            {
+              "kind": "schedule",
+              "body": "Tour | Mode | Leaves | Returns\nCanal Cruise | Boat | 10:45 | 12:15\nCraft Quarter | Walk | 10:15 | 12:00\nMarket Walk | Walk | 11:00 | 12:40\nHill Circuit | Bus | 11:10 | 1:30",
+              "transcript": null,
+              "docKey": "p3-g13-schedule"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 68,
+              "prompt": "What time does the morning meeting end?",
+              "choices": {
+                "A": "9:45.",
+                "B": "10:30.",
+                "C": "11:00.",
+                "D": "1:00."
+              },
+              "correct": "B",
+              "explanation": "Người đàn ông nói cuộc họp kết thúc lúc 10:30."
+            },
+            {
+              "examPosition": 69,
+              "prompt": "Look at the schedule. Which tour meets the client's requirements?",
+              "choices": {
+                "A": "Canal Cruise.",
+                "B": "Craft Quarter.",
+                "C": "Market Walk.",
+                "D": "Hill Circuit."
+              },
+              "correct": "C",
+              "explanation": "Market Walk khởi hành sau 10:30, về trước 1:00 và đi bộ."
+            },
+            {
+              "examPosition": 70,
+              "prompt": "Why will the man skip the optional lunch?",
+              "choices": {
+                "A": "The client has already left.",
+                "B": "There are no seats at the restaurant.",
+                "C": "The tour operator stopped offering it.",
+                "D": "The hotel will supply a meal."
+              },
+              "correct": "D",
+              "explanation": "Khách sạn chuẩn bị suất ăn mang theo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "groups": [
+        {
+          "groupKey": "p4-g01",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Guests checking out before seven tomorrow should settle their room accounts this evening. The front desk will still accept key cards overnight, but a software update will prevent staff from processing card payments between two and seven. Receipts can be emailed once the update ends. If you need a printed receipt before departure, request one when you pay tonight. The café will have takeaway coffee from five as usual.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p4-g01-audio",
+              "assetRef": "p4-g01-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 71,
+              "prompt": "Who is mainly being addressed?",
+              "choices": {
+                "A": "Staff installing new software.",
+                "B": "Hotel guests leaving early.",
+                "C": "Customers booking a café table.",
+                "D": "Drivers starting the overnight shift."
+              },
+              "correct": "B",
+              "explanation": "Thông báo mở đầu hướng đến khách trả phòng trước bảy giờ."
+            },
+            {
+              "examPosition": 72,
+              "prompt": "What will be unavailable overnight?",
+              "choices": {
+                "A": "Key card return.",
+                "B": "Takeaway coffee service at five.",
+                "C": "Requests for room cleaning.",
+                "D": "Card payment processing."
+              },
+              "correct": "D",
+              "explanation": "Cập nhật hệ thống sẽ ngăn xử lý thanh toán thẻ."
+            },
+            {
+              "examPosition": 73,
+              "prompt": "What should listeners do to get a paper receipt before leaving?",
+              "choices": {
+                "A": "Print an email at the café.",
+                "B": "Wait until the next evening.",
+                "C": "Request it when paying tonight.",
+                "D": "Return their key cards at two."
+              },
+              "correct": "C",
+              "explanation": "Cần yêu cầu biên lai giấy cùng lúc thanh toán tối nay."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g02",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: This is Joren from Farwing Conference Services. Your delivery of display stands arrived this morning. One carton was wet, and we'll need you to check its contents before we sign for it. I've moved that carton to the service office so it won't be mixed in with the others. The rest of the stands are ready to use in the exhibition hall. Please call me once you've looked inside.",
+              "voices": [
+                "M"
+              ],
+              "docKey": "p4-g02-audio",
+              "assetRef": "p4-g02-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 74,
+              "prompt": "Why is Joren calling?",
+              "choices": {
+                "A": "To ask for directions to the exhibition.",
+                "B": "To change a stand design.",
+                "C": "To report a problem with a delivery.",
+                "D": "To confirm the hall's opening time."
+              },
+              "correct": "C",
+              "explanation": "Anh báo một thùng giao đến bị ướt."
+            },
+            {
+              "examPosition": 75,
+              "prompt": "Where is the affected carton?",
+              "choices": {
+                "A": "In the service office.",
+                "B": "In the exhibition hall.",
+                "C": "On a delivery truck.",
+                "D": "Beside the loading ramp."
+              },
+              "correct": "A",
+              "explanation": "Anh đã tách thùng và chuyển vào văn phòng dịch vụ."
+            },
+            {
+              "examPosition": 76,
+              "prompt": "What is the listener asked to do after examining the carton?",
+              "choices": {
+                "A": "Return all the stands.",
+                "B": "Sign for the full shipment immediately.",
+                "C": "Dry the other cartons.",
+                "D": "Call Joren."
+              },
+              "correct": "D",
+              "explanation": "Joren yêu cầu gọi sau khi kiểm tra bên trong."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g03",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: We compared dinner sales for the first three weeks after introducing online reservations. The main dining room gained customers, but the terrace showed little change. That was expected because we aren't taking terrace bookings online yet. For next month's trial, we'll offer three terrace time slots each evening. We'll keep a few tables for guests who arrive without a reservation so regular customers can still drop in.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p4-g03-audio",
+              "assetRef": "p4-g03-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 77,
+              "prompt": "What is being reviewed?",
+              "choices": {
+                "A": "Staffing levels during breakfast.",
+                "B": "The cost of redesigning a terrace.",
+                "C": "Dinner sales following a booking change.",
+                "D": "Customer feedback about menu prices."
+              },
+              "correct": "C",
+              "explanation": "Báo cáo xem doanh số sau khi mở đặt bàn trực tuyến."
+            },
+            {
+              "examPosition": 78,
+              "prompt": "Why did terrace sales change very little?",
+              "choices": {
+                "A": "Terrace reservations were excluded from online booking.",
+                "B": "The terrace was closed for three weeks.",
+                "C": "Its menu became more expensive.",
+                "D": "Staff stopped serving evening meals there."
+              },
+              "correct": "A",
+              "explanation": "Sân ngoài trời chưa nhận đặt chỗ trực tuyến."
+            },
+            {
+              "examPosition": 79,
+              "prompt": "How will the restaurant accommodate walk-in guests?",
+              "choices": {
+                "A": "It will open a second main room.",
+                "B": "It will leave some tables unreserved.",
+                "C": "It will take phone orders during lunch.",
+                "D": "It will add another three time slots."
+              },
+              "correct": "B",
+              "explanation": "Một số bàn sẽ được giữ cho người đến trực tiếp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g04",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: This is a gate change for Flight 618 to Orel Bay. The plane is boarding at Gate Nine, which is across the central hall. Passengers carrying a paper boarding pass can keep using it even though the printed gate has changed. If you need step-free access, use the elevator beside the information desk. All passengers should reach the new gate by four twenty.",
+              "voices": [
+                "M"
+              ],
+              "docKey": "p4-g04-audio",
+              "assetRef": "p4-g04-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 80,
+              "prompt": "What has changed for Flight 618?",
+              "choices": {
+                "A": "Its destination.",
+                "B": "Its flight number.",
+                "C": "Its boarding gate.",
+                "D": "Its baggage allowance."
+              },
+              "correct": "C",
+              "explanation": "Chuyến bay đổi sang cửa số chín."
+            },
+            {
+              "examPosition": 81,
+              "prompt": "What does the speaker say about paper boarding passes?",
+              "choices": {
+                "A": "They must be exchanged at the desk.",
+                "B": "They are issued only at the new gate.",
+                "C": "They are still valid.",
+                "D": "They can be collected after boarding."
+              },
+              "correct": "C",
+              "explanation": "Vé giấy vẫn dùng được dù in cửa cũ."
+            },
+            {
+              "examPosition": 82,
+              "prompt": "Where is the elevator?",
+              "choices": {
+                "A": "Inside Flight 618's original gate.",
+                "B": "Beside the information desk.",
+                "C": "Next to the baggage scales.",
+                "D": "Behind the ticket counters."
+              },
+              "correct": "B",
+              "explanation": "Thông báo chỉ thang máy cạnh quầy thông tin."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g05",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: Welcome to the Dovren Business Forum. We have a schedule update for the morning. Supplier Selection will begin half an hour later than shown in your printed program. The room and speaker are unchanged. If you're attending that session, you can use the extra time to visit the networking lounge. It is serving coffee and has space for informal discussions. Everything else in the program will run as scheduled.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p4-g05-audio",
+              "assetRef": "p4-g05-audio.mp3"
+            },
+            {
+              "kind": "schedule",
+              "body": "Printed program | Starts | Room\nWelcome Remarks | 9:00 | Grove\nSupplier Selection | 9:45 | Reed\nMarket Report | 10:00 | Grove\nResearch Update | 10:45 | Bay",
+              "transcript": null,
+              "docKey": "p4-g05-schedule"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 83,
+              "prompt": "What aspect of Supplier Selection has changed?",
+              "choices": {
+                "A": "Its room.",
+                "B": "Its speaker.",
+                "C": "Its subject.",
+                "D": "Its start time."
+              },
+              "correct": "D",
+              "explanation": "Phiên bắt đầu muộn thêm nửa giờ."
+            },
+            {
+              "examPosition": 84,
+              "prompt": "Look at the schedule. When will Supplier Selection now start?",
+              "choices": {
+                "A": "9:45.",
+                "B": "10:00.",
+                "C": "10:45.",
+                "D": "10:15."
+              },
+              "correct": "D",
+              "explanation": "Giờ in là 9:45, cộng 30 phút thành 10:15."
+            },
+            {
+              "examPosition": 85,
+              "prompt": "Where can attendees get coffee?",
+              "choices": {
+                "A": "In the networking lounge.",
+                "B": "At Reed Room's entrance.",
+                "C": "In the exhibition booth area.",
+                "D": "On the event shuttle."
+              },
+              "correct": "A",
+              "explanation": "Thông báo nói khu giao lưu có phục vụ cà phê."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g06",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Thank you for calling Fenwick Vale Travel Cover. To report an expense connected with a delayed trip, keep the carrier's written confirmation of the delay and any receipts for purchases you want us to consider. You may upload photos of the receipts to our claim portal. The portal will send you a reference number as soon as you submit the form. Use that number when following up with an agent.",
+              "voices": [
+                "M"
+              ],
+              "docKey": "p4-g06-audio",
+              "assetRef": "p4-g06-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 86,
+              "prompt": "Who would find this message most relevant?",
+              "choices": {
+                "A": "Travelers filing a delay claim.",
+                "B": "Agents booking new flights.",
+                "C": "Hotel guests reserving extra nights.",
+                "D": "Drivers applying for a permit."
+              },
+              "correct": "A",
+              "explanation": "Thông điệp hướng dẫn yêu cầu bồi thường vì chuyến đi bị chậm."
+            },
+            {
+              "examPosition": 87,
+              "prompt": "What should claimants obtain from their carrier?",
+              "choices": {
+                "A": "A list of nearby hotels.",
+                "B": "Written confirmation of the delay.",
+                "C": "An estimate of insurance premiums.",
+                "D": "A new passport photograph."
+              },
+              "correct": "B",
+              "explanation": "Hãng vận chuyển cần xác nhận việc chậm bằng văn bản."
+            },
+            {
+              "examPosition": 88,
+              "prompt": "When will claimants receive a reference number?",
+              "choices": {
+                "A": "Immediately after sending the form.",
+                "B": "Once a carrier reissues a ticket.",
+                "C": "After paying an agent.",
+                "D": "On the day compensation is paid."
+              },
+              "correct": "A",
+              "explanation": "Cổng gửi mã ngay khi nộp mẫu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g07",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: This spring, the Lumerin Hotel is offering a two-night package for small teams. Each booking includes one morning in a meeting room, a buffet lunch, and transit passes for your team. A guided museum visit can be added for an extra charge. To check available dates, contact our group desk directly. Online room rates do not include the team package benefits, even if you reserve several rooms at once.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p4-g07-audio",
+              "assetRef": "p4-g07-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 89,
+              "prompt": "Who is the offer designed for?",
+              "choices": {
+                "A": "Solo museum guides.",
+                "B": "Small teams traveling together.",
+                "C": "Transit employees.",
+                "D": "Large wedding parties."
+              },
+              "correct": "B",
+              "explanation": "Quảng cáo nhắm đến nhóm công tác nhỏ."
+            },
+            {
+              "examPosition": 90,
+              "prompt": "Which activity costs extra?",
+              "choices": {
+                "A": "A morning meeting.",
+                "B": "A buffet lunch.",
+                "C": "Local transit trips.",
+                "D": "A guided museum visit."
+              },
+              "correct": "D",
+              "explanation": "Tham quan bảo tàng có hướng dẫn là tùy chọn trả thêm."
+            },
+            {
+              "examPosition": 91,
+              "prompt": "What should interested listeners do?",
+              "choices": {
+                "A": "Buy transit passes individually.",
+                "B": "Reserve several rooms online.",
+                "C": "Contact the group desk.",
+                "D": "Bring their own lunch."
+              },
+              "correct": "C",
+              "explanation": "Bộ phận đoàn cung cấp lịch trống cho gói này."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g08",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Our new corporate card statement replaces the single merchant column with two columns. One shows the merchant's name, and the other records the city where the transaction was processed. Please use the merchant name when matching receipts. Online transactions may be processed in a city you never visited, so the city field alone isn't enough to mark a transaction as suspicious. If a charge still looks unfamiliar, send the statement line and your travel dates to Finance.",
+              "voices": [
+                "M"
+              ],
+              "docKey": "p4-g08-audio",
+              "assetRef": "p4-g08-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 92,
+              "prompt": "What is the speaker explaining?",
+              "choices": {
+                "A": "A new way to book international travel.",
+                "B": "An increase in bank fees.",
+                "C": "A restriction on business meals.",
+                "D": "A change to corporate card statements."
+              },
+              "correct": "D",
+              "explanation": "Sao kê thẻ công ty có thêm thông tin dưới dạng hai cột."
+            },
+            {
+              "examPosition": 93,
+              "prompt": "What should staff use to match receipts?",
+              "choices": {
+                "A": "The merchant's name.",
+                "B": "The city alone.",
+                "C": "The traveler’s passport number.",
+                "D": "The billing deadline."
+              },
+              "correct": "A",
+              "explanation": "Diễn giả yêu cầu đối chiếu bằng tên đơn vị bán hàng."
+            },
+            {
+              "examPosition": 94,
+              "prompt": "Why might an unfamiliar city appear?",
+              "choices": {
+                "A": "An online purchase can be processed elsewhere.",
+                "B": "A merchant can remove the traveler's name.",
+                "C": "Finance can rewrite the trip itinerary.",
+                "D": "The card provider tracks train routes."
+              },
+              "correct": "A",
+              "explanation": "Địa điểm xử lý giao dịch trực tuyến có thể khác nơi người mua đến."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g09",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "W1: This shuttle is now leaving the North Pier. If you are going to the rail station, stay on board until the final stop. Because of construction, we've suspended service to Harbor Museum for the rest of the week. Museum visitors should get off one stop before the station and follow the temporary signs from there. You can still use the return ticket printed with the old route.",
+              "voices": [
+                "W"
+              ],
+              "docKey": "p4-g09-audio",
+              "assetRef": "p4-g09-audio.mp3"
+            },
+            {
+              "kind": "table",
+              "body": "Order | Regular stop\n1 | North Pier\n2 | Ferry Office\n3 | Harbor Museum\n4 | Market Square\n5 | Rail Station",
+              "transcript": null,
+              "docKey": "p4-g09-table"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 95,
+              "prompt": "Which destination is temporarily skipped?",
+              "choices": {
+                "A": "North Pier.",
+                "B": "The rail station.",
+                "C": "Market Square.",
+                "D": "Harbor Museum."
+              },
+              "correct": "D",
+              "explanation": "Công trình khiến xe bỏ điểm Harbor Museum."
+            },
+            {
+              "examPosition": 96,
+              "prompt": "Look at the route table. Where should museum visitors get off?",
+              "choices": {
+                "A": "Market Square.",
+                "B": "Ferry Office.",
+                "C": "North Pier.",
+                "D": "Rail Station."
+              },
+              "correct": "A",
+              "explanation": "Market Square đứng ngay trước ga trong bảng lộ trình."
+            },
+            {
+              "examPosition": 97,
+              "prompt": "What can travelers continue to use?",
+              "choices": {
+                "A": "The closed museum stop.",
+                "B": "Existing return tickets.",
+                "C": "An express train voucher.",
+                "D": "The construction entrance."
+              },
+              "correct": "B",
+              "explanation": "Vé khứ hồi in tuyến cũ vẫn còn giá trị."
+            }
+          ]
+        },
+        {
+          "groupKey": "p4-g10",
+          "kind": "talk",
+          "documents": [
+            {
+              "kind": "audio",
+              "body": null,
+              "transcript": "M1: Before we open the tasting event, check that each sample tray has its printed ingredient card. The kitchen had to replace the dressing on the cold noodles, so discard the old cards for that dish. Updated cards are in the blue folder by the service door. If a guest asks about an ingredient that isn't on a card, check with the kitchen rather than guessing. We'll open the doors as soon as all trays are labeled.",
+              "voices": [
+                "M"
+              ],
+              "docKey": "p4-g10-audio",
+              "assetRef": "p4-g10-audio.mp3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 98,
+              "prompt": "Who is the speaker addressing?",
+              "choices": {
+                "A": "Guests waiting for a train.",
+                "B": "Restaurant suppliers collecting payment.",
+                "C": "Staff preparing a tasting event.",
+                "D": "Hotel managers inspecting rooms."
+              },
+              "correct": "C",
+              "explanation": "Diễn giả dặn nhân viên chuẩn bị các khay nếm thử."
+            },
+            {
+              "examPosition": 99,
+              "prompt": "Why are new cards needed for one dish?",
+              "choices": {
+                "A": "Its serving size doubled.",
+                "B": "Its dressing changed.",
+                "C": "It will now be served hot.",
+                "D": "It was transferred to a new tray."
+              },
+              "correct": "B",
+              "explanation": "Bếp thay nước trộn của món mì nguội."
+            },
+            {
+              "examPosition": 100,
+              "prompt": "When will the doors open?",
+              "choices": {
+                "A": "When the kitchen runs out of noodles.",
+                "B": "After all samples are labeled.",
+                "C": "Once the blue folder is removed.",
+                "D": "After guests submit their questions."
+              },
+              "correct": "B",
+              "explanation": "Chỉ mở cửa khi mọi khay đã có nhãn."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "groups": [
+        {
+          "groupKey": "p5-g01",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 101,
+              "prompt": "The conference desk opens ----- at seven every morning.",
+              "choices": {
+                "A": "promptly",
+                "B": "prompt",
+                "C": "promptness",
+                "D": "prompted"
+              },
+              "correct": "A",
+              "explanation": "Trạng từ promptly bổ nghĩa cho opens."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g02",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 102,
+              "prompt": "Guests who ----- a deposit last week should bring their confirmation email.",
+              "choices": {
+                "A": "paid",
+                "B": "paying",
+                "C": "will pay",
+                "D": "have pay"
+              },
+              "correct": "A",
+              "explanation": "Last week chỉ thời điểm quá khứ đã kết thúc, dùng paid."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g03",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 103,
+              "prompt": "The hotel entrance is directly ----- the tram stop on the other side of the street.",
+              "choices": {
+                "A": "opposite",
+                "B": "during",
+                "C": "among",
+                "D": "within"
+              },
+              "correct": "A",
+              "explanation": "Opposite chỉ vị trí đối diện bên kia đường."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g04",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 104,
+              "prompt": "----- the lunch service was delayed, the afternoon workshops began on time.",
+              "choices": {
+                "A": "Because of",
+                "B": "In order to",
+                "C": "Unless",
+                "D": "Although"
+              },
+              "correct": "D",
+              "explanation": "Although nối hai mệnh đề tương phản."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g05",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 105,
+              "prompt": "Each participant should bring ----- own copy of the revised agenda.",
+              "choices": {
+                "A": "them",
+                "B": "their",
+                "C": "theirs",
+                "D": "themselves"
+              },
+              "correct": "B",
+              "explanation": "Tính từ sở hữu their đứng trước own copy."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g06",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 106,
+              "prompt": "The larger suite is slightly ----- than the two connecting rooms.",
+              "choices": {
+                "A": "more expensive",
+                "B": "most expensive",
+                "C": "expensively",
+                "D": "as expensive"
+              },
+              "correct": "A",
+              "explanation": "Than đi với dạng so sánh hơn more expensive."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g07",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 107,
+              "prompt": "Workshop tickets can be purchased online until the event reaches full -----.",
+              "choices": {
+                "A": "estimate",
+                "B": "itinerary",
+                "C": "departure",
+                "D": "capacity"
+              },
+              "correct": "D",
+              "explanation": "Full capacity là giới hạn số người có thể tiếp nhận."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g08",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 108,
+              "prompt": "Please ----- the itemized receipt to your reimbursement request.",
+              "choices": {
+                "A": "propose",
+                "B": "attach",
+                "C": "retain",
+                "D": "reconcile"
+              },
+              "correct": "B",
+              "explanation": "Attach something to a request nghĩa là đính kèm tài liệu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g09",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 109,
+              "prompt": "The insurer agreed to ----- the cost of replacing the damaged suitcase.",
+              "choices": {
+                "A": "waive",
+                "B": "earn",
+                "C": "collect",
+                "D": "cover"
+              },
+              "correct": "D",
+              "explanation": "Cover the cost nghĩa là chi trả chi phí."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g10",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 110,
+              "prompt": "The resort will ----- a complimentary shuttle for guests on opening day.",
+              "choices": {
+                "A": "obtain",
+                "B": "provide",
+                "C": "submit",
+                "D": "settle"
+              },
+              "correct": "B",
+              "explanation": "Provide a shuttle là cung cấp dịch vụ xe đưa đón."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g11",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 111,
+              "prompt": "All cardholders must ----- their identity before changing a billing address.",
+              "choices": {
+                "A": "verify",
+                "B": "withdraw",
+                "C": "allocate",
+                "D": "exchange"
+              },
+              "correct": "A",
+              "explanation": "Verify identity là xác minh danh tính."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g12",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 112,
+              "prompt": "The restaurant added more staff to ----- the expected increase in holiday bookings.",
+              "choices": {
+                "A": "handle",
+                "B": "acquire",
+                "C": "guarantee",
+                "D": "notify"
+              },
+              "correct": "A",
+              "explanation": "Handle an increase nghĩa là xử lý lượng nhu cầu tăng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g13",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 113,
+              "prompt": "We booked a room with a ----- desk so I could work after the conference.",
+              "choices": {
+                "A": "billing",
+                "B": "check-in",
+                "C": "dispatch",
+                "D": "writing"
+              },
+              "correct": "D",
+              "explanation": "Writing desk là bàn dùng để viết và làm việc trong phòng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g14",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 114,
+              "prompt": "The city tour was canceled ----- to unsafe conditions on the hillside.",
+              "choices": {
+                "A": "likely",
+                "B": "ready",
+                "C": "due",
+                "D": "able"
+              },
+              "correct": "C",
+              "explanation": "Due to diễn đạt nguyên nhân."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g15",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 115,
+              "prompt": "The front desk offers luggage ----- for guests who arrive before check-in.",
+              "choices": {
+                "A": "shipment",
+                "B": "delivery",
+                "C": "inspection",
+                "D": "storage"
+              },
+              "correct": "D",
+              "explanation": "Luggage storage là dịch vụ giữ hành lý tại chỗ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g16",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 116,
+              "prompt": "Once the organizers ----- the final guest list tomorrow, we will send out table assignments.",
+              "choices": {
+                "A": "approved",
+                "B": "will approve",
+                "C": "approve",
+                "D": "approving"
+              },
+              "correct": "C",
+              "explanation": "Mệnh đề thời gian với once dùng hiện tại đơn khi nói về tương lai."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g17",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 117,
+              "prompt": "A revised invoice was sent to both the traveler ----- the finance team.",
+              "choices": {
+                "A": "or",
+                "B": "nor",
+                "C": "and",
+                "D": "also"
+              },
+              "correct": "C",
+              "explanation": "Cặp liên từ tương ứng là both ... and."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g18",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 118,
+              "prompt": "The bank's approval process is subject to ----- review by a second officer.",
+              "choices": {
+                "A": "furthest",
+                "B": "farther",
+                "C": "further",
+                "D": "farthest"
+              },
+              "correct": "C",
+              "explanation": "Further review nghĩa là rà soát thêm, không chỉ khoảng cách."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g19",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 119,
+              "prompt": "This discount applies only to travelers ----- reservations were made before May 1.",
+              "choices": {
+                "A": "which",
+                "B": "whose",
+                "C": "whom",
+                "D": "who"
+              },
+              "correct": "B",
+              "explanation": "Whose biểu thị quan hệ sở hữu với reservations."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g20",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 120,
+              "prompt": "The meeting space is ----- for events requiring movable partitions.",
+              "choices": {
+                "A": "suitable",
+                "B": "suitably",
+                "C": "suitability",
+                "D": "suitedly"
+              },
+              "correct": "A",
+              "explanation": "Sau is cần tính từ suitable đi với giới từ for."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g21",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 121,
+              "prompt": "By the time the guests arrived, the restaurant ----- all the place cards on the tables.",
+              "choices": {
+                "A": "sets",
+                "B": "will set",
+                "C": "had set",
+                "D": "has been setting"
+              },
+              "correct": "C",
+              "explanation": "Had set diễn đạt việc đã hoàn tất trước một mốc quá khứ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g22",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 122,
+              "prompt": "Please contact the venue directly ----- you need to revise the seating plan.",
+              "choices": {
+                "A": "whereas",
+                "B": "despite",
+                "C": "if",
+                "D": "except"
+              },
+              "correct": "C",
+              "explanation": "If dẫn mệnh đề điều kiện."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g23",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 123,
+              "prompt": "The final four rooms were reserved ----- members of the visiting delegation.",
+              "choices": {
+                "A": "onto",
+                "B": "for",
+                "C": "beside",
+                "D": "throughout"
+              },
+              "correct": "B",
+              "explanation": "Reserve something for somebody diễn đạt việc giữ chỗ cho ai."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g24",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 124,
+              "prompt": "The updated room descriptions have been ----- for accuracy by the travel team.",
+              "choices": {
+                "A": "reviewing",
+                "B": "reviewed",
+                "C": "reviews",
+                "D": "review"
+              },
+              "correct": "B",
+              "explanation": "Sau have been, reviewed tạo thể bị động phù hợp."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g25",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 125,
+              "prompt": "The service charge is already ----- in the total printed at the bottom of the menu.",
+              "choices": {
+                "A": "included",
+                "B": "issued",
+                "C": "forecast",
+                "D": "redeemed"
+              },
+              "correct": "A",
+              "explanation": "Included in cho biết khoản phí đã nằm trong tổng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g26",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 126,
+              "prompt": "Participants who have a dietary ----- should inform the catering team by Tuesday.",
+              "choices": {
+                "A": "assignment",
+                "B": "allocation",
+                "C": "deduction",
+                "D": "restriction"
+              },
+              "correct": "D",
+              "explanation": "Dietary restriction chỉ giới hạn ăn uống."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g27",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 127,
+              "prompt": "A change in departure dates may ----- an additional fee under this fare.",
+              "choices": {
+                "A": "credit",
+                "B": "incur",
+                "C": "offset",
+                "D": "invest"
+              },
+              "correct": "B",
+              "explanation": "Incur a fee nghĩa là phát sinh phí phải trả."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g28",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 128,
+              "prompt": "The staff member gave us a ----- estimate of the cab fare because traffic was unpredictable.",
+              "choices": {
+                "A": "steady",
+                "B": "fixed",
+                "C": "final",
+                "D": "rough"
+              },
+              "correct": "D",
+              "explanation": "Rough estimate là ước tính sơ bộ, phù hợp khi giao thông khó đoán."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g29",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 129,
+              "prompt": "To prevent accidental double payments, the system marks each invoice as ----- once the transfer clears.",
+              "choices": {
+                "A": "drafted",
+                "B": "circulated",
+                "C": "settled",
+                "D": "disputed"
+              },
+              "correct": "C",
+              "explanation": "Settled nghĩa là hóa đơn đã được thanh toán."
+            }
+          ]
+        },
+        {
+          "groupKey": "p5-g30",
+          "kind": "item",
+          "documents": [],
+          "questions": [
+            {
+              "examPosition": 130,
+              "prompt": "The revised insurance policy extends ----- to rented equipment used at trade events.",
+              "choices": {
+                "A": "enrollment",
+                "B": "coverage",
+                "C": "admission",
+                "D": "retirement"
+              },
+              "correct": "B",
+              "explanation": "Coverage là phạm vi bảo hiểm được mở rộng."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "groups": [
+        {
+          "groupKey": "p6-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "To: Delegates, Mirefall Lodging Forum\nSubject: Changes to Friday's venue tour\n\nThe tour of guest rooms was originally scheduled for Friday morning. Because several rooms are still occupied, the tour has been [131] until 3 p.m.\n\nPlease collect a visitor badge from the registration desk by 2:45 p.m. [132] The elevator will be held for the group for five minutes.\n\nParticipants who need step-free access should tell the desk staff when they pick up [133] badges. A staff member can show them the level route between the two wings. This adjustment will allow everyone to follow the same tour without [134] the stops listed on the program.",
+              "transcript": null,
+              "docKey": "p6-g01-email"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 131,
+              "prompt": "Choose the word for blank [131].",
+              "choices": {
+                "A": "extended",
+                "B": "canceled",
+                "C": "repeated",
+                "D": "postponed"
+              },
+              "correct": "D",
+              "explanation": "Chuyển từ sáng sang 3 giờ chiều là hoãn đến giờ muộn hơn."
+            },
+            {
+              "examPosition": 132,
+              "prompt": "Choose the sentence for blank [132].",
+              "choices": {
+                "A": "The tour has already ended for the day.",
+                "B": "Guest rooms may be booked online.",
+                "C": "Then gather beside the lobby elevator.",
+                "D": "Leave any used badges in your room."
+              },
+              "correct": "C",
+              "explanation": "Câu này nêu nơi tập trung sau khi lấy thẻ và dẫn tới thông tin về thang máy."
+            },
+            {
+              "examPosition": 133,
+              "prompt": "Choose the word for blank [133].",
+              "choices": {
+                "A": "them",
+                "B": "they",
+                "C": "theirs",
+                "D": "their"
+              },
+              "correct": "D",
+              "explanation": "Their bổ nghĩa cho danh từ badges."
+            },
+            {
+              "examPosition": 134,
+              "prompt": "Choose the word for blank [134].",
+              "choices": {
+                "A": "skipped",
+                "B": "skip",
+                "C": "skipping",
+                "D": "to skip"
+              },
+              "correct": "C",
+              "explanation": "Sau without dùng dạng V-ing. Skipping the stops nghĩa là bỏ qua các điểm dừng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "notice",
+              "body": "Business Banking Counter — Temporary Move\n\nOn Monday the business banking counter at Vessarin Bank will move to the ground floor while the upstairs counter is [135]. Appointments made for Monday or later will transfer to the temporary counter [136], so existing appointments require no action.\n\nCustomers delivering sealed deposit envelopes should continue to use the secure slot in the east lobby. [137] If you need a stamped copy of a deposit slip, however, please take the envelope to the temporary counter during business hours.\n\nWe expect to return upstairs on the first Monday of next month. Signs will remain in the lobby [138] the upstairs counter reopens.",
+              "transcript": null,
+              "docKey": "p6-g02-notice"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 135,
+              "prompt": "Choose the word for blank [135].",
+              "choices": {
+                "A": "renovating",
+                "B": "renovation",
+                "C": "renovates",
+                "D": "renovated"
+              },
+              "correct": "D",
+              "explanation": "Is renovated dùng thể bị động cho quầy đang được sửa sang."
+            },
+            {
+              "examPosition": 136,
+              "prompt": "Choose the word for blank [136].",
+              "choices": {
+                "A": "automatically",
+                "B": "occasionally",
+                "C": "manually",
+                "D": "separately"
+              },
+              "correct": "A",
+              "explanation": "Khách không cần thao tác vì lịch hẹn được tự động chuyển."
+            },
+            {
+              "examPosition": 137,
+              "prompt": "Choose the sentence for blank [137].",
+              "choices": {
+                "A": "You must make an appointment to leave an envelope.",
+                "B": "Its location and opening hours will stay the same.",
+                "C": "The slot was removed yesterday.",
+                "D": "All deposit envelopes will be mailed back to customers."
+              },
+              "correct": "B",
+              "explanation": "Its chỉ khe gửi phong bì vừa nhắc đến. Việc quầy dời chỗ không ảnh hưởng khe này."
+            },
+            {
+              "examPosition": 138,
+              "prompt": "Choose the word for blank [138].",
+              "choices": {
+                "A": "during",
+                "B": "until",
+                "C": "despite",
+                "D": "across"
+              },
+              "correct": "B",
+              "explanation": "Until đứng trước mệnh đề và nêu thời điểm kết thúc."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "article",
+              "body": "A Different Kind of Lunch Break\n\nRevelin Table has introduced a fixed lunch menu for conference groups. The idea came from event planners who said groups often [139] more time ordering than eating. By offering a limited menu, the restaurant can prepare most ingredients before the group arrives.\n\nOrganizers submit a final head count by 10 a.m. on the day of the meal. [140] That way, the kitchen has time to prepare suitable meals for specific guests.\n\nMost groups have reported that the faster service leaves them more time to talk. The restaurant will expand the menu in autumn if the results [141] positive. It plans to add two seasonal dishes while keeping the same [142] service time of forty minutes.",
+              "transcript": null,
+              "docKey": "p6-g03-article"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 139,
+              "prompt": "Choose the word for blank [139].",
+              "choices": {
+                "A": "spent",
+                "B": "occupied",
+                "C": "lasted",
+                "D": "passed"
+              },
+              "correct": "A",
+              "explanation": "Spend time doing something là cách nói tự nhiên khi chủ thể dành thời gian làm việc gì."
+            },
+            {
+              "examPosition": 140,
+              "prompt": "Choose the sentence for blank [140].",
+              "choices": {
+                "A": "The following day is always a public holiday.",
+                "B": "The dining room seats up to eighty people.",
+                "C": "They should also list any food allergies at that time.",
+                "D": "Some speech topics are assigned by the conference chairs."
+              },
+              "correct": "C",
+              "explanation": "Thông tin về dị ứng giúp bếp chuẩn bị món phù hợp cho từng khách."
+            },
+            {
+              "examPosition": 141,
+              "prompt": "Choose the word for blank [141].",
+              "choices": {
+                "A": "remained",
+                "B": "remain",
+                "C": "remaining",
+                "D": "will remain"
+              },
+              "correct": "B",
+              "explanation": "Mệnh đề if dùng hiện tại đơn khi nói về khả năng trong tương lai."
+            },
+            {
+              "examPosition": 142,
+              "prompt": "Choose the word for blank [142].",
+              "choices": {
+                "A": "receipt",
+                "B": "departure",
+                "C": "target",
+                "D": "venue"
+              },
+              "correct": "C",
+              "explanation": "Target service time chỉ thời lượng phục vụ mục tiêu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p6-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "text",
+              "body": "MEMO\nTo: Tour coordinators\nSubject: Recording changes to insured excursions\n\nOur insurer now requires a record of every route change made after a group has departed. If a stop is [143] from the itinerary, note both the reason and the time the group was informed.\n\nThe log is available on each guide's work phone. [144] Enter those notes into the digital log once you regain access.\n\nThe team leader must review the log before the end of the day. Any [145] between the printed itinerary and the completed route should be supported by a short explanation. Accurate records will make it easier for our insurer to assess a claim if one is [146].",
+              "transcript": null,
+              "docKey": "p6-g04-text"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 143,
+              "prompt": "Choose the word for blank [143].",
+              "choices": {
+                "A": "removed",
+                "B": "borrowed",
+                "C": "escorted",
+                "D": "returned"
+              },
+              "correct": "A",
+              "explanation": "Removed from the itinerary nghĩa là bị bỏ khỏi lịch trình."
+            },
+            {
+              "examPosition": 144,
+              "prompt": "Choose the sentence for blank [144].",
+              "choices": {
+                "A": "The published itinerary includes a lunch stop.",
+                "B": "Guests should settle extra charges at the hotel desk.",
+                "C": "Your assignment ends when the group boards the bus.",
+                "D": "If your phone loses service, record the details on paper."
+              },
+              "correct": "D",
+              "explanation": "Ghi ra giấy khi mất kết nối giúp lưu chi tiết để nhập lại sau."
+            },
+            {
+              "examPosition": 145,
+              "prompt": "Choose the word for blank [145].",
+              "choices": {
+                "A": "differently",
+                "B": "difference",
+                "C": "different",
+                "D": "differ"
+              },
+              "correct": "B",
+              "explanation": "Sau any và trước between cần danh từ difference."
+            },
+            {
+              "examPosition": 146,
+              "prompt": "Choose the word for blank [146].",
+              "choices": {
+                "A": "submitted",
+                "B": "insured",
+                "C": "departed",
+                "D": "appointed"
+              },
+              "correct": "A",
+              "explanation": "Submit a claim nghĩa là nộp yêu cầu bồi thường."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "groups": [
+        {
+          "groupKey": "p7-g01",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "notice",
+              "body": "BRINDLEWAKE HOTEL — GUEST LAUNDRY\nLeave the bag and its form inside your room and call housekeeping by 9 a.m. for same-day service. Items collected later are returned the following evening. Standard service includes washing and drying. If you need a garment pressed, tick the extra-service box next to that item. Please remove all objects from pockets before leaving the bag for collection. The hotel invoices laundry charges separately from room charges.",
+              "transcript": null,
+              "docKey": "p7-g01-notice"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 147,
+              "prompt": "How should a guest request a laundry pickup?",
+              "choices": {
+                "A": "Carry the bag to the front desk.",
+                "B": "Call housekeeping.",
+                "C": "Leave the bag in the corridor.",
+                "D": "Ask the driver to collect it."
+              },
+              "correct": "B",
+              "explanation": "Thông báo yêu cầu gọi bộ phận buồng phòng."
+            },
+            {
+              "examPosition": 148,
+              "prompt": "Which service must be marked separately?",
+              "choices": {
+                "A": "Washing a garment.",
+                "B": "Pressing a garment.",
+                "C": "Returning a bag.",
+                "D": "Drying a garment."
+              },
+              "correct": "B",
+              "explanation": "Ủi quần áo là dịch vụ thêm, phải đánh dấu trên mẫu."
+            },
+            {
+              "examPosition": 149,
+              "prompt": "What is indicated about laundry charges?",
+              "choices": {
+                "A": "They are included in the room rate.",
+                "B": "They must be paid in cash.",
+                "C": "They appear on a separate invoice.",
+                "D": "They are waived for same-day service."
+              },
+              "correct": "C",
+              "explanation": "Khách sạn lập hóa đơn giặt là riêng với tiền phòng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g02",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "To: Renna Talven\nFrom: Soren Pell, Nivern Events\nSubject: Product demonstration\n\nThanks for agreeing to demonstrate your portable translation device. We can provide a standard power cable, a table and two chairs. Please bring your own sample devices. The Wi-Fi password will be included in the exhibitor pack on arrival. To keep the entrance clear, bring your equipment through the loading entrance after 7:30 a.m. The main entrance opens to attendees at 9 a.m. We can keep empty cases behind the registration desk during the fair.",
+              "transcript": null,
+              "docKey": "p7-g02-email"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 150,
+              "prompt": "What is Renna expected to demonstrate?",
+              "choices": {
+                "A": "A registration terminal.",
+                "B": "A power cable.",
+                "C": "A new seating arrangement.",
+                "D": "A translation device."
+              },
+              "correct": "D",
+              "explanation": "Email cảm ơn Renna vì sẽ trình diễn thiết bị phiên dịch."
+            },
+            {
+              "examPosition": 151,
+              "prompt": "Which item is NOT offered by Nivern Events?",
+              "choices": {
+                "A": "Sample devices.",
+                "B": "A power cable.",
+                "C": "A table.",
+                "D": "Chairs."
+              },
+              "correct": "A",
+              "explanation": "Renna phải tự mang thiết bị mẫu. Ba mục còn lại được cung cấp."
+            },
+            {
+              "examPosition": 152,
+              "prompt": "Why should equipment enter through the loading entrance?",
+              "choices": {
+                "A": "To keep the main entrance clear.",
+                "B": "To register each device for Wi-Fi.",
+                "C": "To have cases inspected by security.",
+                "D": "To avoid the fee for using the main entrance."
+              },
+              "correct": "A",
+              "explanation": "Email nêu rõ mục đích là giữ lối vào thông thoáng."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g03",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "advertisement",
+              "body": "GREYFEN COURTYARD — GROUP DINING\n\nPlanning a dinner after a meeting? Choose our shared-menu service for parties of eight to fourteen. Smaller groups may order from the regular menu. At least one member of the group must arrive fifteen minutes before the reservation to confirm the final number. A deposit is required only for Friday and Saturday evening bookings. Call our reservations desk to arrange a private dining room. It seats up to ten and is available at the same menu prices as our main room.",
+              "transcript": null,
+              "docKey": "p7-g03-advertisement"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 153,
+              "prompt": "Who is eligible to order the shared menu?",
+              "choices": {
+                "A": "A party of four.",
+                "B": "A party of seven.",
+                "C": "A party of sixteen.",
+                "D": "A party of twelve."
+              },
+              "correct": "D",
+              "explanation": "Thực đơn dùng chung dành cho nhóm 8–14 người."
+            },
+            {
+              "examPosition": 154,
+              "prompt": "When is a deposit required?",
+              "choices": {
+                "A": "For a weekday lunch reservation.",
+                "B": "For a Sunday dinner reservation.",
+                "C": "For a Saturday evening reservation.",
+                "D": "Whenever a group requests the regular menu."
+              },
+              "correct": "C",
+              "explanation": "Đặt tối thứ Sáu hoặc thứ Bảy mới phải cọc."
+            },
+            {
+              "examPosition": 155,
+              "prompt": "What is stated about the private room?",
+              "choices": {
+                "A": "It can accommodate fourteen people.",
+                "B": "The menu prices are the same as in the main room.",
+                "C": "It must be booked through a website.",
+                "D": "It opens only after the main room closes."
+              },
+              "correct": "B",
+              "explanation": "Giá thực đơn giống phòng chính."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g04",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "article",
+              "body": "The Ostel Quay tourism office used to offer a single ninety-minute guided route. [1] In a recent survey, day visitors said they often had less than an hour between arrival and their onward train. [2] The office shortened one of its routes to forty minutes last month. [3] The shorter tour begins beside the station and ends there, giving visitors time to return to the platform. [4] The longer tour is still offered on Saturdays for visitors who can stay for the afternoon.",
+              "transcript": null,
+              "docKey": "p7-g04-article"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 156,
+              "prompt": "What prompted the tourism office to introduce a shorter route?",
+              "choices": {
+                "A": "Some travelers had limited time between trains.",
+                "B": "Visitors wanted a more distant starting point.",
+                "C": "Guides were unavailable on Saturdays.",
+                "D": "The train station stopped allowing tours near it."
+              },
+              "correct": "A",
+              "explanation": "Khách đi trong ngày thường có ít hơn một giờ trước chuyến tàu kế tiếp."
+            },
+            {
+              "examPosition": 157,
+              "prompt": "Where does the shorter tour finish?",
+              "choices": {
+                "A": "At the train station.",
+                "B": "At the tourism office.",
+                "C": "At the quay entrance.",
+                "D": "At the railway museum."
+              },
+              "correct": "A",
+              "explanation": "Tuyến ngắn bắt đầu cạnh ga và kết thúc tại đó."
+            },
+            {
+              "examPosition": 158,
+              "prompt": "Where does the sentence “The office decided to create a second option for those visitors.” best fit?",
+              "choices": {
+                "A": "[1]",
+                "B": "[3]",
+                "C": "[4]",
+                "D": "[2]"
+              },
+              "correct": "D",
+              "explanation": "Those visitors chỉ khách ít thời gian vừa nêu, còn câu sau mô tả phương án mới."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g05",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "form",
+              "body": "AVELN CREST INSURANCE — BAGGAGE DELAY\nRequired: claim reference, itinerary, proof of delivery showing when the delayed bag arrived, and receipts for essential items bought during the delay.\nSubmit the documents within 21 calendar days of receiving your bag. If the carrier has declared your bag lost, use the baggage loss form instead. Customers may include a copy of the carrier's payment statement if any compensation has already been received. Keep your original receipts until our claim team has completed its assessment.",
+              "transcript": null,
+              "docKey": "p7-g05-form"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 159,
+              "prompt": "What event starts the 21-day submission period?",
+              "choices": {
+                "A": "Delivery of the delayed bag.",
+                "B": "Purchase of the policy.",
+                "C": "Booking of the itinerary.",
+                "D": "Issue of the claim reference."
+              },
+              "correct": "A",
+              "explanation": "Hạn 21 ngày tính từ ngày nhận hành lý."
+            },
+            {
+              "examPosition": 160,
+              "prompt": "What is the purpose of the carrier's payment statement?",
+              "choices": {
+                "A": "To establish the price of the new policy.",
+                "B": "To confirm how long the trip was planned to last.",
+                "C": "To replace itemized receipts.",
+                "D": "To show compensation already received."
+              },
+              "correct": "D",
+              "explanation": "Sao kê cho biết hãng vận chuyển đã bồi thường bao nhiêu."
+            },
+            {
+              "examPosition": 161,
+              "prompt": "What should claimants do with original receipts?",
+              "choices": {
+                "A": "Give them to the baggage carrier.",
+                "B": "Mail them before filling in the form.",
+                "C": "Keep them until the assessment ends.",
+                "D": "Use them to obtain a new claim reference."
+              },
+              "correct": "C",
+              "explanation": "Mẫu yêu cầu giữ bản gốc đến khi đánh giá xong."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g06",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "chat",
+              "body": "09:00 Nela: The lead delegate wants the invoice divided between the room and the presentation equipment.\n09:02 Davin: We can split those. Will there be one payer or two?\n09:03 Nela: One. Her finance office just needs two invoices for different budgets.\n09:05 Davin: I'll keep both invoices under the same booking reference.\n09:06 Nela: Could you send them by noon? She needs time to file them before leaving for the airport.\n09:07 Davin: I'll send them as soon as I confirm the projector rental amount.",
+              "transcript": null,
+              "docKey": "p7-g06-chat"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 162,
+              "prompt": "Why are two invoices needed?",
+              "choices": {
+                "A": "Two companies are paying separately.",
+                "B": "The expenses come from different budgets.",
+                "C": "The room booking was extended.",
+                "D": "Some equipment was returned early."
+              },
+              "correct": "B",
+              "explanation": "Văn phòng tài chính cần tách khoản chi theo hai ngân sách."
+            },
+            {
+              "examPosition": 163,
+              "prompt": "What will appear on both invoices?",
+              "choices": {
+                "A": "The departure time.",
+                "B": "The same amount due.",
+                "C": "The same booking reference.",
+                "D": "The finance office's internal codes."
+              },
+              "correct": "C",
+              "explanation": "Davin giữ hai hóa đơn theo cùng mã đặt."
+            },
+            {
+              "examPosition": 164,
+              "prompt": "What will Davin do before emailing the invoices?",
+              "choices": {
+                "A": "Verify the projector rental charge.",
+                "B": "Retrieve equipment from the room.",
+                "C": "Contact the airport.",
+                "D": "Change the room rate."
+              },
+              "correct": "A",
+              "explanation": "Davin sẽ xác nhận giá thuê máy chiếu trước."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g07",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "schedule",
+              "body": "TAVREN HOUSE CLIENT VISIT — THURSDAY\n9:00 — Welcome coffee, Glass Room\n9:30 — Safety briefing, Glass Room (required for entry to the production floor)\n10:00 — Facility tour, meet at reception\n12:00 — Lunch, courtyard\n13:00 — Pricing review, Alder Room\nVisitors arriving after 9:30 should report to reception. A separate briefing can be arranged there, but the tour group will depart at 10:00 even if some visitors are still in the briefing.",
+              "transcript": null,
+              "docKey": "p7-g07-schedule"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 165,
+              "prompt": "Which two activities use the same room?",
+              "choices": {
+                "A": "The facility tour and lunch.",
+                "B": "The pricing review and the safety briefing.",
+                "C": "Welcome coffee and the safety briefing.",
+                "D": "Lunch and welcome coffee."
+              },
+              "correct": "C",
+              "explanation": "Cả hai hoạt động đầu diễn ra tại Glass Room."
+            },
+            {
+              "examPosition": 166,
+              "prompt": "Why might a visitor arriving at 9:50 miss the tour departure?",
+              "choices": {
+                "A": "The tour departs at 9:30.",
+                "B": "A required briefing may still be in progress.",
+                "C": "Reception closes before the tour.",
+                "D": "The pricing review overlaps with the tour."
+              },
+              "correct": "B",
+              "explanation": "Khách đến muộn cần nghe hướng dẫn an toàn, trong khi đoàn vẫn rời lúc 10 giờ."
+            },
+            {
+              "examPosition": 167,
+              "prompt": "Where is the pricing review scheduled?",
+              "choices": {
+                "A": "Alder Room.",
+                "B": "Glass Room.",
+                "C": "The courtyard.",
+                "D": "Reception."
+              },
+              "correct": "A",
+              "explanation": "Lịch ghi buổi rà soát giá ở Alder Room."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g08",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "From: Mavien Credit Services\nTo: Fenn Vale Consulting\nSubject: Changes to your business card delivery\n\nYour new cards are ready to dispatch. The street address in your profile is currently marked as a construction site. For delivery purposes, please provide another business address and the name of a person authorized to sign. If you expect your office to reopen within ten business days, you may instead ask us to hold the package until then. Once the package has left our office, we cannot redirect it.",
+              "transcript": null,
+              "docKey": "p7-g08-email"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 168,
+              "prompt": "Why is the card provider requesting another address?",
+              "choices": {
+                "A": "The address on file is listed as a construction site.",
+                "B": "The company ordered more cards than expected.",
+                "C": "The cards must be picked up in person.",
+                "D": "The company has left the region."
+              },
+              "correct": "A",
+              "explanation": "Hồ sơ đánh dấu địa chỉ hiện tại đang thi công."
+            },
+            {
+              "examPosition": 169,
+              "prompt": "What alternative to providing a new address is offered?",
+              "choices": {
+                "A": "Requesting a temporary hold.",
+                "B": "Collecting the cards at the post office.",
+                "C": "Canceling the existing cards online.",
+                "D": "Changing delivery after dispatch."
+              },
+              "correct": "A",
+              "explanation": "Có thể yêu cầu giữ kiện nếu văn phòng sắp mở lại."
+            },
+            {
+              "examPosition": 170,
+              "prompt": "In the email, “redirect” is closest in meaning to what?",
+              "choices": {
+                "A": "Speed up dispatch.",
+                "B": "Send to a different address.",
+                "C": "Confirm receipt.",
+                "D": "Open for inspection."
+              },
+              "correct": "B",
+              "explanation": "Redirect chỉ chuyển kiện hàng đến địa chỉ khác."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g09",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "article",
+              "body": "Small venues are increasingly using reusable direction signs for conferences. At Marel Fen Hall, the same frames now hold paper inserts for several layouts. From a distance the signs look identical, but staff can update the inserts in minutes without ordering new signs. The venue keeps a printed floor plan with its setup notes. That way, another employee can move a sign to the right place if the original planner is away. The venue still commissions permanent exterior signs when an entrance name changes.",
+              "transcript": null,
+              "docKey": "p7-g09-article"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 171,
+              "prompt": "What practical benefit do the new frames provide?",
+              "choices": {
+                "A": "Visitors can take the frames home.",
+                "B": "Staff can change directions quickly.",
+                "C": "Staff no longer need setup notes.",
+                "D": "Exterior signs never have to be replaced."
+              },
+              "correct": "B",
+              "explanation": "Nhân viên có thể thay giấy chỉ dẫn trong vài phút."
+            },
+            {
+              "examPosition": 172,
+              "prompt": "What helps staff put a sign in the correct place?",
+              "choices": {
+                "A": "An exterior sign order.",
+                "B": "A printed floor plan.",
+                "C": "A visitor survey.",
+                "D": "An online ticket reservation."
+              },
+              "correct": "B",
+              "explanation": "Sơ đồ in kèm ghi chú giúp đặt biển đúng chỗ."
+            },
+            {
+              "examPosition": 173,
+              "prompt": "What does the article indicate about exterior signs?",
+              "choices": {
+                "A": "The venue still orders permanent ones when needed.",
+                "B": "They all use the same paper inserts.",
+                "C": "They are removed when the planner is away.",
+                "D": "The venue only displays them during conferences."
+              },
+              "correct": "A",
+              "explanation": "Địa điểm vẫn đặt biển ngoài cố định khi tên lối vào đổi."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g10",
+          "kind": "single",
+          "documents": [
+            {
+              "kind": "text",
+              "body": "NOTE TO TOUR LEADERS\nThe Barrowmere visitor center will close its café for maintenance from May 4 through May 6. Its restrooms and information desk will stay open. During those three days, guests may bring packed lunches to the covered picnic area. For groups that have already paid for café meals, the visitor center will issue refunds to the original payment method within five business days. Tour leaders should let guests know about the change before their trip.",
+              "transcript": null,
+              "docKey": "p7-g10-text"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 174,
+              "prompt": "What will be closed during the maintenance period?",
+              "choices": {
+                "A": "The restrooms.",
+                "B": "The café.",
+                "C": "The information desk.",
+                "D": "The covered picnic area."
+              },
+              "correct": "B",
+              "explanation": "Thông báo chỉ đóng quán cà phê."
+            },
+            {
+              "examPosition": 175,
+              "prompt": "How will refunds be issued?",
+              "choices": {
+                "A": "As vouchers for future tours.",
+                "B": "As cash handed to tour leaders.",
+                "C": "Through the method used to pay.",
+                "D": "Via the guest's room account."
+              },
+              "correct": "C",
+              "explanation": "Hoàn tiền qua phương thức thanh toán ban đầu."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g11",
+          "kind": "double",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "From: Lissa Morven\nTo: Varnspring Hotel Groups\nSubject: August team visit\n\nPlease hold eight rooms for August 18–20. Our arrival train reaches Tessell Station at 6:10 p.m. Is there a hotel shuttle after that? Our team dinner starts at 7:30 p.m. at the hotel. Please reserve two vegetarian meals. We would also like a small room to review our site notes on the second evening. We've already booked a workshop venue for the daytime sessions.",
+              "transcript": null,
+              "docKey": "p7-g11-email"
+            },
+            {
+              "kind": "email",
+              "body": "From: Varnspring Hotel Groups\nTo: Lissa Morven\nSubject: Re: August team visit\n\nEight rooms are held under release code VS-414 until July 29. The public shuttle makes its last station pickup at 6 p.m., but a private van can collect all eight guests at 6:25 p.m. for a flat charge of 48 dollars. The kitchen has recorded your dinner request. The meeting room we normally offer, Juniper, is booked on August 19. Flint is available that evening and includes a screen. If you'd like to add the van or meeting room, reply with your release code.",
+              "transcript": null,
+              "docKey": "p7-g11-email-2"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 176,
+              "prompt": "What did Lissa already arrange before contacting the hotel?",
+              "choices": {
+                "A": "A private van from the station.",
+                "B": "Eight hotel rooms.",
+                "C": "A daytime workshop venue.",
+                "D": "A meeting room for the second evening."
+              },
+              "correct": "C",
+              "explanation": "Email đầu nói đoàn đã đặt địa điểm workshop ban ngày."
+            },
+            {
+              "examPosition": 177,
+              "prompt": "Why is the public shuttle unsuitable?",
+              "choices": {
+                "A": "It has room for fewer than eight guests.",
+                "B": "Its last pickup is earlier than the train's arrival.",
+                "C": "It stops at another station.",
+                "D": "It requires a reservation code that expired."
+              },
+              "correct": "B",
+              "explanation": "Xe đón cuối lúc 6:00, trước khi tàu đến lúc 6:10."
+            },
+            {
+              "examPosition": 178,
+              "prompt": "What special dinner request has been recorded?",
+              "choices": {
+                "A": "Two vegetarian meals.",
+                "B": "A later dinner time.",
+                "C": "Eight separate bills.",
+                "D": "A private dining room."
+              },
+              "correct": "A",
+              "explanation": "Lissa yêu cầu hai suất chay và bếp đã ghi nhận."
+            },
+            {
+              "examPosition": 179,
+              "prompt": "Which room could be used to review site notes?",
+              "choices": {
+                "A": "Juniper.",
+                "B": "The workshop hall.",
+                "C": "The hotel dining room.",
+                "D": "Flint."
+              },
+              "correct": "D",
+              "explanation": "Buổi tối thứ hai là 19/8, khi Flint còn trống."
+            },
+            {
+              "examPosition": 180,
+              "prompt": "What must Lissa include if she requests a private van?",
+              "choices": {
+                "A": "A revised train ticket.",
+                "B": "A restaurant invoice.",
+                "C": "The address of the workshop venue.",
+                "D": "The release code."
+              },
+              "correct": "D",
+              "explanation": "Khách sạn yêu cầu dùng mã giữ chỗ khi thêm dịch vụ."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g12",
+          "kind": "double",
+          "documents": [
+            {
+              "kind": "notice",
+              "body": "Nerrow Hall — Exhibitor Package\nYour booth fee includes a table, two chairs, and one outlet. If you add a monitor by March 3, the rental price is 36 dollars. Later monitor requests cost 50 dollars, subject to availability. Individual equipment rentals appear on the invoice as separate line items. Cancellations received by March 7 are eligible for a booth fee refund. A monitor rental is refundable only if canceled by March 3.",
+              "transcript": null,
+              "docKey": "p7-g12-notice"
+            },
+            {
+              "kind": "invoice",
+              "body": "Nerrow Hall — Invoice NH-52\nClient: Brannet Travel Design\nIssued: March 5\nBooth E17: $240\nAdditional monitor: $36\nAmount due: $276\nThe equipment request was accepted at the price in effect on the day it was received. Invoice due March 12.",
+              "transcript": null,
+              "docKey": "p7-g12-invoice"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 181,
+              "prompt": "What item is already included in the booth fee?",
+              "choices": {
+                "A": "A monitor.",
+                "B": "A sound system.",
+                "C": "An outlet.",
+                "D": "A portable screen."
+              },
+              "correct": "C",
+              "explanation": "Ổ điện nằm trong gói cơ bản."
+            },
+            {
+              "examPosition": 182,
+              "prompt": "What is suggested about Brannet's monitor request?",
+              "choices": {
+                "A": "It was submitted after the invoice was issued.",
+                "B": "It was received on or before March 3.",
+                "C": "It was accepted after the event closed.",
+                "D": "It will be charged at the later rate."
+              },
+              "correct": "B",
+              "explanation": "Hóa đơn tính 36 đô la, mức áp dụng đến 3/3."
+            },
+            {
+              "examPosition": 183,
+              "prompt": "What is represented by the amount of 276 dollars?",
+              "choices": {
+                "A": "The booth alone after a fee increase.",
+                "B": "The booth and the added monitor combined.",
+                "C": "Two monitor rentals and the chairs.",
+                "D": "The booth minus the equipment charge."
+              },
+              "correct": "B",
+              "explanation": "Tổng là 240 đô la tiền gian và 36 đô la tiền màn hình."
+            },
+            {
+              "examPosition": 184,
+              "prompt": "If Brannet cancels on March 6, which charge qualifies for a refund?",
+              "choices": {
+                "A": "The monitor fee only.",
+                "B": "Both charges.",
+                "C": "The booth fee only.",
+                "D": "Neither charge."
+              },
+              "correct": "C",
+              "explanation": "Ngày 6/3 còn trong hạn hoàn gian nhưng đã quá hạn hoàn màn hình."
+            },
+            {
+              "examPosition": 185,
+              "prompt": "By what date is payment requested?",
+              "choices": {
+                "A": "March 3.",
+                "B": "March 5.",
+                "C": "March 7.",
+                "D": "March 12."
+              },
+              "correct": "D",
+              "explanation": "Ngày đến hạn ghi cuối hóa đơn là 12/3."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g13",
+          "kind": "triple",
+          "documents": [
+            {
+              "kind": "advertisement",
+              "body": "HESPER RIDGE TRAVELS — HALF-DAY OPTIONS\nRiver Quarter walk: $28 per person. Departs the hotel lobby at 9:15.\nMill Museum visit: $45 per person. Departs East Coach Bay at 9:40. Admission included.\nOrchard Circuit: $52 per person. Departs East Coach Bay at 10:00. A tasting and lunch are included.\nFor groups of six or more, contact the desk to reserve. Tours run regardless of light rain, but outdoor tastings may move inside.",
+              "transcript": null,
+              "docKey": "p7-g13-advertisement"
+            },
+            {
+              "kind": "email",
+              "body": "To: Hesper Ridge Travels\nFrom: Neris Doval\nSubject: Tour for visiting clients\n\nWe need six places for Wednesday. We'd prefer the outing with lunch because we have meetings all afternoon. One client asked whether she can still join if it rains. Please invoice our company for all six tickets. We can pay online once you send the invoice.",
+              "transcript": null,
+              "docKey": "p7-g13-email"
+            },
+            {
+              "kind": "email",
+              "body": "To: Neris Doval\nFrom: Hesper Ridge Travels\nSubject: Wednesday booking confirmed\n\nYour preferred outing has six places held. The forecast is for light rain, so we'll hold the tasting in the packing barn but keep the regular departure time and pickup point. Please meet fifteen minutes before departure. The group invoice will be sent in a separate message today. Your places are secured when payment clears.",
+              "transcript": null,
+              "docKey": "p7-g13-email-3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 186,
+              "prompt": "Which outing did Neris request?",
+              "choices": {
+                "A": "River Quarter walk.",
+                "B": "Orchard Circuit.",
+                "C": "Mill Museum visit.",
+                "D": "An afternoon walking tour."
+              },
+              "correct": "B",
+              "explanation": "Orchard Circuit là chuyến duy nhất bao gồm bữa trưa."
+            },
+            {
+              "examPosition": 187,
+              "prompt": "What is the total ticket price for the group?",
+              "choices": {
+                "A": "312 dollars.",
+                "B": "168 dollars.",
+                "C": "270 dollars.",
+                "D": "364 dollars."
+              },
+              "correct": "A",
+              "explanation": "Sáu vé nhân 52 đô la là 312 đô la."
+            },
+            {
+              "examPosition": 188,
+              "prompt": "Where should the group meet the tour operator?",
+              "choices": {
+                "A": "In the packing barn.",
+                "B": "In the hotel lobby.",
+                "C": "At the museum entrance.",
+                "D": "East Coach Bay."
+              },
+              "correct": "D",
+              "explanation": "Bảng ghi Orchard Circuit đón ở East Coach Bay và email giữ nguyên điểm đón."
+            },
+            {
+              "examPosition": 189,
+              "prompt": "What time should the group arrive at the meeting point?",
+              "choices": {
+                "A": "9:15.",
+                "B": "9:25.",
+                "C": "9:45.",
+                "D": "10:00."
+              },
+              "correct": "C",
+              "explanation": "Chuyến khởi hành 10:00, nhóm được dặn đến sớm 15 phút."
+            },
+            {
+              "examPosition": 190,
+              "prompt": "What will secure the six places?",
+              "choices": {
+                "A": "The group reaching the pickup point.",
+                "B": "An improvement in the weather.",
+                "C": "The operator sending an invoice.",
+                "D": "The company's payment clearing."
+              },
+              "correct": "D",
+              "explanation": "Giữ chỗ được xác nhận khi thanh toán hoàn tất."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g14",
+          "kind": "triple",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "From: Tovin Calmer, Belstow Assurance\nTo: Elda Norr\nSubject: Claim BA-315\n\nWe have the cancellation notice from the train operator. To complete the review, please provide a receipt showing payment for the alternate travel and any document showing a refund from the original operator. A booking confirmation alone does not establish that you paid. Upload the documents under the existing reference rather than opening a new claim.",
+              "transcript": null,
+              "docKey": "p7-g14-email"
+            },
+            {
+              "kind": "invoice",
+              "body": "DRENWICK COACH — PAID RECEIPT\nTraveler: Elda Norr\nService: Express coach to Verrel\nDate: 14 October\nAmount charged: $68\nPayment status: Settled\nOrder: DC-971",
+              "transcript": null,
+              "docKey": "p7-g14-invoice"
+            },
+            {
+              "kind": "email",
+              "body": "From: Elda Norr\nTo: Tovin Calmer\nSubject: Re: Claim BA-315\n\nI uploaded the coach receipt this morning. The train operator says it approved my request yesterday and will email a refund statement after the money reaches my card. I'll add that statement when it arrives. The refund is for the unused train ticket, so the coach company won't appear on that statement.",
+              "transcript": null,
+              "docKey": "p7-g14-email-3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 191,
+              "prompt": "What had the insurer already received before contacting Elda?",
+              "choices": {
+                "A": "The coach paid receipt.",
+                "B": "The train cancellation notice.",
+                "C": "The train refund statement.",
+                "D": "A request to open a second claim."
+              },
+              "correct": "B",
+              "explanation": "Email đầu xác nhận đã có thông báo hủy tàu."
+            },
+            {
+              "examPosition": 192,
+              "prompt": "What expense does the receipt document?",
+              "choices": {
+                "A": "An extra night in a hotel.",
+                "B": "A replacement train ticket.",
+                "C": "A charge to request a refund.",
+                "D": "Travel by coach."
+              },
+              "correct": "D",
+              "explanation": "Hóa đơn thể hiện Elda trả 68 đô la cho xe khách."
+            },
+            {
+              "examPosition": 193,
+              "prompt": "Why is the coach document suitable for the review?",
+              "choices": {
+                "A": "It shows that payment was completed.",
+                "B": "It establishes when the train was canceled.",
+                "C": "It gives the train refund amount.",
+                "D": "It includes the insurance policy terms."
+              },
+              "correct": "A",
+              "explanation": "Trạng thái Settled xác nhận tiền đã thanh toán."
+            },
+            {
+              "examPosition": 194,
+              "prompt": "What document is still pending at the time of Elda's reply?",
+              "choices": {
+                "A": "A coach ticket reservation.",
+                "B": "A receipt for the alternate travel.",
+                "C": "The cancellation notice.",
+                "D": "A rail refund statement."
+              },
+              "correct": "D",
+              "explanation": "Hãng tàu sẽ gửi xác nhận hoàn tiền sau khi tiền về thẻ."
+            },
+            {
+              "examPosition": 195,
+              "prompt": "What should Elda do when she receives the pending document?",
+              "choices": {
+                "A": "Send it to the coach company.",
+                "B": "Replace the receipt with a booking confirmation.",
+                "C": "Open a new claim for the entire trip.",
+                "D": "Add it to claim BA-315."
+              },
+              "correct": "D",
+              "explanation": "Bên bảo hiểm yêu cầu bổ sung hồ sơ theo mã hiện có."
+            }
+          ]
+        },
+        {
+          "groupKey": "p7-g15",
+          "kind": "triple",
+          "documents": [
+            {
+              "kind": "email",
+              "body": "From: Kiren Mott\nTo: Larkspur Reach Restaurant\nSubject: Partner dinner\n\nPlease book dinner for nine on September 12 at 7 p.m. We need a quiet room and step-free access. One guest needs a dairy-free meal. Let me know the deposit deadline and whether I can pay it with a corporate card.",
+              "transcript": null,
+              "docKey": "p7-g15-email"
+            },
+            {
+              "kind": "table",
+              "body": "Larkspur Reach — Evening room availability, September 12\nRoom | Seats | Step-free | 7 p.m. status\nRill | 8 | Yes | Available\nDune | 12 | No | Available\nDell | 10 | Yes | Available\nFern | 12 | Yes | Reserved\nAll private room reservations require a deposit.",
+              "transcript": null,
+              "docKey": "p7-g15-table"
+            },
+            {
+              "kind": "email",
+              "body": "From: Larkspur Reach Restaurant\nTo: Kiren Mott\nSubject: Dinner on September 12\n\nWe've placed a temporary hold on the room that meets all your requirements. Please pay the deposit by September 8 using the secure link in our next email. The form accepts corporate cards. We can prepare a dairy-free main course if you give us the guest's name by September 10, so we can tell the serving team which place to mark. The remaining balance is paid after dinner.",
+              "transcript": null,
+              "docKey": "p7-g15-email-3"
+            }
+          ],
+          "questions": [
+            {
+              "examPosition": 196,
+              "prompt": "What is Kiren organizing?",
+              "choices": {
+                "A": "An afternoon coaching session.",
+                "B": "A card payment training event.",
+                "C": "An accessibility inspection.",
+                "D": "A dinner for business partners."
+              },
+              "correct": "D",
+              "explanation": "Tiêu đề và nội dung email nêu bữa tối dành cho đối tác."
+            },
+            {
+              "examPosition": 197,
+              "prompt": "Which room did the restaurant hold?",
+              "choices": {
+                "A": "Dell.",
+                "B": "Dune.",
+                "C": "Fern.",
+                "D": "Rill."
+              },
+              "correct": "A",
+              "explanation": "Dell còn trống lúc 7 giờ, có 10 chỗ và lối vào không bậc."
+            },
+            {
+              "examPosition": 198,
+              "prompt": "How can Kiren pay the deposit?",
+              "choices": {
+                "A": "With cash after dinner.",
+                "B": "By including banknotes with the guest list.",
+                "C": "With a corporate card through a payment link.",
+                "D": "By charging it to a hotel room."
+              },
+              "correct": "C",
+              "explanation": "Email xác nhận biểu mẫu qua liên kết nhận thẻ công ty."
+            },
+            {
+              "examPosition": 199,
+              "prompt": "What should Kiren provide by September 10?",
+              "choices": {
+                "A": "The deposit card's billing address.",
+                "B": "The order for all nine guests.",
+                "C": "The name of the guest who needs a dairy-free dish.",
+                "D": "A copy of the final restaurant bill."
+              },
+              "correct": "C",
+              "explanation": "Nhà hàng cần tên để đánh dấu đúng vị trí của khách có yêu cầu ăn uống."
+            },
+            {
+              "examPosition": 200,
+              "prompt": "When is the final balance due?",
+              "choices": {
+                "A": "When the initial hold is placed.",
+                "B": "Two days before the dinner.",
+                "C": "After dinner.",
+                "D": "By September 8."
+              },
+              "correct": "C",
+              "explanation": "Email tách tiền cọc và phần còn lại thanh toán sau bữa tối."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
