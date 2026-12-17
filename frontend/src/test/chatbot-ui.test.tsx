@@ -302,7 +302,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
         sentClientIds.push(parsed.clientMessageId);
         if (failFirstSend) {
           failFirstSend = false;
-          throw new TypeError('Failed to fetch');
+          return new Response(null, { status: 504 });
         }
         storedMessages = [
           {
@@ -370,6 +370,7 @@ describe('Chatbot UI & SafeMarkdown (T5: UI-01..UI-12)', () => {
 
     // Failed draft appears with Retry button
     const retryBtn = await screen.findByRole('button', { name: /Thử lại/i });
+    expect(screen.getByText(/Trợ lý phản hồi quá lâu/i)).toBeTruthy();
     expect(sentClientIds.length).toBe(1);
 
     // Clicking Retry reuses the EXACT same clientMessageId!

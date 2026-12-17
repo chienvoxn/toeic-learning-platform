@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
+import hashlib
+from collections import OrderedDict
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.core.models import KnowledgeChunkRecord, ScoredChunk
 from app.core.ports import DenseSearchPort, EmbeddingPort, KeywordSearchPort
+from app.core.timing import measure_stage
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,29 +42,56 @@ class HybridKnowledgeRetriever:
         self._top_k = top_k
         self._max_per_doc = max_per_doc
         self._min_dense_score = min_dense_score
+        self._query_vectors: OrderedDict[bytes, list[float]] = OrderedDict()
+
+    async def _embed(self, query: str) -> list[float]:
+        key = hashlib.sha256(query.encode()).digest()
+        cached = self._query_vectors.get(key)
+        if cached is not None:
+            self._query_vectors.move_to_end(key)
+            return cached
+
+        with measure_stage("embeddingMs"):
+            vector = await self._embedding.embed_query(query)
+        self._query_vectors[key] = vector
+        self._query_vectors.move_to_end(key)
+        if len(self._query_vectors) > 128:
+            self._query_vectors.popitem(last=False)
+        return vector
+
+    async def _dense_search(
+        self, query: str, part: int | None
+    ) -> tuple[list[float], list[ScoredChunk]]:
+        vector = await self._embed(query)
+        return vector, await self._search_vector(vector, part)
+
+    async def _search_vector(self, vector: list[float], part: int | None) -> list[ScoredChunk]:
+        with measure_stage("pgvectorMs"):
+            return await self._dense.search_published(vector, part=part, limit=self._candidates)
+
+    async def _keyword_search(self, query: str, part: int | None) -> list[ScoredChunk]:
+        with measure_stage("keywordMs"):
+            return await self._keyword.search_published(query, part=part, limit=self._candidates)
 
     async def retrieve(
         self,
         search_query: str,
         part: int | None,
     ) -> RetrievalOutcome:
-        query_vec = await self._embedding.embed_query(search_query)
-        dense_hits = await self._dense.search_published(
-            query_vec, part=part, limit=self._candidates
-        )
-        bm25_hits = await self._keyword.search_published(
-            search_query, part=part, limit=self._candidates
-        )
+        async with asyncio.TaskGroup() as group:
+            dense = group.create_task(self._dense_search(search_query, part))
+            keyword = group.create_task(self._keyword_search(search_query, part))
+        query_vec, dense_hits = dense.result()
+        bm25_hits = keyword.result()
 
         relaxed = False
         if part is not None and not dense_hits and not bm25_hits:
             relaxed = True
-            dense_hits = await self._dense.search_published(
-                query_vec, part=None, limit=self._candidates
-            )
-            bm25_hits = await self._keyword.search_published(
-                search_query, part=None, limit=self._candidates
-            )
+            async with asyncio.TaskGroup() as group:
+                dense_relaxed = group.create_task(self._search_vector(query_vec, None))
+                keyword_relaxed = group.create_task(self._keyword_search(search_query, None))
+            dense_hits = dense_relaxed.result()
+            bm25_hits = keyword_relaxed.result()
 
         if not dense_hits and not bm25_hits:
             return RetrievalOutcome(

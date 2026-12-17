@@ -1,17 +1,25 @@
 from __future__ import annotations
 
+import asyncio
 import re
+from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
+import httpx
+import httpx2
+from google.genai.errors import APIError
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 from pydantic import BaseModel, Field
 
 from app.core.models import (
+    DependencyUnavailableError,
     Intent,
     IntentClassification,
     LlmGeneration,
     MessageRecord,
+    UpstreamTimeoutError,
 )
 from app.core.policy import looks_like_exam_solving, normalize_lookup_word
 from app.settings import DEFAULT_GEMINI_CHAT_MODEL
@@ -63,8 +71,34 @@ class GeminiLlmAdapter:
             google_api_key=api_key,
             temperature=0.2,
             max_retries=1,
+            timeout=10.0,
+            max_output_tokens=768,
+            thinking_level=(
+                "minimal" if model.removeprefix("models/") == DEFAULT_GEMINI_CHAT_MODEL else None
+            ),
         )
         self._structured_classifier = self._chat.with_structured_output(_StructuredIntentSchema)
+
+    async def aclose(self) -> None:
+        await self._chat.aclose()
+
+    @staticmethod
+    async def _invoke[T](call: Callable[[], Awaitable[T]]) -> T:
+        for attempt in range(2):
+            try:
+                return await call()
+            except httpx.TimeoutException, httpx2.TimeoutException:
+                raise UpstreamTimeoutError() from None
+            except httpx.TransportError, httpx2.TransportError:
+                raise DependencyUnavailableError("Gemini connection failed") from None
+            except (APIError, ChatGoogleGenerativeAIError) as exc:
+                cause = exc.__cause__
+                code = getattr(exc, "code", None) or getattr(cause, "code", None)
+                if attempt == 0 and code in {429, 500, 502, 503, 504}:
+                    await asyncio.sleep(0.25)
+                    continue
+                raise DependencyUnavailableError("Gemini temporarily unavailable") from None
+        raise AssertionError("Gemini retry loop exhausted")
 
     async def classify_intent(
         self,
@@ -75,11 +109,14 @@ class GeminiLlmAdapter:
         hist_block = "\n".join(hist_lines) if hist_lines else "(chưa có lịch sử)"
         prompt = f"Lịch sử gần nhất:\n{hist_block}\n\nCâu hiện tại: {message}"
 
-        parsed: Any = await self._structured_classifier.ainvoke(
-            [
-                SystemMessage(content=_CLASSIFIER_SYSTEM_PROMPT),
-                HumanMessage(content=prompt),
-            ]
+        parsed: Any = await self._invoke(
+            lambda: self._structured_classifier.ainvoke(
+                [
+                    SystemMessage(content=_CLASSIFIER_SYSTEM_PROMPT),
+                    HumanMessage(content=prompt),
+                ],
+                timeout=6.0,
+            )
         )
         if not isinstance(parsed, _StructuredIntentSchema):
             parsed = _StructuredIntentSchema.model_validate(parsed)
@@ -104,11 +141,13 @@ class GeminiLlmAdapter:
         user_prompt: str,
         valid_source_ids: set[str] | None = None,
     ) -> LlmGeneration:
-        ai_msg = await self._chat.ainvoke(
-            [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=user_prompt),
-            ]
+        ai_msg = await self._invoke(
+            lambda: self._chat.ainvoke(
+                [
+                    SystemMessage(content=system_prompt),
+                    HumanMessage(content=user_prompt),
+                ]
+            )
         )
         raw_content = ai_msg.content
         if isinstance(raw_content, list):

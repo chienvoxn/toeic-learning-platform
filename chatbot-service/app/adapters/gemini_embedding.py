@@ -31,18 +31,15 @@ class GeminiEmbeddingAdapter:
     ) -> None:
         self._model_name = model
         self._dimension = dimension
-        self._doc_embedder = GoogleGenerativeAIEmbeddings(
+        self._embedder = GoogleGenerativeAIEmbeddings(
             model=model,
             api_key=SecretStr(api_key),
-            task_type="retrieval_document",
             output_dimensionality=dimension,
         )
-        self._query_embedder = GoogleGenerativeAIEmbeddings(
-            model=model,
-            api_key=SecretStr(api_key),
-            task_type="retrieval_query",
-            output_dimensionality=dimension,
-        )
+
+    async def aclose(self) -> None:
+        await self._embedder.client.aio.aclose()
+        self._embedder.client.close()
 
     @property
     def model_name(self) -> str:
@@ -53,13 +50,11 @@ class GeminiEmbeddingAdapter:
         return self._dimension
 
     async def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        vectors = await self._doc_embedder.aembed_documents(
-            texts, output_dimensionality=self._dimension
-        )
+        vectors = await self._embedder.aembed_documents(texts, task_type="RETRIEVAL_DOCUMENT")
         return [l2_normalize(list(v)[: self._dimension]) for v in vectors]
 
     async def embed_query(self, text: str) -> list[float]:
-        vec = await self._query_embedder.aembed_query(text, output_dimensionality=self._dimension)
+        vec = await self._embedder.aembed_query(text, task_type="RETRIEVAL_QUERY")
         return l2_normalize(list(vec)[: self._dimension])
 
 

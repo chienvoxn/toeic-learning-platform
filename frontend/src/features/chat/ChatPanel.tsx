@@ -42,7 +42,6 @@ interface FailedTurnDraft {
   message: string;
   errorMessage: string;
   createdAt: string;
-  isServicePaused?: boolean;
 }
 
 function generateClientMessageId(): string {
@@ -354,14 +353,16 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
           });
           return;
         }
-        if (err.status === 502 || err.status === 503) {
+        if (err.status >= 500) {
           setFailedDraft({
             conversationId: targetConv,
             clientMessageId: vars.clientMessageId,
             message: vars.message,
-            errorMessage: 'Trợ lý đang tạm ngưng, vui lòng quay lại sau',
+            errorMessage:
+              err.status === 504
+                ? 'Trợ lý phản hồi quá lâu. Vui lòng thử lại.'
+                : 'Trợ lý tạm thời không phản hồi. Vui lòng thử lại.',
             createdAt: new Date().toISOString(),
-            isServicePaused: true,
           });
           return;
         }
@@ -372,7 +373,7 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
         clientMessageId: vars.clientMessageId,
         message: vars.message,
         errorMessage:
-          'Không thể gửi tin nhắn do lỗi kết nối hoặc quá thời gian chờ.',
+          'Không thể gửi tin nhắn. Kiểm tra kết nối và thử lại.',
         createdAt: new Date().toISOString(),
       });
     },
@@ -740,13 +741,14 @@ export function ChatPanel({ open, activeConversationId, onSelectConversation, on
 
                 <div
                   data-testid="typing-indicator"
+                  role="status"
                   className="flex items-center gap-2 max-w-[80%] mr-auto rounded-md border border-border bg-background px-3.5 py-2.5 text-xs font-semibold text-ink-muted"
                 >
                   <span
                     className="inline-block h-2 w-2 rounded-full bg-primary animate-pulse motion-reduce:animate-none"
                     aria-hidden="true"
                   />
-                  <span>Trợ lý đang soạn…</span>
+                  <span>Đang suy nghĩ…</span>
                 </div>
               </>
             )}

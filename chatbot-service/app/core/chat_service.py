@@ -53,6 +53,7 @@ from app.core.prompts import (
     pick_greeting_response,
 )
 from app.core.retrieval import HybridKnowledgeRetriever
+from app.core.timing import measure_stage, turn_timings
 
 log = logging.getLogger(__name__)
 
@@ -149,27 +150,30 @@ class ChatApplicationService:
 
         self._limiter.acquire_concurrency(actor.user_id)
         turn_id: UUID | None = None
+        timings: dict[str, float] = {}
+        timing_token = turn_timings.set(timings)
         try:
             now = self._clock.now()
             lease_expires = now + timedelta(seconds=self._lease_seconds)
 
             # TX1: Ownership, idempotency, single-RUNNING guard
-            outcome = await self._repo.begin_turn(
-                owner_id=actor.user_id,
-                conversation_id=conversation_id,
-                client_message_id=client_message_id,
-                payload_hash=payload_hash,
-                now=now,
-                lease_expires_at=lease_expires,
-                history_limit=6,
-            )
+            with measure_stage("dbBeginMs"):
+                outcome = await self._repo.begin_turn(
+                    owner_id=actor.user_id,
+                    conversation_id=conversation_id,
+                    client_message_id=client_message_id,
+                    payload_hash=payload_hash,
+                    now=now,
+                    lease_expires_at=lease_expires,
+                    history_limit=4,
+                )
             if outcome.cached_result is not None:
                 return outcome.cached_result
 
             turn_id = outcome.turn_id
             assert turn_id is not None
 
-            history = trim_history_to_budget(outcome.recent_messages, max_messages=6)
+            history = trim_history_to_budget(outcome.recent_messages, max_messages=4)
 
             # Check if rule-based (GREETING / CAPABILITIES / obvious EXAM_SOLVING) before charging LLM rate limit!
             is_rule_only = (
@@ -180,30 +184,33 @@ class ChatApplicationService:
             if not is_rule_only:
                 self._limiter.check_and_record_llm(actor.user_id)
 
+            execution_deadline = asyncio.get_running_loop().time() + self._deadline_seconds
             exec_result = await asyncio.wait_for(
                 self._execute_turn_outside_tx(
                     actor=actor,
                     message=message,
                     history=history,
+                    execution_deadline=execution_deadline,
                 ),
                 timeout=self._deadline_seconds,
             )
 
             # TX2: Write user + assistant messages if lease valid and conversation active
-            completed = await self._repo.complete_turn(
-                turn_id=turn_id,
-                conversation_id=conversation_id,
-                user_message=message,
-                intent=exec_result.intent,
-                status=exec_result.status,
-                answer=exec_result.answer,
-                sources=exec_result.sources,
-                warnings=exec_result.warnings,
-                llm_calls=exec_result.llm_calls,
-                input_tokens=exec_result.input_tokens,
-                output_tokens=exec_result.output_tokens,
-                now=self._clock.now(),
-            )
+            with measure_stage("dbCompleteMs"):
+                completed = await self._repo.complete_turn(
+                    turn_id=turn_id,
+                    conversation_id=conversation_id,
+                    user_message=message,
+                    intent=exec_result.intent,
+                    status=exec_result.status,
+                    answer=exec_result.answer,
+                    sources=exec_result.sources,
+                    warnings=exec_result.warnings,
+                    llm_calls=exec_result.llm_calls,
+                    input_tokens=exec_result.input_tokens,
+                    output_tokens=exec_result.output_tokens,
+                    now=self._clock.now(),
+                )
             if completed is None:
                 # Conversation was deleted mid-flight or lease expired and was superseded
                 conv = await self._repo.get_conversation(actor.user_id, conversation_id)
@@ -226,6 +233,7 @@ class ChatApplicationService:
                         "intent": completed.intent.value,
                         "status": completed.status.value,
                         "latencyMs": elapsed_ms,
+                        "stageMs": timings,
                         "llmCalls": exec_result.llm_calls,
                         "inputTokens": exec_result.input_tokens,
                         "outputTokens": exec_result.output_tokens,
@@ -262,6 +270,7 @@ class ChatApplicationService:
             self._log_turn_error(request_id, turn_id, "DEPENDENCY_UNAVAILABLE", t0)
             raise DependencyUnavailableError("Assistant service temporarily unavailable") from exc
         finally:
+            turn_timings.reset(timing_token)
             self._limiter.release_concurrency(actor.user_id)
 
     def _record_daily_tokens(self, llm_calls: int, input_tokens: int, output_tokens: int) -> None:
@@ -297,6 +306,7 @@ class ChatApplicationService:
                     "turnId": str(turn_id) if turn_id else None,
                     "errorCode": code,
                     "latencyMs": elapsed_ms,
+                    "stageMs": turn_timings.get(),
                 }
             )
         )
@@ -307,8 +317,28 @@ class ChatApplicationService:
         actor: Actor,
         message: str,
         history: list[MessageRecord],
+        execution_deadline: float,
     ) -> _TurnExecutionOutput:
-        classified, greeting_kind = await self._router.route(message, history)
+        intent_deadline = min(execution_deadline - 0.5, asyncio.get_running_loop().time() + 8)
+        try:
+            with measure_stage("guardrailAndIntentMs"):
+                async with asyncio.timeout_at(intent_deadline):
+                    classified, greeting_kind = await self._router.route(message, history)
+        except TimeoutError, DependencyUnavailableError, UpstreamTimeoutError:
+            return _TurnExecutionOutput(
+                intent=Intent.CLARIFY,
+                status=AnswerStatus.PARTIAL,
+                answer=(
+                    "Trợ lý đang phản hồi chậm. Bạn có thể thử gửi lại câu hỏi, "
+                    "hoặc ôn theo từng phần TOEIC: luyện nhận diện từ loại ở Part 5 "
+                    "và tìm từ khóa trong câu hỏi trước khi đọc bài Part 7."
+                ),
+                sources=(),
+                warnings=(WarningCode.SOURCE_UNAVAILABLE,),
+                llm_calls=1,
+                input_tokens=0,
+                output_tokens=0,
+            )
         llm_calls = 1 if classified.used_llm else 0
         in_tokens = classified.input_tokens
         out_tokens = classified.output_tokens
@@ -563,48 +593,76 @@ class ChatApplicationService:
 
             allowed_doc_ids = {ch.doc_id for ch in retrieval.chunks}
             doc_titles = {ch.doc_id: ch.doc_title for ch in retrieval.chunks}
-            rag_prompt = build_rag_prompt(message, retrieval.chunks)
-            gen = await self._llm.generate_answer(
-                system_prompt=SYSTEM_PROMPT_BASE,
-                user_prompt=rag_prompt,
-                valid_source_ids=allowed_doc_ids,
-            )
-
-            # Build candidate sources: if LLM explicitly returned cited_ids, validate them against allowed_doc_ids
-            if gen.cited_ids:
-                candidate_sources = [
-                    SourceRef(
-                        type=SourceType.KNOWLEDGE,
-                        ref_id=cid,
-                        label=doc_titles.get(cid, cid),
-                    )
-                    for cid in gen.cited_ids
-                ]
-            else:
-                candidate_sources = [
-                    SourceRef(
-                        type=SourceType.KNOWLEDGE,
-                        ref_id=ch.doc_id,
-                        label=ch.doc_title,
-                    )
-                    for ch in retrieval.chunks
-                ]
-
-            clean_text, valid_sources, cite_warnings = validate_output_and_citations(
-                gen.text,
-                candidate_sources,
-                allowed_doc_ids,
-            )
-            if not valid_sources:
-                # Ensure at least the top retrieved evidence document is cited
+            with measure_stage("promptBuildMs"):
+                rag_prompt = build_rag_prompt(message, retrieval.chunks)
+            try:
+                # Reserve time for the local fallback before the outer turn timeout.
+                with measure_stage("ragGenerationMs"):
+                    async with asyncio.timeout_at(execution_deadline - 0.5):
+                        gen = await self._llm.generate_answer(
+                            system_prompt=SYSTEM_PROMPT_BASE,
+                            user_prompt=rag_prompt,
+                            valid_source_ids=allowed_doc_ids,
+                        )
+                        if not gen.text.strip():
+                            raise DependencyUnavailableError("Empty Gemini response")
+            except TimeoutError, DependencyUnavailableError, UpstreamTimeoutError:
                 top = retrieval.chunks[0]
-                valid_sources = (
-                    SourceRef(
-                        type=SourceType.KNOWLEDGE,
-                        ref_id=top.doc_id,
-                        label=top.doc_title,
-                    ),
+                source = SourceRef(
+                    type=SourceType.KNOWLEDGE, ref_id=top.doc_id, label=top.doc_title
                 )
+                answer, sources, warnings = validate_output_and_citations(
+                    "Trả lời nhanh từ kho kiến thức\n\n" + top.text[:1200],
+                    [source],
+                    allowed_doc_ids,
+                )
+                return _TurnExecutionOutput(
+                    intent=intent,
+                    status=AnswerStatus.PARTIAL,
+                    answer=answer,
+                    sources=sources,
+                    warnings=tuple(warnings),
+                    llm_calls=llm_calls + 1,
+                    input_tokens=in_tokens,
+                    output_tokens=out_tokens,
+                )
+
+            with measure_stage("ragPostprocessMs"):
+                # Build candidate sources: if LLM explicitly returned cited_ids, validate them against allowed_doc_ids
+                if gen.cited_ids:
+                    candidate_sources = [
+                        SourceRef(
+                            type=SourceType.KNOWLEDGE,
+                            ref_id=cid,
+                            label=doc_titles.get(cid, cid),
+                        )
+                        for cid in gen.cited_ids
+                    ]
+                else:
+                    candidate_sources = [
+                        SourceRef(
+                            type=SourceType.KNOWLEDGE,
+                            ref_id=ch.doc_id,
+                            label=ch.doc_title,
+                        )
+                        for ch in retrieval.chunks
+                    ]
+
+                clean_text, valid_sources, cite_warnings = validate_output_and_citations(
+                    gen.text,
+                    candidate_sources,
+                    allowed_doc_ids,
+                )
+                if not valid_sources:
+                    # Ensure at least the top retrieved evidence document is cited
+                    top = retrieval.chunks[0]
+                    valid_sources = (
+                        SourceRef(
+                            type=SourceType.KNOWLEDGE,
+                            ref_id=top.doc_id,
+                            label=top.doc_title,
+                        ),
+                    )
 
             return _TurnExecutionOutput(
                 intent=intent,
