@@ -568,4 +568,104 @@ describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
       expect(restoreCall).toBeTruthy();
     });
   });
+
+  it('retries card edit with refetched contentVersion after 409 STALE_VERSION', async () => {
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+    let cardContentVersion = 7;
+
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (
+        init?.method === 'PATCH' &&
+        url.includes('/ms/v1/vocabulary/decks/deck-1/cards/card-1')
+      ) {
+        const headers = init.headers as Headers;
+        if (headers.get('If-Match') === '7') {
+          cardContentVersion = 8;
+          return jsonResponse({ code: 'STALE_VERSION', message: 'Stale' }, 409);
+        }
+        return jsonResponse({
+          cardId: 'card-1',
+          englishWord: 'negotiate',
+          vietnameseMeaning: 'đàm phán v8',
+          contentVersion: 9,
+          version: 1,
+        });
+      }
+      return jsonResponse({
+        deck: {
+          deckId: 'deck-1',
+          slug: 'u-1',
+          title: 'My Deck',
+          description: 'Desc',
+          category: 'BUSINESS',
+          cefrLevel: 'B1',
+          totalCards: 1,
+          newCards: 1,
+          dueCards: 0,
+          dueNowCards: 0,
+          learningCards: 0,
+          reviewCards: 0,
+          longTermCards: 0,
+          displayOrder: 1,
+          status: 'ACTIVE',
+          visibility: 'PRIVATE',
+          version: 2,
+        },
+        cards: [
+          {
+            cardId: 'card-1',
+            position: 1,
+            englishWord: 'negotiate',
+            ipa: '',
+            partOfSpeech: 'verb',
+            vietnameseMeaning: 'đàm phán',
+            exampleSentenceEn: '',
+            exampleSentenceVi: '',
+            toeicTip: '',
+            state: 'NEW',
+            intervalDays: 0,
+            repetitions: 0,
+            easeFactor: 2.5,
+            dueAt: null,
+            isDueNow: true,
+            version: 1,
+            contentVersion: cardContentVersion,
+          },
+        ],
+      });
+    });
+
+    const Wrapper = createWrapper();
+    const { getByLabelText, getByText } = render(
+      <Wrapper>
+        <MyDeckDetailScreen />
+      </Wrapper>
+    );
+
+    await waitFor(() => {
+      expect(getByText('negotiate')).toBeTruthy();
+    });
+
+    fireEvent.press(getByLabelText('Sửa thẻ negotiate'));
+    fireEvent.changeText(getByLabelText('Nghĩa tiếng Việt'), 'đàm phán v8');
+    fireEvent.press(getByLabelText('Lưu thẻ từ vựng'));
+
+    await waitFor(() => {
+      expect(getByText(/phiên bản mới nhất/i)).toBeTruthy();
+    });
+
+    // Retry should use refetched contentVersion = 8
+    fireEvent.press(getByLabelText('Lưu thẻ từ vựng'));
+
+    await waitFor(() => {
+      const retryCall = fetchMock.mock.calls.find(
+        (c: [string, RequestInit?]) =>
+          c[1]?.method === 'PATCH' &&
+          c[0].includes('/cards/card-1') &&
+          (c[1]?.headers as Headers)?.get('If-Match') === '8'
+      );
+      expect(retryCall).toBeTruthy();
+    });
+  });
 });

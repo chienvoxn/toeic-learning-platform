@@ -252,8 +252,11 @@ export default function MyDeckDetailScreen() {
 
     try {
       if (editingCard) {
+        const latestCard = data.cards.find(
+          (c) => c.cardId === editingCard.cardId
+        );
         const contentVersion =
-          editingCard.contentVersion ?? editingCard.version ?? 1;
+          latestCard?.contentVersion ?? editingCard.contentVersion ?? 1;
         await updateCardMutation.mutateAsync({
           cardId: editingCard.cardId,
           contentVersion,
