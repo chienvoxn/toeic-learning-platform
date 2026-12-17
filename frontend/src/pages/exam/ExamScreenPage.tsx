@@ -418,19 +418,8 @@ export function ExamScreenPage() {
       ) {
         return;
       }
-      if (attempt.resumable === false) {
-    return (
-      <EmptyState
-        icon={Clock}
-        title="Lượt làm bài đã hết hạn tiếp tục"
-        description="Bạn có thể mở một lượt làm bài mới từ thư viện đề."
-        actionText="Về lịch sử luyện thi"
-        onAction={() => navigate('/learner/history')}
-      />
-    );
-  }
-
-  const currentQuestion = questions[currentIndex];
+      if (attempt.resumable === false) return;
+      const currentQuestion = questions[currentIndex];
       if (!isValidQuestionChoice(currentQuestion, choice)) {
         return;
       }
@@ -683,6 +672,18 @@ export function ExamScreenPage() {
           </div>
         </Card>
       </div>
+    );
+  }
+
+  if (attempt.resumable === false) {
+    return (
+      <EmptyState
+        icon={Clock}
+        title="Lượt làm bài đã hết hạn tiếp tục"
+        description="Bạn có thể mở một lượt làm bài mới từ thư viện đề."
+        actionText="Về lịch sử luyện thi"
+        onAction={() => navigate('/learner/history')}
+      />
     );
   }
 

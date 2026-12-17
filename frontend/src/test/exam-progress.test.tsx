@@ -34,6 +34,23 @@ const attempt: AttemptView = {
 const endpoint = '/ms/v1/attempts/resume-attempt/progress';
 const api = vi.mocked(apiRequest);
 
+function renderExam() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[`/exam/${attempt.id}`]}>
+        <Routes>
+          <Route path="/exam" element={<ExamLayout />}>
+            <Route path=":attemptId" element={<ExamScreenPage />} />
+          </Route>
+          <Route path="/learner/dashboard" element={<p>Dashboard</p>} />
+          <Route path="/learner/history" element={<p>History</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
 describe('exam progress', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -86,20 +103,19 @@ describe('exam progress', () => {
     expect(localStorage.getItem(`toeic-exam-progress:${attempt.id}`)).toBeNull();
   });
 
+  it('shows the expiry state for a direct link and returns to history without writing progress', async () => {
+    api.mockImplementation(async () => ({ ...attempt, resumable: false }));
+    renderExam();
+
+    expect(await screen.findByText('Lượt làm bài đã hết hạn tiếp tục')).toBeInTheDocument();
+    expect(screen.queryByText('Question 1')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Về lịch sử luyện thi' }));
+    expect(await screen.findByText('History')).toBeInTheDocument();
+    expect(api.mock.calls.filter(([path]) => path === endpoint)).toHaveLength(0);
+  });
+
   it('restores question, time and answer and saves when the learner confirms exit', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/exam/${attempt.id}`]}>
-          <Routes>
-            <Route path="/exam" element={<ExamLayout />}>
-              <Route path=":attemptId" element={<ExamScreenPage />} />
-            </Route>
-            <Route path="/learner/dashboard" element={<p>Dashboard</p>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
+    renderExam();
     expect(await screen.findByText(/Đã khôi phục bài làm: câu 2, đã làm\s+01:15/)).toBeInTheDocument();
     expect(screen.getByText('13:45')).toBeInTheDocument();
     expect(screen.getByText('Question 2')).toBeInTheDocument();
