@@ -371,7 +371,7 @@ export function QuestionCanvas({
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-border font-mono text-xs font-extrabold transition-colors ${
                         isSelected
-                          ? 'bg-primary text-foreground'
+                          ? 'bg-primary text-primary-foreground'
                           : 'bg-background text-foreground'
                       }`}
                     >

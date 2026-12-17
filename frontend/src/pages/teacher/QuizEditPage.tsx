@@ -1821,7 +1821,7 @@ export function QuizEditPage() {
                         <span
                           className={cn(
                             'h-6 w-6 rounded-sm font-mono font-bold flex items-center justify-center text-[11px] shrink-0 border border-border',
-                            isActive ? 'bg-primary text-foreground' : 'bg-surface text-ink-muted'
+                            isActive ? 'bg-primary text-primary-foreground' : 'bg-surface text-ink-muted'
                           )}
                         >
                           {idx + 1}

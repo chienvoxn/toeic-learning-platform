@@ -272,7 +272,7 @@ export function LandingPage() {
                 <div className="border-t border-border/20 bg-background p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5 max-w-2xl">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-sm font-extrabold px-2.5 py-0.5 rounded-sm border border-border bg-primary text-foreground">
+                      <span className="font-mono text-sm font-extrabold px-2.5 py-0.5 rounded-sm border border-border bg-primary text-primary-foreground">
                         Part {readingPart7.part}
                       </span>
                       <span className="font-mono text-xs font-bold text-foreground">
@@ -329,7 +329,7 @@ export function LandingPage() {
                 },
               ].map((item) => (
                 <div key={item.step} className="p-5 flex items-start gap-4">
-                  <span className="font-mono text-base font-extrabold px-2.5 py-1 rounded-sm border border-border bg-primary text-foreground shrink-0">
+                  <span className="font-mono text-base font-extrabold px-2.5 py-1 rounded-sm border border-border bg-primary text-primary-foreground shrink-0">
                     {item.step}
                   </span>
                   <div className="space-y-1">

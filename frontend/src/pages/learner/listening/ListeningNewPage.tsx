@@ -380,14 +380,14 @@ function ListeningNewPageContent() {
               >
                 <Tabs.Trigger
                   value="UPLOAD"
-                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Film className="h-4 w-4" aria-hidden="true" />
                   Tải MP4
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="YOUTUBE"
-                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-2 rounded-sm px-3.5 py-2 text-sm font-bold text-foreground transition-colors data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border data-[state=active]:border-border data-[state=active]:shadow-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Youtube className="h-4 w-4" aria-hidden="true" />
                   Link YouTube

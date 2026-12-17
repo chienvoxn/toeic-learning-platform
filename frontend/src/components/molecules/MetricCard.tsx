@@ -22,7 +22,7 @@ export interface MetricCardProps {
 
 const colorVariants = {
   blue: {
-    iconBg: 'bg-primary text-foreground border-border',
+    iconBg: 'bg-primary text-primary-foreground border-border',
     valueText: 'text-foreground',
   },
   emerald: {

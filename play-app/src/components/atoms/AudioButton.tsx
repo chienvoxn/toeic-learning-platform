@@ -72,7 +72,7 @@ export function AudioButton({
       <Icon
         name="volume-high"
         size={size === 'sm' ? 20 : 22}
-        color={isDisabled ? colors.inkSecondary : colors.primaryForeground}
+        color={isDisabled ? colors.inkSecondary : colors.foreground}
       />
     </LipButton>
   );

@@ -7,7 +7,7 @@ export function PublicFooter() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-5 space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-sm border border-border bg-primary text-foreground flex items-center justify-center shrink-0">
+              <div className="h-8 w-8 rounded-sm border border-border bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
                   <path d="M4 5.5H20V9H13.75V19H10.25V9H4V5.5Z" fill="currentColor" />
                   <rect x="16.5" y="13" width="3.5" height="6" fill="currentColor" />

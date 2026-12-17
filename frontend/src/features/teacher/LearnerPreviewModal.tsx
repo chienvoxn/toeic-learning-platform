@@ -161,7 +161,7 @@ export function LearnerPreviewModal({
                         className={cn(
                           'h-7 min-w-[28px] px-2 rounded-sm font-mono text-xs font-bold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           active
-                            ? 'bg-primary text-foreground border-border shadow-subtle'
+                            ? 'bg-primary text-primary-foreground border-border shadow-subtle'
                             : answered
                               ? 'bg-secondary/50 text-foreground border-border'
                               : 'bg-surface text-ink-muted border-border/50 hover:bg-muted'
@@ -234,7 +234,7 @@ export function LearnerPreviewModal({
                       <div
                         className={cn(
                           'h-7 w-7 rounded-sm font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-border transition-colors',
-                          selected ? 'bg-primary text-foreground' : 'bg-background text-foreground'
+                          selected ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground'
                         )}
                       >
                         {choiceKey}

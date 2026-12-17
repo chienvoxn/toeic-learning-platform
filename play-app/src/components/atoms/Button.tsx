@@ -32,13 +32,13 @@ const variantConfig: Record<
     bg: colors.surface,
     border: colors.borderNeutral,
     lip: colors.borderLipNeutral,
-    text: colors.brandSecondary,
+    text: colors.primary,
   },
   outline: {
     bg: colors.surface,
     border: colors.borderNeutral,
     lip: colors.borderLipNeutral,
-    text: colors.brandSecondary,
+    text: colors.primary,
   },
   destructive: {
     bg: colors.accentDanger,

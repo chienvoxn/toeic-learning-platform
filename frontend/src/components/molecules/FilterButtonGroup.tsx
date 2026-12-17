@@ -44,7 +44,7 @@ export function FilterButtonGroup<T extends string | number>({
               'flex items-center gap-1.5 font-bold rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm',
               isSelected
-                ? 'bg-primary text-foreground border-border shadow-subtle'
+                ? 'bg-primary text-primary-foreground border-border shadow-subtle'
                 : 'border-transparent text-ink-muted hover:text-foreground hover:bg-surface/70'
             )}
             aria-pressed={isSelected}

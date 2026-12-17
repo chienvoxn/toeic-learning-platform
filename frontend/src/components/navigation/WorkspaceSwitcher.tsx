@@ -36,7 +36,7 @@ export const WORKSPACE_OPTIONS: WorkspaceOption[] = [
     icon: GraduationCap,
     roleRequired: 'LEARNER',
     badgeVariant: 'default',
-    accentColor: 'text-foreground bg-primary border-border',
+    accentColor: 'text-primary-foreground bg-primary border-border',
   },
   {
     id: 'teacher',

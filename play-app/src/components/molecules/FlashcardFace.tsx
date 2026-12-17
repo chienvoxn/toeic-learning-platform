@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   boldTarget: {
-    color: colors.brandSecondary,
+    color: colors.primary,
     fontWeight: typography.fontWeight.bold,
   },
 });

@@ -115,7 +115,7 @@ export function useStudioSource(existing?: LessonSourceView) {
   };
 }
 
-const tabClass = 'rounded-sm border border-transparent px-3 py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:border-border data-[state=active]:bg-primary';
+const tabClass = 'rounded-sm border border-transparent px-3 py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:border-border data-[state=active]:bg-primary data-[state=active]:text-primary-foreground';
 
 export function StudioSource({ source, existing, disabled }: {
   source: ReturnType<typeof useStudioSource>;

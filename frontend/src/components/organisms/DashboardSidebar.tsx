@@ -41,7 +41,7 @@ export function DashboardSidebar({
 
   const roleStyles = {
     learner: {
-      brandIconBg: 'bg-primary text-foreground border border-border',
+      brandIconBg: 'bg-primary text-primary-foreground border border-border',
       brandSubtitle: 'text-ink-muted',
       activeNav: 'bg-background text-foreground font-extrabold border border-border shadow-subtle',
       activeIcon: 'text-foreground',
