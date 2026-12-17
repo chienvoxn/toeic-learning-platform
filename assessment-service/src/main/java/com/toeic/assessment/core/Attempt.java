@@ -1,6 +1,8 @@
 package com.toeic.assessment.core;
 
 import jakarta.persistence.Column;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -22,8 +24,40 @@ public class Attempt {
     @Column(nullable = false)
     UUID userId;
 
-    @Column(nullable = false)
     UUID quizId;
+    UUID testId;
+    @Column(columnDefinition = "text")
+    String testTitle;
+    UUID revisionId;
+    Integer revision;
+    Integer durationMinutes;
+    UUID idempotencyKey;
+    String finishReason;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    List<AttemptView.Section> structure;
+
+    static Attempt structured(UUID userId, ExamSnapshot snapshot, int duration, UUID key,
+                              List<AttemptView.Section> sections) {
+        var attempt = new Attempt();
+        attempt.attemptId = UUID.randomUUID();
+        attempt.userId = userId;
+        attempt.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
+        attempt.testId = snapshot.testId();
+        attempt.testTitle = snapshot.title();
+        attempt.revisionId = snapshot.revisionId();
+        attempt.revision = snapshot.revision();
+        attempt.durationMinutes = duration;
+        attempt.idempotencyKey = key;
+        attempt.structure = List.copyOf(sections);
+        return attempt;
+    }
+
+    List<Integer> parts() {
+        return structure.stream().map(AttemptView.Section::part).toList();
+    }
+
 
     // Existing VARCHAR column remains unchanged; JPA persists the enum name.
     @Enumerated(EnumType.STRING)
@@ -90,6 +124,10 @@ public class Attempt {
      * so the application service can avoid creating a duplicate outbox event.
      */
     boolean grade(List<AttemptQuestion> questions) {
+        return grade(questions, false);
+    }
+
+    boolean grade(List<AttemptQuestion> questions, boolean timeLimitRequested) {
         if (isGraded()) {
             return false;
         }
@@ -101,6 +139,10 @@ public class Attempt {
             }
         }
         correctCount = Math.toIntExact(questions.stream().filter(AttemptQuestion::isCorrect).count());
+        if (durationMinutes != null) {
+            finishReason = timeLimitRequested && elapsedSeconds != null && elapsedSeconds >= durationMinutes * 60
+                    ? "TIME_LIMIT" : "MANUAL";
+        }
         status = AttemptStatus.GRADED;
         gradedAt = OffsetDateTime.now(ZoneOffset.UTC);
         return true;

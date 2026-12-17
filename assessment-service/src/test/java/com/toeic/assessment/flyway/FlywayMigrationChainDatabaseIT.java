@@ -30,7 +30,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("3", "daily attempt quota", 1134647623),
             new BaselineEntry("4", "attempt question position", 2041507012),
             new BaselineEntry("5", "attempt toeic domain", 769113862),
-            new BaselineEntry("6", "attempt resume progress", -1006480819)
+            new BaselineEntry("6", "attempt resume progress", -1006480819),
+            new BaselineEntry("7", "structured exam attempts", 383276066)
     );
 
     private static String url;
@@ -68,22 +69,29 @@ class FlywayMigrationChainDatabaseIT {
     @Test
     void upgradesLegacyAttemptAndMatchesFullMigrationBaseline() {
         String schema = newSchema();
-        Flyway.configure().dataSource(url, user, password).schemas(schema).target("5").load().migrate();
+        Flyway.configure().dataSource(url, user, password).schemas(schema).target("6").load().migrate();
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password));
         UUID attemptId = UUID.randomUUID();
-        jdbc.update("INSERT INTO attempts (attempt_id, user_id, status) VALUES (?, ?, 'IN_PROGRESS')",
-                attemptId, UUID.randomUUID());
+        UUID quizId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO attempts (attempt_id, user_id, quiz_id, status,
+                                      current_position, elapsed_seconds, progress_revision, progress_updated_at)
+                VALUES (?, ?, ?, 'IN_PROGRESS', 3, 42, 5, now())
+                """, attemptId, UUID.randomUUID(), quizId);
 
         Flyway.configure().dataSource(url, user, password).schemas(schema).load().migrate();
         assertThat(jdbc.queryForMap("""
-                SELECT status, current_position, elapsed_seconds, progress_revision, progress_updated_at
+                SELECT quiz_id, test_id, structure, status, current_position, elapsed_seconds, progress_revision, progress_updated_at
                 FROM attempts WHERE attempt_id = ?
                 """, attemptId))
                 .containsEntry("status", "IN_PROGRESS")
-                .containsEntry("current_position", null)
-                .containsEntry("elapsed_seconds", null)
-                .containsEntry("progress_revision", null)
-                .containsEntry("progress_updated_at", null);
+                .containsEntry("quiz_id", quizId)
+                .containsEntry("test_id", null)
+                .containsEntry("structure", null)
+                .containsEntry("current_position", 3)
+                .containsEntry("elapsed_seconds", 42)
+                .containsEntry("progress_revision", 5L)
+                .extractingByKey("progress_updated_at").isNotNull();
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 

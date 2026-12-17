@@ -31,16 +31,16 @@ public class AttemptQuestion {
 
     String selectedChoice;
 
-    @Column(name = "option_a", nullable = false)
+    @Column(name = "option_a", nullable = false, columnDefinition = "text")
     String optionA;
 
-    @Column(name = "option_b", nullable = false)
+    @Column(name = "option_b", nullable = false, columnDefinition = "text")
     String optionB;
 
-    @Column(name = "option_c", nullable = false)
+    @Column(name = "option_c", nullable = false, columnDefinition = "text")
     String optionC;
 
-    @Column(name = "option_d")
+    @Column(name = "option_d", columnDefinition = "text")
     String optionD;
 
     @Column(name = "passage_text", columnDefinition = "text")
@@ -54,6 +54,9 @@ public class AttemptQuestion {
 
     @Column(name = "group_id")
     UUID groupId;
+
+    Integer part;
+    Integer examPosition;
 
     @Column(nullable = false, columnDefinition = "text")
     String explanation;

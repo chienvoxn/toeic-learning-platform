@@ -44,6 +44,21 @@ class AttemptDomainTest {
     }
 
     @Test
+    void timeLimitReasonRequiresPersistedElapsedAndSurvivesRepeatedGrading() {
+        var snapshot = new ExamSnapshot(UUID.randomUUID(), "Exam", UUID.randomUUID(), 1, "FREE", List.of());
+        var early = Attempt.structured(UUID.randomUUID(), snapshot, 5, UUID.randomUUID(), List.of());
+        early.saveProgress(1, 299, 1, early.createdAt.plusSeconds(299));
+        assertTrue(early.grade(List.of(question(early, "A")), true));
+        assertEquals("MANUAL", early.finishReason);
+
+        var expired = Attempt.structured(UUID.randomUUID(), snapshot, 5, UUID.randomUUID(), List.of());
+        expired.saveProgress(1, 300, 1, expired.createdAt.plusSeconds(300));
+        assertTrue(expired.grade(List.of(question(expired, "A")), true));
+        assertFalse(expired.grade(List.of(), false));
+        assertEquals("TIME_LIMIT", expired.finishReason);
+    }
+
+    @Test
     void cannotAnswerAfterGrading() {
         Attempt attempt = new Attempt(UUID.randomUUID(), UUID.randomUUID());
         AttemptQuestion question = question(attempt, "A");

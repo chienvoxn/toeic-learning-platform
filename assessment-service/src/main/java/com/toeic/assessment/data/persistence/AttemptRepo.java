@@ -16,5 +16,7 @@ interface AttemptRepo extends JpaRepository<Attempt, UUID> {
     @Query("select a from Attempt a where a.attemptId = :id and a.userId = :user")
     Optional<Attempt> lockOwn(@Param("id") UUID id, @Param("user") UUID user);
 
+    Optional<Attempt> findByUserIdAndIdempotencyKey(UUID userId, UUID key);
+
     List<Attempt> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }
