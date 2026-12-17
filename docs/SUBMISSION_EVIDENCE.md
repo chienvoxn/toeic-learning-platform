@@ -45,17 +45,48 @@ Revision mã đã xác minh trên GitHub là `730dd5cca4a9f8690720b4379bda8458e6
 
 ## Sơ đồ cho báo cáo
 
-Các PNG dưới đây được kết xuất từ Mermaid trong hồ sơ thiết kế. Dùng chú thích và link nguồn khi đưa vào báo cáo.
+### Bộ hình DEF-F4
 
-| Hình | Chú thích và nguồn |
-|---|---|
-| [C4 L1](figures/c4-l1.png) | Context của TOEIC MVP với Learner, Teacher và Admin. [Mermaid](EXAM_ARCHITECTURE.md#3-arc42--context-and-scope-c4-level-1) |
-| [C4 L2](figures/c4-l2.png) | Gateway, năm service, năm database và RabbitMQ. [Mermaid](EXAM_ARCHITECTURE.md#5-arc42--building-block-view-c4-level-2) |
-| [C4 L3](figures/c4-l3-assessment.png) | Thành phần Assessment và hướng phụ thuộc. [Mermaid](EXAM_ARCHITECTURE.md#c4-level-3--assessment-components) |
-| [Sequence QA-03](figures/qa03-recovery.png) | Thiết kế luồng chấm và phục hồi qua Outbox ở hai nhánh lỗi. Kết quả quan sát nằm ở bảng QA-03. [Mermaid](EXAM_ARCHITECTURE.md#qa-03-availability-and-recovery) |
-| [Deployment](figures/deployment.png) | Hạ tầng demo cục bộ, mạng Compose và cổng host. [Mermaid](EXAM_ARCHITECTURE.md#7-arc42--deployment-view-docker-compose) |
-| [Class Diagram RBAC](figures/rbac.png) | User–Role–Permission và ánh xạ quyền của Identity. [Mermaid](REPORT_TEMPLATE.md#class-diagram-for-rbac) |
-| ERD · [Identity](figures/erd-identity.png), [Content](figures/erd-content.png), [Assessment](figures/erd-assessment.png), [Interaction](figures/erd-interaction.png), [Membership](figures/erd-membership.png) | Năm ERD theo database và tham chiếu logic qua ID. [Mermaid và ghi chú ownership](REPORT_TEMPLATE.md#erd-ownership-five-databases) |
+Baseline mã và migration: **d68538e14bf4cf868530427acec9d6424996c4b2** (source-verified). Bộ DEF-F4 có 15 PNG, gồm 10 hình ERD cho 7 database. Số lượng container tại 18088 lấy từ quan sát DEF-A ngày 17/12/2026 (giờ Việt Nam); SHA image của stack chưa được xác nhận.
+
+| Hình | Chú thích | Nguồn Mermaid |
+|---|---|---|
+| [C4 L1](figures/v2/c4-l1.png) | Vai trò Learner, Teacher, Admin và Gemini tùy chọn. | [Mermaid](EXAM_ARCHITECTURE.md#3-arc42--context-and-scope-c4-level-1) |
+| [C4 L2](figures/v2/c4-l2.png) | React, Expo, legacy web, Gateway, 7 dịch vụ, 7 DB, RabbitMQ và Gemini. | [Mermaid](EXAM_ARCHITECTURE.md#5-arc42--building-block-view-c4-level-2) |
+| [Deployment](figures/v2/deployment.png) | 16 container trong base Compose và quan sát 14 container tại 18088 theo DEF-A. | [Mermaid](EXAM_ARCHITECTURE.md#7-arc42--deployment-view-docker-compose) |
+| [Sequence Vocabulary → XP](figures/v2/vocabulary-xp.png) | Outbox, xác nhận publish, retry, chống cấp XP lặp và DLQ. | [Mermaid](EXAM_ARCHITECTURE.md#vocabulary-review-and-xp) |
+| [Class diagram RBAC](figures/v2/rbac.png) | Role, permission, JWT, Listening V4, ownership và moderation. | [Mermaid](REPORT_TEMPLATE.md#class-diagram-for-rbac) |
+| [ERD Identity](figures/v2/erd-identity.png) | Người dùng và các bảng gán role/permission. | [Mermaid](REPORT_TEMPLATE.md#identity_db) |
+| [ERD Content](figures/v2/erd-content.png) | Quiz, provenance, import và media registry. | [Mermaid](REPORT_TEMPLATE.md#content_db) |
+| [ERD Content Listening](figures/v2/erd-content-listening.png) | Lesson, media, quota, transcript, moderation và bài tập. | [Mermaid](REPORT_TEMPLATE.md#content-listening) |
+| [ERD Assessment](figures/v2/erd-assessment.png) | Attempt, snapshot, quota và outbox. | [Mermaid](REPORT_TEMPLATE.md#assessment_db) |
+| [ERD Interaction](figures/v2/erd-interaction.png) | Review, activity, tiến độ và bài tập Listening. | [Mermaid](REPORT_TEMPLATE.md#interaction_db) |
+| [ERD Interaction Gamification](figures/v2/erd-interaction-game.png) | Event dedup, XP, streak, badge và mục tiêu ngày. | [Mermaid](REPORT_TEMPLATE.md#interaction-gamification) |
+| [ERD Membership](figures/v2/erd-membership.png) | Plan và membership. | [Mermaid](REPORT_TEMPLATE.md#membership_db) |
+| [ERD Vocabulary Catalog](figures/v2/erd-vocabulary.png) | Deck, card, quyền tác giả, vòng đời và audit. | [Mermaid](REPORT_TEMPLATE.md#vocabulary_db) |
+| [ERD Vocabulary Study](figures/v2/erd-vocabulary-study.png) | Tiến độ, lịch sử ôn, lưu thẻ và outbox. Deck và flashcard được lặp lại ở dạng PK để đọc FK. | [Mermaid](REPORT_TEMPLATE.md#vocabulary-study-and-saved-cards) |
+| [ERD Chatbot](figures/v2/erd-chatbot.png) | Hội thoại, turn, message và kho tri thức pgvector. | [Mermaid](REPORT_TEMPLATE.md#chatbot_db) |
+
+Để tái tạo, lưu nguyên khối Mermaid từ mục được liên kết thành một file .mmd trong thư mục tạm. Dùng Mermaid với theme neutral, font Arial, nền trắng, khung cách mép 24 pixel và xuất PNG ở tỷ lệ 2×. Với Content, Interaction và Vocabulary, có thể dàn các thành phần liên thông theo cạnh FK thành hàng dưới tên database để phù hợp trang in. Bộ hình này được render từ Mermaid có sẵn trong tiện ích VS Code OpenAI ChatGPT 26.1106.51428 bằng Chrome headless. Có thể dùng Mermaid CLI trong môi trường tài liệu riêng, ví dụ `mmdc -i figure.mmd -o figure.png -t neutral -b white -s 2` (bố cục có thể thay đổi theo phiên bản render và font).
+
+### Hình lịch sử
+
+Các PNG nằm trực tiếp trong figures/ được lưu theo lô ghi nhận tại commit **ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8**. Các hình kiến trúc phản ánh phiên bản năm service và năm DB. Các link nguồn bên dưới trỏ tới revision của lô hình. Biểu đồ QA-04 có nguồn từ lần đo k6.
+
+| Hình lịch sử | Chú thích | Nguồn |
+|---|---|---|
+| [C4 L1](figures/c4-l1.png) | Context tại baseline lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/EXAM_ARCHITECTURE.md#3-arc42--context-and-scope-c4-level-1) |
+| [C4 L2](figures/c4-l2.png) | Gateway, năm service, năm DB và RabbitMQ. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/EXAM_ARCHITECTURE.md#5-arc42--building-block-view-c4-level-2) |
+| [Deployment](figures/deployment.png) | Compose tại baseline lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/EXAM_ARCHITECTURE.md#7-arc42--deployment-view-docker-compose) |
+| [Class diagram RBAC](figures/rbac.png) | User–Role–Permission trước Listening V4. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#class-diagram-for-rbac) |
+| [ERD Identity](figures/erd-identity.png) | Schema Identity lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#identity_db--identity) |
+| [ERD Content](figures/erd-content.png) | Schema Content lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#content_db--content) |
+| [ERD Assessment](figures/erd-assessment.png) | Schema Assessment lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#assessment_db--assessment) |
+| [ERD Interaction](figures/erd-interaction.png) | Schema Interaction lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#interaction_db--interaction) |
+| [ERD Membership](figures/erd-membership.png) | Schema Membership lịch sử. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/REPORT_TEMPLATE.md#membership_db--membership) |
+| [C4 L3 Assessment](figures/c4-l3-assessment.png) | Thành phần và hướng phụ thuộc trong Assessment. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/EXAM_ARCHITECTURE.md#c4-level-3--assessment-components) |
+| [Sequence QA-03](figures/qa03-recovery.png) | Hai nhánh phục hồi qua Outbox. | [Mermaid tại revision lịch sử](https://github.com/chienvoxn/toeic-learning-platform/blob/ceedf1de2fc0974e5f31cc0f3a6eb824f16186f8/docs/EXAM_ARCHITECTURE.md#qa-03-availability-and-recovery) |
+| [QA-04 k6](figures/qa04-k6-20261122.png) | Độ trễ, lỗi HTTP và check lỗi từ lần đo 22/11/2026. | [Nguồn kết quả](#biểu-đồ-qa-04) |
 
 ## Ảnh và diễn tập demo
 

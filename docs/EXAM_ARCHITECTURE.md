@@ -69,32 +69,27 @@ Learner, Teacher and Admin use the React web through Gateway. Learners can also 
 flowchart TB
   React["React web /"] --> G["Nginx Gateway"]
   Expo["Expo web /play/"] --> G
-  G --> I["Identity"]
-  G --> C["Content"]
-  G --> A["Assessment"]
-  G --> M["Membership"]
-  G --> X["Interaction"]
-  G --> V["Vocabulary"]
-  G --> B["Chatbot"]
-  I --> ID[(identity-db)]
-  C --> CD[(content-db)]
-  A --> AD[(assessment-db)]
-  M --> MD[(membership-db)]
-  X --> XD[(interaction-db)]
-  V --> VD[(vocabulary-db)]
-  B --> BD[(chatbot-db with pgvector)]
-  A -->|Snapshot| C
-  A -->|Entitlement| M
-  X -->|Listening internal reads| C
-  B -->|Read-only lookup| V
-  B -->|Read-only lookup| C
-  B -->|Optional LLM and embeddings| P["Gemini"]
-  A -->|attempt.graded| R["RabbitMQ toeic.events"]
-  V -->|vocabulary.review.completed| R
-  R -->|Activity and Game queues| X
+  Legacy["Legacy web · Vanilla JS source"] -.->|API when served separately| G
+  G --> I["Identity · Java"] --> ID[(identity-db)]
+  G --> C["Content · Java"] --> CD[(content-db)]
+  G --> A["Assessment · Java"] --> AD[(assessment-db)]
+  G --> X["Interaction · Java"] --> XD[(interaction-db)]
+  G --> M["Membership · Java"] --> MD[(membership-db)]
+  G --> V["Vocabulary · Java"] --> VD[(vocabulary-db)]
+  G --> B["Chatbot · Python"] --> BD[("chatbot-db · pgvector")]
+
+  XD ~~~ integrations
+  subgraph integrations["Service integrations"]
+    direction LR
+    HTTP["Internal HTTP<br/>Assessment → Content (snapshot)<br/>Assessment → Membership (entitlement)<br/>Interaction → Content (Listening)<br/>Chatbot → Content, Vocabulary (read-only)"]
+    Ass["Assessment"] -->|attempt.graded| R["RabbitMQ · toeic.events"]
+    Voc["Vocabulary"] -->|review.completed| R
+    R -->|Activity / Game queues| Int["Interaction"]
+    Bot["Chatbot"] -->|Optional LLM / embeddings| P["Gemini"]
+  end
 ```
 
-The browser surfaces are served by the Gateway image. The legacy Vanilla JS code is maintained in [web/](../web/). The separate databases are defined by [Base Compose](../docker-compose.yml).
+The integration panel repeats service names to show the HTTP and event dependencies separately from Gateway routing and database ownership. The Vocabulary routing key is `vocabulary.review.completed`. React and Expo are served by the Gateway image. The legacy Vanilla JS code is maintained in [web/](../web/). The separate databases are defined by [Base Compose](../docker-compose.yml).
 
 ### C4 Level 3 — Assessment components
 
@@ -279,10 +274,12 @@ sequenceDiagram
   participant XD as Interaction DB
   L->>G: Complete a flashcard review
   G->>V: Forward authenticated review
-  V->>VD: Commit review and outbox together
-  V-->>L: Return updated study state via Gateway
+  V->>V: Check version and new/due eligibility
+  V->>VD: Commit progress, review log and outbox together
+  V-->>G: Return updated study state
+  G-->>L: Return review response
   P->>VD: Poll pending outbox
-  P->>Q: Publish vocabulary.review.completed
+  P->>Q: Publish to toeic.events with key vocabulary.review.completed
   alt Correlated ACK and no mandatory return
     Q-->>P: Confirm delivery to broker routing
     P->>VD: Mark outbox sent in separate DB write
@@ -291,7 +288,7 @@ sequenceDiagram
   end
   Q->>X: Deliver through interaction.game-events
   alt Valid event
-    X->>XD: Deduplicate event and award key, commit XP ledger
+    X->>XD: Deduplicate eventId and activityKey, commit XP ledger
   else Malformed event
     X-->>Q: Reject without requeue
     Note over Q: Route via interaction.game-events.dlx to interaction.game-events.dlq
@@ -354,9 +351,10 @@ Chatbot accepts authenticated conversation requests through Gateway. Its core ca
 
 ```mermaid
 flowchart TB
-  Client["Browser"] -->|Loopback 8088 by default| G
-  Operator["Operator"] -->|Loopback 15672 by default| R
-  subgraph Base["Base Compose network"]
+  Client["Browser"] -->|"127.0.0.1:8088 base / :18088 live"| G
+  Operator["Operator"] -->|"127.0.0.1:15672 base / :15673 live"| R
+  Live["DEF-A live snapshot · 14 containers<br/>Six Java apps, six DBs, Gateway and RabbitMQ"]
+  subgraph Base["Base Compose default network · 16 containers"]
     G["Gateway"]
     R["RabbitMQ"]
     G --> I["Identity :8084"] --> ID[(identity-db)]
@@ -365,7 +363,7 @@ flowchart TB
     G --> X["Interaction :8083"] --> XD[(interaction-db)]
     G --> M["Membership :8082"] --> MD[(membership-db)]
     G --> V["Vocabulary :8087"] --> VD[(vocabulary-db)]
-    G --> B["Chatbot :8089"] --> BD[(chatbot-db pgvector)]
+    G --> B["Chatbot :8089 · base only"] --> BD[("chatbot-db pgvector · base only")]
     A --> R
     V --> R
     R --> X
