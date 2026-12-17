@@ -2,6 +2,9 @@ import { apiRequest } from './client';
 import {
   DeckDetailView,
   DeckSummaryView,
+  LookupCardView,
+  SaveCardRequest,
+  SavedCardView,
   StudyQueueView,
   SubmitReviewRequest,
   SubmitReviewResponse,
@@ -36,6 +39,22 @@ export function submitReview(
   request: SubmitReviewRequest
 ): Promise<SubmitReviewResponse> {
   return apiRequest<SubmitReviewResponse>('/ms/v1/vocabulary/reviews', {
+    method: 'POST',
+    body: JSON.stringify(request),
+  });
+}
+
+export function lookupWord(word: string): Promise<LookupCardView> {
+  const cleaned = word.trim();
+  return apiRequest<LookupCardView>(
+    `/ms/v1/vocabulary/lookup?word=${encodeURIComponent(cleaned)}`
+  );
+}
+
+export function saveVocabularyCard(
+  request: SaveCardRequest
+): Promise<SavedCardView> {
+  return apiRequest<SavedCardView>('/ms/v1/vocabulary/saved-cards', {
     method: 'POST',
     body: JSON.stringify(request),
   });

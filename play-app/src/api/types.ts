@@ -100,6 +100,29 @@ export interface DeckDetailView {
   cards: FlashcardDetailView[];
 }
 
+export interface LookupCardView {
+  cardId: string;
+  deckId: string;
+  englishWord: string;
+  ipa: string | null;
+  partOfSpeech: string | null;
+  vietnameseMeaning: string;
+  exampleSentenceEn: string | null;
+  exampleSentenceVi: string | null;
+  toeicTip: string | null;
+  saved: boolean;
+}
+
+export interface SaveCardRequest {
+  cardId: string;
+}
+
+export interface SavedCardView {
+  cardId: string;
+  savedDeckId: string;
+  saved: boolean;
+}
+
 export interface IntervalPreviewView {
   humanLabel: string;
   intervalDurationSeconds: number;

@@ -10,11 +10,13 @@ import {
   StudyHeader,
   SyncedTranscript,
   VideoPlayerPanel,
+  WordLookupSheet,
 } from '@/components/organisms';
 import { VideoLessonTemplate } from '@/components/templates';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useGameMe } from '@/features/game/useGameMe';
 import { useListeningLesson } from '@/features/listening/useListeningLesson';
+import { useWordLookup } from '@/features/vocabulary/useWordLookup';
 import { useReduceMotion } from '@/lib/reduceMotion';
 import { colors, spacing } from '@/theme';
 
@@ -27,6 +29,8 @@ export default function ListeningLessonScreen() {
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
   const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>('EN');
   const [seekTarget, setSeekTarget] = useState<{ ms: number; seq: number } | null>(null);
+  const [pauseSeq, setPauseSeq] = useState(0);
+  const wordLookup = useWordLookup();
 
   const {
     lesson,
@@ -105,6 +109,7 @@ export default function ListeningLessonScreen() {
       subtitleMode={subtitleMode}
       onSubtitleModeChange={setSubtitleMode}
       externalSeek={seekTarget}
+      externalPauseSeq={pauseSeq}
     />
   );
 
@@ -126,6 +131,10 @@ export default function ListeningLessonScreen() {
               }
             : undefined
         }
+        onWordPress={(word) => {
+          setPauseSeq((seq) => seq + 1);
+          wordLookup.openLookup(word);
+        }}
       />
     </View>
   );
@@ -219,21 +228,38 @@ export default function ListeningLessonScreen() {
   };
 
   return (
-    <VideoLessonTemplate
-      header={header}
-      player={player}
-      transcriptSection={transcriptSection}
-      exerciseSection={renderExerciseSection()}
-      toast={
-        xpToast ? (
-          <XpGainToast
-            xpDelta={xpToast.xpDelta}
-            leveledUpTo={xpToast.leveledUp ? (gameMe?.level ?? null) : null}
-            reduceMotion={reduceMotion}
-          />
-        ) : null
-      }
-    />
+    <>
+      <VideoLessonTemplate
+        header={header}
+        player={player}
+        transcriptSection={transcriptSection}
+        exerciseSection={renderExerciseSection()}
+        toast={
+          xpToast ? (
+            <XpGainToast
+              xpDelta={xpToast.xpDelta}
+              leveledUpTo={xpToast.leveledUp ? (gameMe?.level ?? null) : null}
+              reduceMotion={reduceMotion}
+            />
+          ) : null
+        }
+      />
+      <WordLookupSheet
+        visible={wordLookup.isOpen}
+        onClose={wordLookup.closeLookup}
+        word={wordLookup.selectedWord ?? ''}
+        isLoading={wordLookup.isLoading}
+        isNotFound={wordLookup.isNotFound}
+        errorMessage={wordLookup.errorMessage}
+        canRetry={wordLookup.canRetry}
+        onRetry={() => void wordLookup.retry()}
+        card={wordLookup.card}
+        isSaving={wordLookup.isSaving}
+        saveError={wordLookup.saveError}
+        onSave={() => void wordLookup.saveCard()}
+        reduceMotion={reduceMotion}
+      />
+    </>
   );
 }
 

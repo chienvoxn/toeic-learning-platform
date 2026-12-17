@@ -34,3 +34,4 @@ export {
   type TranscriptSegmentView,
   type VideoPlayerPanelProps,
 } from './VideoPlayerPanel';
+export * from './WordLookupSheet';
