@@ -184,6 +184,7 @@ public class Deck {
     }
 
     public void touchContent(Instant now) {
+        contentVersion++;
         updatedAt = now;
     }
 
