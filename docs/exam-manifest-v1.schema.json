@@ -1,0 +1,75 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "slug", "title", "tier", "revision", "theme", "source", "license", "sections"],
+  "properties": {
+    "manifestVersion": { "const": 1 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 100 },
+    "title": { "$ref": "#/$defs/text" },
+    "tier": { "enum": ["FREE", "PRO"] },
+    "revision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "theme": { "$ref": "#/$defs/text" },
+    "source": { "$ref": "#/$defs/text" },
+    "license": { "$ref": "#/$defs/text" },
+    "sections": {
+      "type": "array", "minItems": 7, "maxItems": 7,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["part", "groups"],
+        "properties": {
+          "part": { "type": "integer", "minimum": 1, "maximum": 7 },
+          "groups": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "$ref": "#/$defs/group" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S", "maxLength": 16000 },
+    "key": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,100}$" },
+    "group": {
+      "type": "object", "additionalProperties": false,
+      "required": ["groupKey", "kind", "documents", "questions"],
+      "properties": {
+        "groupKey": { "$ref": "#/$defs/key" },
+        "kind": { "enum": ["single", "double", "triple", "conversation", "talk", "photo", "item"] },
+        "documents": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/document" } },
+        "questions": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/question" } }
+      }
+    },
+    "document": {
+      "type": "object", "additionalProperties": false, "required": ["docKey", "kind"],
+      "properties": {
+        "docKey": { "$ref": "#/$defs/key" },
+        "kind": { "enum": ["audio", "image", "text", "email", "notice", "article", "advertisement", "chat", "form", "table", "schedule", "invoice", "memo", "chart-as-text"] },
+        "body": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "transcript": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "voices": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "enum": ["M", "W"] } },
+        "assetRef": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,100}\\.(mp3|png|jpe?g)$" },
+        "imagePrompt": { "$ref": "#/$defs/text" },
+        "altText": { "$ref": "#/$defs/text" },
+        "source": { "$ref": "#/$defs/text" },
+        "license": { "$ref": "#/$defs/text" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "audio" } } }, "then": { "required": ["transcript", "voices", "assetRef", "source", "license", "sha256"], "properties": { "transcript": { "$ref": "#/$defs/text" }, "assetRef": { "pattern": "\\.mp3$" } } } },
+        { "if": { "properties": { "kind": { "const": "image" } } }, "then": { "required": ["imagePrompt", "altText", "assetRef", "source", "license", "sha256"], "properties": { "assetRef": { "pattern": "\\.(png|jpe?g)$" } } } },
+        { "if": { "properties": { "kind": { "not": { "enum": ["audio", "image"] } } } }, "then": { "required": ["body"], "properties": { "body": { "$ref": "#/$defs/text" }, "assetRef": false } } }
+      ]
+    },
+    "question": {
+      "type": "object", "additionalProperties": false,
+      "required": ["examPosition", "prompt", "choices", "correct", "explanation"],
+      "properties": {
+        "examPosition": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "prompt": { "$ref": "#/$defs/text" },
+        "choices": {
+          "type": "object", "additionalProperties": false, "required": ["A", "B", "C"],
+          "properties": { "A": { "$ref": "#/$defs/text" }, "B": { "$ref": "#/$defs/text" }, "C": { "$ref": "#/$defs/text" }, "D": { "$ref": "#/$defs/text" } }
+        },
+        "correct": { "enum": ["A", "B", "C", "D"] },
+        "explanation": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}
