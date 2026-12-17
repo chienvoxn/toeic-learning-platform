@@ -27,6 +27,8 @@ MINIMAL = FLYWAY_CONTEXTS[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
 OPTIONAL_SECRET_KEYS = ("GEMINI_API_KEY",)
+GEMINI_KEY_INVALID_CHAR = re.compile(r"[^A-Za-z0-9_.-]")
+GEMINI_KEY_LENGTH = (20, 256)
 CHATBOT_MODES = {"gemini": "Gemini configured", "fake": "degraded (fake LLM, no Gemini key)"}
 _SYNTHETIC_REGISTRY_FILE = ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json"
 _SYNTHETIC_REGISTRY_JSON = (
@@ -267,6 +269,30 @@ def validate_container(container, name, service):
             f"Wrong runtime mount for {name}.")
 
 
+def validate_gemini_key(value):
+    if not value:
+        return
+    length = len(value)
+    invalid = GEMINI_KEY_INVALID_CHAR.search(value)
+    if invalid:
+        char = invalid.group()
+        if char in ("'", '"'):
+            kind = "quote"
+        elif char.isspace():
+            kind = "whitespace"
+        elif not char.isascii():
+            kind = "non-ASCII character"
+        elif not char.isprintable():
+            kind = "control character"
+        else:
+            kind = "symbol"
+        raise Rejected(f"Invalid GEMINI_API_KEY: disallowed {kind} at position {invalid.start() + 1} "
+                       f"(length {length}).")
+    minimum, maximum = GEMINI_KEY_LENGTH
+    require(minimum <= length <= maximum,
+            f"Invalid GEMINI_API_KEY: length {length} is outside {minimum}-{maximum}.")
+
+
 class Stack:
     def __init__(self, directory, minimal):
         self.directory = directory
@@ -324,20 +350,24 @@ class Stack:
         require(self.env_file.is_file() and self.env_file.resolve() == self.env_file,
                 "Run init first; expected the fixed external e2e.env.")
         values = {}
-        for line in self.env_file.read_text(encoding="utf-8").splitlines():
-            key, _, value = line.partition("=")
-            require(key in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE")
-                    and key not in values,
-                    "Unexpected or duplicate variable in e2e.env.")
-            values[key] = value
+        # Recognize LF and CRLF without splitting values at other control characters.
+        with self.env_file.open(encoding="utf-8", newline="\n") as env_file:
+            for line in env_file:
+                key, _, value = line.removesuffix("\r\n").removesuffix("\n").partition("=")
+                if key == "GEMINI_API_KEY" and key in values:
+                    raise Rejected(f"Duplicate GEMINI_API_KEY lines in e2e.env "
+                                   f"(lengths {len(values[key])} and {len(value)}).")
+                require(key in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE")
+                        and key not in values,
+                        "Unexpected or duplicate variable in e2e.env.")
+                values[key] = value
         require(all(key == "IMPORT_SYNTHETIC_REGISTRY_JSON" or values.get(key) == value
                     for key, value in FIXED.items()) and
                 all(re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")) for key in SECRET_KEYS),
                 "Invalid e2e.env.")
         self.secrets = [values[key] for key in SECRET_KEYS]
         gemini_key = values.get("GEMINI_API_KEY", "")
-        require(not gemini_key or re.fullmatch(r"[A-Za-z0-9_-]+", gemini_key),
-                "Expected an unquoted GEMINI_API_KEY token or an empty value.")
+        validate_gemini_key(gemini_key)
         if gemini_key:
             self.secrets.append(gemini_key)
         require(values.get("ALLOW_DEMO_PLAN_CHANGE", "true") == "true", "Invalid E2E demo plan flag.")

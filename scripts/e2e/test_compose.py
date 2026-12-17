@@ -92,7 +92,7 @@ class SafetyTests(unittest.TestCase):
                     compose.validate_config(config, env)
 
     def test_external_gemini_key_is_redacted_in_config_dry_run_logs_and_docker_errors(self):
-        key = "fixture-gemini-token"
+        key = "AQ.fixture-gemini_token"
         for external_value in ("", key):
             with self.subTest(key_present=bool(external_value)), tempfile.TemporaryDirectory() as directory:
                 stack = compose.Stack(Path(directory), False)
@@ -122,6 +122,47 @@ class SafetyTests(unittest.TestCase):
                         stack.compose("up", "chatbot-service")
                     self.assertTrue(key not in str(error.exception))
                     self.assertIn("[redacted]", str(error.exception))
+
+    def test_invalid_gemini_key_diagnostics_do_not_echo_values(self):
+        token = "fixture-gemini-token"
+        cases = [
+            ('"' + token + '"', "disallowed quote at position 1 (length 22)"),
+            ("'" + token + "'", "disallowed quote at position 1 (length 22)"),
+            (token + " ", "disallowed whitespace at position 21 (length 21)"),
+            (token + "\t", "disallowed whitespace at position 21 (length 21)"),
+            (token + "\ré", "disallowed whitespace at position 21 (length 22)"),
+            (token + "\x00", "disallowed control character at position 21 (length 21)"),
+            (token + "é", "disallowed non-ASCII character at position 21 (length 21)"),
+            (token[:-1], "length 19 is outside 20-256"),
+            ("x" * 257, "length 257 is outside 20-256"),
+        ]
+        cases.extend((token + char, "disallowed symbol at position 21 (length 21)")
+                     for char in "$`:=;\\#&|<>*?/()[]{}!")
+        with tempfile.TemporaryDirectory() as directory:
+            stack = compose.Stack(Path(directory).resolve(), False)
+            with patch.object(stack, "docker", return_value=""):
+                stack.init()
+            base = stack.env_file.read_bytes()
+            for index, (value, reason) in enumerate(cases):
+                with self.subTest(case=index):
+                    stack.env_file.write_bytes(base + f"GEMINI_API_KEY={value}\r\n".encode("utf-8"))
+                    self.assert_gemini_config_rejected(stack, reason, value, token)
+            second = "AQ.another-fixture-key"
+            stack.env_file.write_bytes(base + f"GEMINI_API_KEY={token}\nGEMINI_API_KEY={second}\n".encode())
+            self.assert_gemini_config_rejected(stack, "Duplicate GEMINI_API_KEY lines", token, second)
+
+    def assert_gemini_config_rejected(self, stack, reason, *values):
+        with patch.object(compose, "private_directory", return_value=stack.directory), \
+                patch.object(compose, "locked", return_value=contextlib.nullcontext()), \
+                patch.object(compose.Stack, "docker") as docker, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, \
+                contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(compose.main(["config"]), 1)
+        docker.assert_not_called()
+        self.assertIn(reason, stderr.getvalue())
+        for line in (stdout.getvalue() + stderr.getvalue()).splitlines():
+            for value in values:
+                self.assertTrue(value not in line, "Gemini fixture leaked in CLI output")
 
     def test_refresh_chatbot_rebuilds_and_ingests_only_chatbot(self):
         stack = compose.Stack(Path("unused"), False)
@@ -309,16 +350,21 @@ class SafetyTests(unittest.TestCase):
 
             script = (
                 "import json, sys; from pathlib import Path; "
+                "from unittest.mock import patch; "
                 "sys.path.insert(0, str(Path(sys.argv[1]) / 'scripts' / 'e2e')); "
                 "import compose; "
                 "stack = compose.Stack(Path(sys.argv[2]), False); "
                 "stack.load(); "
-                "_, projection = stack.config(); "
-                "compose.run(compose.arguments(['config-check']), stack); "
+                "stack.compose('config', '--quiet'); "
+                "_, projection = stack.config()\n"
+                # Config-only test: never inspect the running E2E stack.
+                "with patch.object(stack, 'containers'):\n"
+                "    compose.run(compose.arguments(['config-check']), stack)\n"
                 "print('PROJECTION=' + json.dumps(projection, sort_keys=True))"
             )
+            cli = [sys.executable, "-c", script, str(checkout), str(external)]
             result = subprocess.run(
-                [sys.executable, "-c", script, str(checkout), str(external)],
+                cli,
                 cwd=checkout,
                 capture_output=True,
                 text=True,
@@ -330,6 +376,16 @@ class SafetyTests(unittest.TestCase):
             self.assertNotIn("CANARY-", combined)
             self.assertIn('"project": "toeic-e2e"', result.stdout)
             self.assertIn('"chatbot": "degraded (fake LLM, no Gemini key)"', result.stdout)
+
+            dotted_key = "AQ.compose-fixture_token"
+            with (external / "e2e.env").open("a", encoding="utf-8") as env_file:
+                env_file.write(f"GEMINI_API_KEY={dotted_key}\n")
+            result = subprocess.run(cli, cwd=checkout, capture_output=True, text=True, timeout=60)
+            combined = result.stdout + result.stderr
+            self.assertTrue(dotted_key not in combined, "Gemini fixture leaked in Compose output")
+            self.assertEqual(result.returncode, 0, combined)
+            self.assertIn("E2E config-check: PASS", result.stdout)
+            self.assertIn('"chatbot": "Gemini configured"', result.stdout)
 
     def test_load_ignores_stale_or_missing_registry_in_e2e_env_and_uses_repo_file(self):
         expected_registry = json.dumps(

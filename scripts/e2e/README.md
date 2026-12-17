@@ -34,7 +34,9 @@ start bật lại các container đã dừng với cấu hình Content an toàn.
 ### Gemini và kho mẹo Chatbot
 
 Trên stack Full, thêm một dòng `GEMINI_API_KEY=` vào `e2e.env` bên ngoài repo
-và điền khóa ngay sau dấu bằng, không ngoặc kép. Nhập khóa trực tiếp trong tệp
+và điền khóa ngay sau dấu bằng. Khóa phải dài 20–256 ký tự, chỉ gồm chữ ASCII,
+số, dấu chấm, gạch dưới và gạch ngang. Không dùng dấu nháy hoặc khoảng trắng.
+Nhập khóa trực tiếp trong tệp
 cục bộ. Giữ khóa ngoài chat, PR, ảnh chụp và log. Nếu biến vắng mặt hoặc rỗng,
 Chatbot chạy degraded với LLM và embedding giả lập. Khi có khóa, Chatbot chạy
 Gemini fail-closed. Lỗi từ Gemini sẽ trả thông báo tạm thời gián đoạn.
