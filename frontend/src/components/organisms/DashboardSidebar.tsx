@@ -17,6 +17,7 @@ export interface DashboardSidebarProps {
   brandTitle?: string;
   brandSubtitle: string;
   navItems: NavItem[];
+  navAction?: Pick<NavItem, 'label' | 'icon'> & { onClick: () => void };
   quickSwitchBanner?: React.ReactNode;
   userCard?: React.ReactNode;
   onLogout?: () => void;
@@ -29,6 +30,7 @@ export function DashboardSidebar({
   brandTitle = 'TOEIC Master',
   brandSubtitle,
   navItems,
+  navAction,
   quickSwitchBanner,
   userCard,
   onLogout,
@@ -134,6 +136,20 @@ export function DashboardSidebar({
           );
           });
         })()}
+        {navAction && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (isMobile) onCloseMobile?.();
+              navAction.onClick();
+            }}
+            className="flex w-full items-center gap-3 rounded-md border border-transparent px-3.5 py-2.5 text-left text-sm font-semibold text-ink-muted transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <navAction.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {navAction.label}
+          </button>
+        )}
       </nav>
 
       {/* Logout Action */}

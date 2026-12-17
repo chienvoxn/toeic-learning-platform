@@ -1,4 +1,6 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Link, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { ChatBubble } from '@/features/chat/ChatBubble';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { MembershipView } from '@/types/membership';
@@ -18,9 +20,30 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 
+const CHAT_OPEN_KEY = 'toeic-learner-chat-open';
+
 export function LearnerLayout() {
   const { user, logout, hasRole } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const legacyChat = Boolean(useMatch('/learner/chat'));
+  const canOpenChat = Boolean(user) && hasRole('LEARNER');
+  const [chatOpen, setChatOpen] = useState(() => sessionStorage.getItem(CHAT_OPEN_KEY) === 'true');
+  const [conversationId, setConversationId] = useState<string | null>(null);
+
+  const changeChatOpen = useCallback((open: boolean) => {
+    setChatOpen(open);
+    sessionStorage.setItem(CHAT_OPEN_KEY, String(open));
+  }, []);
+
+  useEffect(() => {
+    if (!legacyChat) return;
+    if (canOpenChat) {
+      setConversationId(new URLSearchParams(location.search).get('c'));
+      changeChatOpen(true);
+    }
+    navigate('/learner/dashboard', { replace: true });
+  }, [legacyChat, canOpenChat, location.search, changeChatOpen, navigate]);
 
   // Fetch live membership plan for quick badge in sidebar user card
   const { data: membership } = useQuery<MembershipView>({
@@ -35,7 +58,6 @@ export function LearnerLayout() {
     { label: 'Luyện nghe', path: '/learner/listening', icon: Headphones },
     { label: 'Kho đề thi TOEIC', path: '/learner/quizzes', icon: BookOpen },
     { label: 'Lịch sử luyện đề', path: '/learner/history', icon: History },
-    { label: 'Trợ lý TOEIC', path: '/learner/chat', icon: Bot },
     { label: 'Gói hội viên', path: '/learner/membership', icon: Award },
     { label: 'Tài khoản cá nhân', path: '/learner/profile', icon: User },
   ];
@@ -46,7 +68,6 @@ export function LearnerLayout() {
     if (location.pathname.startsWith('/learner/results')) return 'Kết quả bài thi & lời giải';
     if (location.pathname === '/learner/quizzes') return 'Kho đề thi TOEIC';
     if (location.pathname === '/learner/history') return 'Lịch sử luyện đề';
-    if (location.pathname.startsWith('/learner/chat')) return 'Trợ lý TOEIC';
     if (location.pathname === '/learner/membership') return 'Quản lý gói hội viên';
     if (location.pathname === '/learner/profile') return 'Tài khoản cá nhân';
     return 'Tổng quan học tập';
@@ -114,9 +135,24 @@ export function LearnerLayout() {
       headerTitle={getPageTitle()}
       headerBadge={membership ? (membership.planCode === 'PRO' ? 'Gói PRO' : 'Gói FREE') : undefined}
       navItems={navItems}
+      navAction={canOpenChat ? { label: 'Trợ lý TOEIC', icon: Bot, onClick: () => changeChatOpen(true) } : undefined}
+      mainClassName={canOpenChat ? 'pb-24 sm:pb-24 lg:pb-24' : undefined}
       quickSwitchBanner={quickSwitchBanner}
       userCard={userCard}
       onLogout={logout}
-    />
+    >
+      <Suspense fallback={<p role="status">Đang tải…</p>}>
+        <Outlet />
+      </Suspense>
+      {canOpenChat && (
+        <ChatBubble
+          key={user?.userId}
+          open={chatOpen}
+          activeConversationId={conversationId}
+          onSelectConversation={setConversationId}
+          onOpenChange={changeChatOpen}
+        />
+      )}
+    </DashboardLayout>
   );
 }
