@@ -109,17 +109,21 @@ public class JpaDeckStore implements DeckStore {
             jpql.append(" AND d.status = :status");
         }
         if (query != null && !query.isBlank()) {
-            jpql.append(" AND (LOWER(d.title) LIKE :q OR LOWER(d.slug) LIKE :q)");
+            jpql.append(" AND (LOWER(d.title) LIKE :q ESCAPE '\\' OR LOWER(d.slug) LIKE :q ESCAPE '\\')");
         }
         jpql.append(" ORDER BY d.updatedAt DESC, d.deckId ASC");
+        long offset = (long) page * size;
+        if (offset > Integer.MAX_VALUE) {
+            return List.of();
+        }
         var typed = entityManager.createQuery(jpql.toString(), Deck.class);
         if (status != null) {
             typed.setParameter("status", status);
         }
         if (query != null && !query.isBlank()) {
-            typed.setParameter("q", "%" + query.strip().toLowerCase(Locale.ROOT) + "%");
+            typed.setParameter("q", "%" + escapeLike(query.strip().toLowerCase(Locale.ROOT)) + "%");
         }
-        typed.setFirstResult(page * size);
+        typed.setFirstResult((int) offset);
         typed.setMaxResults(size);
         return typed.getResultList();
     }
@@ -132,16 +136,20 @@ public class JpaDeckStore implements DeckStore {
             jpql.append(" AND d.status = :status");
         }
         if (query != null && !query.isBlank()) {
-            jpql.append(" AND (LOWER(d.title) LIKE :q OR LOWER(d.slug) LIKE :q)");
+            jpql.append(" AND (LOWER(d.title) LIKE :q ESCAPE '\\' OR LOWER(d.slug) LIKE :q ESCAPE '\\')");
         }
         var typed = entityManager.createQuery(jpql.toString(), Long.class);
         if (status != null) {
             typed.setParameter("status", status);
         }
         if (query != null && !query.isBlank()) {
-            typed.setParameter("q", "%" + query.strip().toLowerCase(Locale.ROOT) + "%");
+            typed.setParameter("q", "%" + escapeLike(query.strip().toLowerCase(Locale.ROOT)) + "%");
         }
         return typed.getSingleResult();
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private static String adminScopePredicate(String scope) {
