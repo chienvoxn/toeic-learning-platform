@@ -556,7 +556,7 @@
               "docKey": "p2-g11-audio",
               "kind": "audio",
               "body": null,
-              "transcript": "W1: We still need your signature, don't we?\nM1: (A) The sign is by the register.\nM1: (B) I took the forms upstairs.\nM1: (C) Yes, let me sign now.",
+              "transcript": "W1: We still need your signature, don't we?\nM1: (A) The sign is by the register.\nM1: (B) The delivery truck leaves at noon.\nM1: (C) Yes, let me sign now.",
               "voices": [
                 "W",
                 "M"
@@ -1281,11 +1281,11 @@
               "prompt": "What will the man move to the main aisle?",
               "choices": {
                 "A": "A display sign",
-                "B": "A spare register",
+                "B": "Additional merchandise",
                 "C": "Empty cases",
-                "D": "Additional merchandise"
+                "D": "A spare register"
               },
-              "correct": "D",
+              "correct": "B",
               "explanation": "Người nam sẽ đưa số sản phẩm còn lại ra lối đi chính."
             }
           ]
@@ -1337,10 +1337,10 @@
               "choices": {
                 "A": "When a courier is assigned",
                 "B": "After both toasters are repaired",
-                "C": "When a new confirmation number is issued",
-                "D": "After the second item is checked in"
+                "C": "After the second item is checked in",
+                "D": "When a new confirmation number is issued"
               },
-              "correct": "D",
+              "correct": "C",
               "explanation": "Email sẽ được gửi sau khi kho ghi nhận máy thứ hai."
             }
           ]

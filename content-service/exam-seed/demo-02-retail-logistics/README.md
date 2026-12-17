@@ -10,12 +10,12 @@ Toàn bộ câu hỏi, lời thoại, tài liệu đọc, lựa chọn và giả
 |---|---:|---:|---:|---:|---:|
 | Part 1 | 6 | 2 | 2 | 1 | 1 |
 | Part 2 | 25 | 9 | 8 | 8 | — |
-| Part 3 | 39 | 10 | 10 | 10 | 9 |
+| Part 3 | 39 | 10 | 11 | 11 | 7 |
 | Part 4 | 30 | 8 | 8 | 7 | 7 |
 | Part 5 | 30 | 8 | 8 | 7 | 7 |
 | Part 6 | 16 | 4 | 4 | 4 | 4 |
 | Part 7 | 54 | 14 | 14 | 13 | 13 |
-| **Tổng** | 200 | 55 | 54 | 50 | 41 |
+| **Tổng** | 200 | 55 | 55 | 51 | 39 |
 
 Manifest gồm 54 lời thoại/độc thoại hoặc mục nghe và 6 mô tả ảnh cho bước sản xuất media. Các tên tệp trong `assetRef` là tham chiếu dự kiến.
 
