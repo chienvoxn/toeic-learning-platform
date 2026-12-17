@@ -77,7 +77,7 @@ class LegacyMediaVerifierDatabaseIT {
     private static SchemaEnv newMigratedSchema() {
         String schema = "quiz_media_it_" + UUID.randomUUID().toString().replace("-", "");
         CREATED_SCHEMAS.add(schema);
-        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).target("13").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(13);
         flyway.validate();
         DriverManagerDataSource ds = new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password);
@@ -203,7 +203,7 @@ class LegacyMediaVerifierDatabaseIT {
         var quizzesBefore = jdbc.queryForList("SELECT * FROM toeic_quizzes ORDER BY quiz_id");
         var questionsBefore = jdbc.queryForList("SELECT * FROM toeic_questions ORDER BY question_id");
 
-        Flyway v13 = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
+        Flyway v13 = Flyway.configure().dataSource(url, user, password).schemas(schema).target("13").load();
         assertThat(v13.migrate().migrationsExecuted).isEqualTo(1);
         v13.validate();
 
