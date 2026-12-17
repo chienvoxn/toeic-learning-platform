@@ -24,7 +24,7 @@ Gặp chỗ spec không nói rõ thì **dừng và hỏi Owner**, không tự đ
 | Stack | Python 3.14, uv, FastAPI, langchain-core + langchain-google-genai (không dùng LangGraph), SQLAlchemy async, Alembic, pgvector |
 | Tìm kiếm | Hybrid: dense (pgvector) + BM25 trong bộ nhớ, gộp RRF, top 4, chưa rerank (spec 7.3) |
 | D-M1 | **Owner đã chốt (17/12/2026):** Gemini cho cả chat và embedding. Tên model đặt trong biến môi trường; agent đề xuất sau T1b, Owner chốt. **Owner sẽ thêm `GEMINI_API_KEY` sau**, nên mọi task trừ T1b phải làm được khi chưa có key (xem mục 5) |
-| D-M2 | **Owner đã chốt (17/12/2026):** kho mẹo thuộc chatbot (`chatbot-service/knowledge/tips/`) |
+| D-M2 | **Owner đã chốt (17/12/2026):** kho kiến thức thuộc chatbot (`chatbot-service/knowledge/`) |
 | D-M3 | **Owner đã chốt (17/12/2026):** mọi tài khoản đăng nhập (LEARNER, TEACHER, ADMIN) đều dùng được chatbot; **không giới hạn lượt chat** (không quota ngày, không phân biệt FREE/PRO, không gọi membership-service). Vẫn giữ rate limit ngắn hạn chống lạm dụng theo spec 9.2 |
 | D-M4 | **Owner đã chốt (17/12/2026):** xóa mềm ngay khi người dùng xóa; xóa hẳn sau 30 ngày bằng job nền **trong MVP** (spec 9.5) |
 | D-M5 | **Owner đã chốt (17/12/2026):** tra từ chỉ dành cho học viên (LEARNER), giữ nguyên quyền của vocabulary-service. TEACHER/ADMIN nhận cảnh báo `LEARNER_ONLY` |
@@ -156,7 +156,7 @@ Mỗi task phải ghi rõ: agent phụ trách, baseline SHA, file thay đổi, q
 ## 6. Định nghĩa "chạy được và đã tích hợp" (Definition of Done)
 
 1. Từ một repo sạch, có `.env` đầy đủ: `docker compose up -d --build` thì toàn bộ 16 container healthy; `alembic upgrade head` tự chạy khi chatbot khởi động.
-2. Chạy `uv run python scripts/ingest_knowledge.py` (trong container chatbot) để nạp kho mẹo đã duyệt.
+2. Chạy `uv run python scripts/ingest_knowledge.py` (trong container chatbot) để nạp mẹo thi, ngữ pháp và từ vựng từ ba thư mục trong `knowledge/`.
 3. Mở frontend, đăng nhập bằng tài khoản learner demo, vào **/learner/chat**, rồi kiểm:
    - chào hỏi;
    - hỏi "bạn làm được gì";

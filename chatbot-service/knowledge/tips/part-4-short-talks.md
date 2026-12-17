@@ -1,13 +1,12 @@
 ---
 doc_id: part4-short-talks-tips
-version: 1
+version: 2
 part: 4
 language: vi
 title: Mẹo Part 4 — Bài nói ngắn (Short Talks)
 source: "Nhóm phát triển TOEIC app"
 license: "internal"
 status: PUBLISHED
-reviewed_by: "Owner"
 ---
 
 ## Nhận diện thể loại bài độc thoại ngay từ câu đầu
@@ -28,3 +27,9 @@ Khác với Part 3 có hai người đổi lượt giúp bạn dễ bắt nhịp
 
 ### Kỷ luật không nuối tiếc câu đã qua
 Khi băng đọc sang phần `Questions X through Y refer to the following...`, bạn phải dứt khoát tô xong 3 câu trước và chuyển mắt sang đọc trước 3 câu hỏi của bài mới. Bám lại suy nghĩ một câu khó sẽ làm mất luôn nhịp preview của cả bài kế tiếp.
+
+## Nhận dạng bài nói và mục đích
+Từ mở đầu như *This is a reminder* thường báo một lời nhắc, còn *Thanks for calling* gợi ý tin nhắn điện thoại. Với câu hỏi mục đích, chọn phương án giải thích toàn bộ bài nói thay vì một chi tiết phụ.
+
+## Chi tiết thay đổi và kết hợp lịch biểu
+Khi nghe *instead*, *has been moved to* hoặc *starting next week*, ghi nhận thông tin cuối cùng được xác nhận. Nếu có bảng giờ, ghép tên điểm đến và loại dịch vụ trước khi ghép số. Sau câu thứ ba, chuyển mắt sang nhóm tiếp theo để kịp đọc các từ hỏi.

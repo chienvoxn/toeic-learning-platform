@@ -1,13 +1,12 @@
 ---
 doc_id: part1-photographs-tips
-version: 1
+version: 2
 part: 1
 language: vi
 title: Mẹo Part 1 — Mô tả tranh (Photographs)
 source: "Nhóm phát triển TOEIC app"
 license: "internal"
 status: PUBLISHED
-reviewed_by: "Owner"
 ---
 
 ## Chiến thuật quan sát tranh trước khi nghe
@@ -31,3 +30,9 @@ Với tranh có từ hai người trở lên, đề thi thường hỏi hai hư�
 ### Phân biệt trạng thái wearing và hành động putting on
 - **`wearing` / `carrying`**: mô tả trạng thái đã mặc sẵn trên người (đã đội mũ, đã đeo kính).
 - **`putting on` / `trying on` / `taking off`**: mô tả hành động đang diễn ra (tay đang đưa kính lên đeo hoặc đang cởi áo khoác). Rất nhiều câu bẫy dùng `putting on a jacket` cho bức tranh nhân vật đã mặc sẵn áo khoác và đang gõ máy tính.
+
+## Câu mô tả vật và bố cục
+Trước khi nghe, xác định vật nổi bật và quan hệ vị trí thật sự nhìn thấy được. *Several trays are stacked beside the sink* đòi hỏi cả việc xếp chồng lẫn vị trí cạnh bồn. Thấy khay thôi chưa đủ. Nếu ảnh không có người, nghe kỹ *has been moved* (kết quả) và *is being moved* (hành động đang diễn ra).
+
+## Câu mô tả người và quản lý nhịp nghe
+Quan sát tay, hướng nhìn và vật đang được dùng. *A man is reaching for a binder* khác với *A man is holding a binder*. Dùng khoảng nghỉ để chọn và chuyển chú ý sang ảnh kế tiếp. Với đáp án còn phân vân, ưu tiên phương án có mọi chi tiết kiểm chứng được từ ảnh.
