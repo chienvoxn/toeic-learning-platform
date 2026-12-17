@@ -18,6 +18,7 @@ import {
   FlashcardDetailView,
   PublishDeckRequest,
   VOCABULARY_CATEGORIES,
+  VOCABULARY_CATEGORY_LABELS,
   VOCABULARY_CEFR_LEVELS,
   VOCABULARY_FIELD_LIMITS,
 } from '@/types/vocabulary';
@@ -575,7 +576,7 @@ export function TeacherVocabularyDetailPage() {
                 >
                   {VOCABULARY_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {VOCABULARY_CATEGORY_LABELS[cat]}
                     </option>
                   ))}
                 </select>
