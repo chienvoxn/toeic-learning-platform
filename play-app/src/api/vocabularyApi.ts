@@ -1,7 +1,12 @@
 import { apiRequest } from './client';
 import {
+  CardInputRequest,
+  CopyDeckRequest,
   DeckDetailView,
+  DeckMetadataRequest,
+  DeckStatus,
   DeckSummaryView,
+  FlashcardDetailView,
   LookupCardView,
   SaveCardRequest,
   SavedCardView,
@@ -15,9 +20,18 @@ export function fetchDecks(category?: string): Promise<DeckSummaryView[]> {
   return apiRequest<DeckSummaryView[]>(`/ms/v1/vocabulary/decks${query}`);
 }
 
-export function fetchDeckDetail(deckId: string): Promise<DeckDetailView> {
+export function fetchMyDecks(status?: DeckStatus): Promise<DeckSummaryView[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiRequest<DeckSummaryView[]>(`/ms/v1/vocabulary/decks/mine${query}`);
+}
+
+export function fetchDeckDetail(
+  deckId: string,
+  includeDeleted = false
+): Promise<DeckDetailView> {
+  const query = includeDeleted ? '?includeDeleted=true' : '';
   return apiRequest<DeckDetailView>(
-    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}`
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}${query}`
   );
 }
 
@@ -58,4 +72,115 @@ export function saveVocabularyCard(
     method: 'POST',
     body: JSON.stringify(request),
   });
+}
+
+export function createDeck(
+  payload: DeckMetadataRequest
+): Promise<DeckDetailView> {
+  return apiRequest<DeckDetailView>('/ms/v1/vocabulary/decks', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDeck(
+  deckId: string,
+  version: number,
+  payload: Partial<DeckMetadataRequest>
+): Promise<DeckDetailView> {
+  return apiRequest<DeckDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'If-Match': String(version) },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function transitionDeck(
+  deckId: string,
+  version: number,
+  action: 'archive' | 'unarchive' | 'restore'
+): Promise<DeckDetailView> {
+  return apiRequest<DeckDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/${action}`,
+    {
+      method: 'POST',
+      headers: { 'If-Match': String(version) },
+    }
+  );
+}
+
+export function deleteDeck(deckId: string, version: number): Promise<void> {
+  return apiRequest<void>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'If-Match': String(version) },
+    }
+  );
+}
+
+export function copyDeck(
+  deckId: string,
+  payload?: CopyDeckRequest
+): Promise<DeckDetailView> {
+  return apiRequest<DeckDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/copy`,
+    {
+      method: 'POST',
+      body: payload ? JSON.stringify(payload) : undefined,
+    }
+  );
+}
+
+export function createCard(
+  deckId: string,
+  payload: CardInputRequest
+): Promise<FlashcardDetailView> {
+  return apiRequest<FlashcardDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/cards`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function updateCard(
+  deckId: string,
+  cardId: string,
+  contentVersion: number,
+  payload: CardInputRequest
+): Promise<FlashcardDetailView> {
+  return apiRequest<FlashcardDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'If-Match': String(contentVersion) },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteCard(deckId: string, cardId: string): Promise<void> {
+  return apiRequest<void>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: 'DELETE',
+    }
+  );
+}
+
+export function restoreCard(
+  deckId: string,
+  cardId: string
+): Promise<FlashcardDetailView> {
+  return apiRequest<FlashcardDetailView>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(cardId)}/restore`,
+    {
+      method: 'POST',
+    }
+  );
 }
