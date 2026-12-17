@@ -159,11 +159,11 @@ class VocabularyOutboxIT {
                 new SubmitReviewRequest(UUID.randomUUID(), UUID.randomUUID(), ReviewRating.GOOD, 0L)))
                 .isInstanceOf(CardNotFoundException.class);
         UUID deck = jdbc.queryForObject("SELECT deck_id FROM flashcards WHERE card_id = ?", UUID.class, CARD);
-        jdbc.update("UPDATE decks SET published = false WHERE deck_id = ?", deck);
+        jdbc.update("UPDATE decks SET published = false, visibility = 'PRIVATE' WHERE deck_id = ?", deck);
         try {
-            assertThatThrownBy(() -> service.submitReview(LEARNER, request(1))).isInstanceOf(DeckNotFoundException.class);
+            assertThatThrownBy(() -> service.submitReview(LEARNER, request(1))).isInstanceOf(DeckOperationException.class);
         } finally {
-            jdbc.update("UPDATE decks SET published = true WHERE deck_id = ?", deck);
+            jdbc.update("UPDATE decks SET published = true, visibility = 'PUBLIC' WHERE deck_id = ?", deck);
         }
         assertThat(count("outbox_events")).isEqualTo(1);
         org.mockito.Mockito.verify(outboxTarget()).append(any(), any());

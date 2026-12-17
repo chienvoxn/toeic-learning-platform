@@ -18,6 +18,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(DeckOperationException.class)
+    public ResponseEntity<VocabularyViews.ErrorResponse> handleDeckOperation(DeckOperationException ex) {
+        return ResponseEntity.status(ex.status())
+                .body(new VocabularyViews.ErrorResponse(ex.code(), ex.getMessage(), ex.details()));
+    }
+
     @ExceptionHandler(DeckNotFoundException.class)
     public ResponseEntity<VocabularyViews.ErrorResponse> handleDeckNotFound(DeckNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

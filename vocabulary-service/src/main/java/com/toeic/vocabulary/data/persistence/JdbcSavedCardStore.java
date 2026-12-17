@@ -1,5 +1,7 @@
 package com.toeic.vocabulary.data.persistence;
 
+import static com.toeic.vocabulary.data.persistence.PublicLibraryQueries.PUBLIC_CARD;
+
 import com.toeic.vocabulary.core.SavedCardStore;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -39,7 +41,8 @@ public class JdbcSavedCardStore implements SavedCardStore {
     public boolean lockPublishedSource(UUID cardId) {
         return !jdbc.query("""
                 SELECT f.card_id FROM flashcards f JOIN decks d ON d.deck_id = f.deck_id
-                WHERE f.card_id = ? AND d.published
+                WHERE f.card_id = ? AND """ + " " + PUBLIC_CARD + """
+
                 FOR SHARE OF d, f
                 """, (rs, row) -> rs.getObject("card_id", UUID.class), cardId).isEmpty();
     }

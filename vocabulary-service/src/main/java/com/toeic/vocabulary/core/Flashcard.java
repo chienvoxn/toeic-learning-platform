@@ -8,6 +8,8 @@ import java.util.UUID;
 @Table(name = "flashcards")
 public class Flashcard {
 
+    private Instant deletedAt;
+
     @Id
     @Column(name = "card_id", nullable = false)
     private UUID cardId;

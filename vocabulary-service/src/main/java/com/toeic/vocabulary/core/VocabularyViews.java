@@ -18,6 +18,14 @@ public final class VocabularyViews {
 
     public record SaveCardResult(SavedCardView card, boolean created) {}
 
+    public enum DeckScope { ALL, PUBLIC, MINE }
+
+    public record DeckMetadata(String title, String description, String category, String cefrLevel,
+                               String license, String authorAttribution, String sourceNote, Boolean system) {}
+
+    public record PublishDeckRequest(String license, String authorAttribution, String sourceNote,
+                                     Boolean rightsConfirmed) {}
+
     public record DeckSummaryView(
             UUID deckId,
             String slug,
@@ -33,7 +41,16 @@ public final class VocabularyViews {
             int reviewCards,
             int longTermCards,
             int displayOrder,
-            boolean isSystemGenerated
+            boolean isSystemGenerated,
+            String ownerType,
+            boolean isMine,
+            DeckVisibility visibility,
+            DeckStatus status,
+            long version,
+            String license,
+            String authorAttribution,
+            UUID copiedFromDeckId,
+            String removedReasonCode
     ) {}
 
     public record DeckDetailView(

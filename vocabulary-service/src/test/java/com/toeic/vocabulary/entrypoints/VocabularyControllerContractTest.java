@@ -84,9 +84,10 @@ class VocabularyControllerContractTest {
         when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
         VocabularyViews.DeckSummaryView summary = new VocabularyViews.DeckSummaryView(
                 UUID.randomUUID(), "business-contracts", "Business & Contracts", "Desc",
-                "BUSINESS", "B1-B2", 20, 15, 3, 3, 2, 3, 1, 1, false
+                "BUSINESS", "B1-B2", 20, 15, 3, 3, 2, 3, 1, 1, false,
+                "SYSTEM", false, DeckVisibility.PUBLIC, DeckStatus.ACTIVE, 0, null, null, null, null
         );
-        when(service.getDeckSummaries(true, learnerId, null)).thenReturn(List.of(summary));
+        when(service.listDecks(actor, null, VocabularyViews.DeckScope.ALL, 0, 100)).thenReturn(List.of(summary));
 
         mockMvc.perform(get("/ms/v1/vocabulary/decks")
                         .header("Authorization", "Bearer valid-token"))
@@ -101,7 +102,7 @@ class VocabularyControllerContractTest {
     void getDeckDetailNotFound() throws Exception {
         UUID deckId = UUID.randomUUID();
         when(identityClient.requireStudyActor("Bearer valid-token")).thenReturn(actor);
-        when(service.getDeckDetail(true, learnerId, deckId))
+        when(service.getDeckDetail(actor, deckId))
                 .thenThrow(new DeckNotFoundException("Deck not found: " + deckId));
 
         mockMvc.perform(get("/ms/v1/vocabulary/decks/" + deckId)

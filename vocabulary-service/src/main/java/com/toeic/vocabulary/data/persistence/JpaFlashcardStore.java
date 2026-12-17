@@ -18,7 +18,7 @@ public class JpaFlashcardStore implements FlashcardStore {
 
     @Override
     public List<Flashcard> findByDeckIdOrderByPosition(UUID deckId) {
-        return flashcardRepo.findByDeckIdOrderByPositionAsc(deckId);
+        return flashcardRepo.findByDeckIdAndDeletedAtIsNullOrderByPositionAsc(deckId);
     }
 
     @Override
@@ -43,7 +43,7 @@ public class JpaFlashcardStore implements FlashcardStore {
 
     @Override
     public int countByDeckId(UUID deckId) {
-        return flashcardRepo.countByDeckId(deckId);
+        return flashcardRepo.countByDeckIdAndDeletedAtIsNull(deckId);
     }
 
     @Override

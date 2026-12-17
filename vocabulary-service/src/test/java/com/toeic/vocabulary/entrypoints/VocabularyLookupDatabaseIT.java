@@ -137,8 +137,8 @@ class VocabularyLookupDatabaseIT {
 
     private UUID addDeck(boolean published, int order) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO decks (deck_id, slug, title, description, category, cefr_level, published, display_order) VALUES (?, ?, ?, 'Test deck', ?, 'B1', ?, ?)",
-                id, id.toString(), "Lookup test", "OFFICE", published, order);
+        jdbc.update("INSERT INTO decks (deck_id, slug, title, description, category, cefr_level, published, visibility, display_order) VALUES (?, ?, ?, 'Test deck', ?, 'B1', ?, ?, ?)",
+                id, id.toString(), "Lookup test", "OFFICE", published, published ? "PUBLIC" : "PRIVATE", order);
         return id;
     }
 

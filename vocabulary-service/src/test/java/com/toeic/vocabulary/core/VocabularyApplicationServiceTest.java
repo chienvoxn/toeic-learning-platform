@@ -53,8 +53,7 @@ class VocabularyApplicationServiceTest {
                 "đàm phán", "We negotiate.", "Chúng tôi đàm phán.", "Tip", now);
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
-        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(true)));
 
         LearnerCardProgress stub = LearnerCardProgress.createInitialStub(UUID.randomUUID(), learnerId, cardId, now);
         when(progressStore.lockByLearnerAndCard(learnerId, cardId)).thenReturn(Optional.of(stub));
@@ -97,8 +96,7 @@ class VocabularyApplicationServiceTest {
                 "đàm phán", "", "", "", now);
         LearnerCardProgress stub = LearnerCardProgress.createInitialStub(UUID.randomUUID(), learnerId, cardId, now);
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(card));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
-        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(true)));
         when(progressStore.lockByLearnerAndCard(learnerId, cardId)).thenAnswer(invocation -> {
             currentTime.set(afterLock);
             return Optional.of(stub);
@@ -198,8 +196,7 @@ class VocabularyApplicationServiceTest {
                 "đàm phán", "We negotiate.", "Chúng tôi đàm phán.", "Tip", now);
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
-        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(true)));
 
         // DB progress currently has version = 2
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -223,8 +220,7 @@ class VocabularyApplicationServiceTest {
                 "đàm phán", "We negotiate.", "Chúng tôi đàm phán.", "Tip", now);
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
-        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(true)));
 
         // DB progress has dueAt = now + 1 hour, version = 1
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -247,8 +243,7 @@ class VocabularyApplicationServiceTest {
                 "đàm phán", "We negotiate.", "Chúng tôi đàm phán.", "Tip", now);
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
-        when(savedCardStore.lockPublishedSource(cardId)).thenReturn(true);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(true)));
 
         // DB progress has dueAt == exact now
         LearnerCardProgress existingProgress = new LearnerCardProgress(
@@ -281,27 +276,26 @@ class VocabularyApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Unpublished deck throws DeckNotFoundException")
+    @DisplayName("Unpublished deck throws DECK_UNAVAILABLE")
     void submitReviewUnpublishedDeck() {
         Flashcard flashcard = new Flashcard(cardId, deckId, 1, "negotiate", "/nɪˈɡoʊ.ʃi.eɪt/", "v.",
                 "đàm phán", "We negotiate.", "Chúng tôi đàm phán.", "Tip", now);
         when(reviewLogStore.findByLearnerIdAndRequestId(learnerId, requestId)).thenReturn(Optional.empty());
         when(flashcardStore.findById(cardId)).thenReturn(Optional.of(flashcard));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(false);
+        when(deckStore.lockForStudy(learnerId, cardId)).thenReturn(Optional.of(studyDeck(false)));
 
         VocabularyViews.SubmitReviewRequest request = new VocabularyViews.SubmitReviewRequest(
                 requestId, cardId, ReviewRating.GOOD, 0L
         );
 
-        assertThrows(DeckNotFoundException.class, () -> service.submitReview(learnerId, request));
+        assertThrows(DeckOperationException.class, () -> service.submitReview(learnerId, request));
     }
 
     @Test
     @DisplayName("Study queue prioritizes due cards before new cards and caps at limit")
     void getStudyQueuePrioritization() {
         Deck deck = new Deck(deckId, "business-contracts", "Business & Contracts", "Desc", "BUSINESS", "B1", true, 1, now);
-        when(deckStore.findPublishedDeckById(deckId)).thenReturn(Optional.of(deck));
-        when(deckStore.isPublishedDeck(deckId)).thenReturn(true);
+        when(deckStore.findById(deckId)).thenReturn(Optional.of(deck));
         when(progressStore.countDueCards(learnerId, deckId, now)).thenReturn(1);
         when(progressStore.countNewCards(learnerId, deckId)).thenReturn(1);
 
@@ -341,10 +335,14 @@ class VocabularyApplicationServiceTest {
         Deck deck1 = new Deck(deckId, "business-contracts", "Business & Contracts", "Desc", "BUSINESS", "B1", true, 1, now);
         when(deckStore.findPublishedDecks(null)).thenReturn(List.of(deck1));
         when(flashcardStore.countTotalPublished()).thenReturn(20);
-        when(flashcardStore.countByDeckId(deckId)).thenReturn(20);
 
         Flashcard card1 = new Flashcard(cardId, deckId, 1, "word1", "ipa", "n.", "m1", "e1", "v1", "t1", now);
-        when(flashcardStore.findByDeckIdOrderByPosition(deckId)).thenReturn(List.of(card1));
+        List<Flashcard> cards = new java.util.ArrayList<>(List.of(card1));
+        for (int position = 2; position <= 20; position++) {
+            cards.add(new Flashcard(UUID.randomUUID(), deckId, position, "word", "ipa", "n.",
+                    "meaning", "example", "translation", null, now));
+        }
+        when(flashcardStore.findByDeckIdOrderByPosition(deckId)).thenReturn(cards);
 
         LearnerCardProgress p1 = new LearnerCardProgress(
                 UUID.randomUUID(), learnerId, cardId, CardLearningState.REVIEW,
@@ -372,4 +370,10 @@ class VocabularyApplicationServiceTest {
         // Invariant check
         assertEquals(progressView.totalCards(), progressView.newCards() + progressView.learningCards() + progressView.reviewCards());
     }
+
+    private Deck studyDeck(boolean publiclyVisible) {
+        return new Deck(deckId, "study-deck", "Study deck", "", "OFFICE", "B1",
+                publiclyVisible, 1, Instant.EPOCH);
+    }
+
 }

@@ -1,5 +1,6 @@
 package com.toeic.vocabulary.adapters.security;
 
+import com.toeic.vocabulary.core.DeckAccessPolicy;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -27,7 +28,8 @@ public class TokenService {
         this.json = json;
     }
 
-    public record Actor(UUID userId, Set<String> roles, Set<String> permissions) {
+    public record Actor(UUID userId, Set<String> roles, Set<String> permissions) implements DeckAccessPolicy.Actor {
+        @Override
         public boolean hasRole(String role) {
             return roles.contains(role);
         }
