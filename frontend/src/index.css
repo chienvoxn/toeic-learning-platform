@@ -21,8 +21,8 @@
     --primary-surface: 243 100% 95%;   /* Primary Surface: #E8E7FF */
     --primary-foreground: 0 0% 100%;   /* White on Indigo (#4F46E5 -> 5.9:1) */
 
-    --secondary: 0 0% 100%;            /* Secondary Surface: #FFFFFF */
-    --secondary-foreground: 243 75% 59%; /* Indigo Text: #4F46E5 */
+    --secondary: 243 100% 95%;         /* Secondary Surface (Primary Surface): #E8E7FF */
+    --secondary-foreground: 243 75% 59%; /* Indigo Text: #4F46E5 (5.18:1 on #E8E7FF) */
 
     --muted: 220 14% 96%;              /* Subtle Muted Surface: #F1F5F9 */
     --muted-foreground: 215 16% 47%;   /* Text Secondary: #64748B */
