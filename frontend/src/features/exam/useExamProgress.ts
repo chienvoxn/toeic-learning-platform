@@ -11,6 +11,8 @@ type Session = {
   acknowledged: ExamProgress | null;
   pending: Map<number, Promise<void>>;
   conflict: boolean;
+  progressClock: number | null;
+  snapshot: { position: number | undefined; elapsedSeconds: number };
 };
 
 const key = (attemptId: string) => `toeic-exam-progress:${attemptId}`;
@@ -55,16 +57,16 @@ export function useExamProgress(
   restored: ExamProgress | null,
   server: ExamProgress | null,
   gradedAttemptId?: string,
+  structured = false,
 ) {
   const [status, setStatus] = useState<SyncStatus>('idle');
   const active = useRef<Session | null>(null);
   const latest = useRef({ position, restored, server, gradedAttemptId });
   latest.current = { position, restored, server, gradedAttemptId };
-  const lastSnapshot = useRef({ position, elapsedSeconds });
 
-  const save = useCallback(async (session: Session, keepalive: boolean) => {
+  const save = useCallback(async (session: Session, keepalive: boolean): Promise<void | 'waiting'> => {
     if (session.conflict) return;
-    const { position, elapsedSeconds } = lastSnapshot.current;
+    const { position, elapsedSeconds } = session.snapshot;
     if (position == null) return;
     const current = session.current;
     const elapsed = Math.max(current?.elapsedSeconds ?? 0, elapsedSeconds);
@@ -82,6 +84,21 @@ export function useExamProgress(
     const pending = session.pending.get(progress.clientRevision);
     if (pending) return pending;
     if (!keepalive && session.pending.size > 0) return;
+    if (session.progressClock !== null) {
+      if (session.pending.size > 0) {
+        if (keepalive) {
+          await Promise.all(session.pending.values());
+          return save(session, true);
+        }
+        return;
+      }
+      // Anchor at the observed server checkpoint using monotonic time. Round
+      // up for the timer's whole-second phase, within Assessment's 2s tolerance.
+      const available = Math.ceil((performance.now() - session.progressClock) / 1000);
+      if (progress.elapsedSeconds > (session.acknowledged?.elapsedSeconds ?? 0) + available) {
+        return 'waiting';
+      }
+    }
     const request = persistProgress(progress);
     session.pending.set(progress.clientRevision, request);
     return request;
@@ -103,6 +120,7 @@ export function useExamProgress(
           return;
         }
         session.acknowledged = saved;
+        if (session.progressClock !== null) session.progressClock = performance.now();
         const draft = readDraft(attempt);
         if (draft?.progress.clientRevision === saved.clientRevision &&
             draft.progress.currentPosition === saved.currentPosition &&
@@ -114,7 +132,8 @@ export function useExamProgress(
         }
         if (active.current === session) setStatus('idle');
       } catch (error: unknown) {
-        const terminal = error instanceof ApiError && [404, 409, 422].includes(error.status);
+        const terminal = error instanceof ApiError &&
+          ([404, 409].includes(error.status) || (error.status === 422 && session.progressClock === null));
         if (terminal) session.conflict = true;
         if (active.current === session) setStatus(terminal ? 'conflict' : 'offline');
       } finally {
@@ -127,32 +146,28 @@ export function useExamProgress(
     if (active.current) return save(active.current, keepalive);
   }, [save]);
 
-  const flushElapsed = useCallback(async (minimum: number) => {
-    const session = active.current;
-    if (!session) return false;
-    await save(session, true);
-    return active.current === session && !session.conflict &&
-      (session.acknowledged?.elapsedSeconds ?? 0) >= minimum;
-  }, [save]);
-
   useEffect(() => {
     if (attemptId && active.current?.attemptId === attemptId) {
-      lastSnapshot.current = { position, elapsedSeconds };
+      active.current.snapshot = { position, elapsedSeconds };
     }
   }, [attemptId, position, elapsedSeconds]);
 
   useEffect(() => {
     if (!attemptId) return;
     const initial = latest.current;
+    // A restored offline draft already accrued this time before the page loaded.
+    const restoredLead = Math.max(0,
+      (initial.restored?.elapsedSeconds ?? 0) - (initial.server?.elapsedSeconds ?? 0));
     const session: Session = {
       attemptId,
       current: initial.restored,
       acknowledged: initial.server,
       pending: new Map(),
       conflict: false,
+      progressClock: structured ? performance.now() - restoredLead * 1000 : null,
+      snapshot: { position: initial.position, elapsedSeconds: initial.restored?.elapsedSeconds ?? 0 },
     };
     active.current = session;
-    lastSnapshot.current = { position: initial.position, elapsedSeconds: initial.restored?.elapsedSeconds ?? 0 };
     setStatus('idle');
     const sync = () => void save(session, false);
     const leave = () => void save(session, true);
@@ -175,7 +190,7 @@ export function useExamProgress(
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [attemptId, save]);
+  }, [attemptId, save, structured]);
 
   const stop = useCallback(() => {
     const session = active.current;
@@ -184,5 +199,5 @@ export function useExamProgress(
     persistDraft(session.attemptId, null);
   }, []);
 
-  return { flush, flushElapsed, stop, status };
+  return { flush, stop, status };
 }

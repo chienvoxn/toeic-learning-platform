@@ -103,6 +103,51 @@ describe('exam progress', () => {
     expect(localStorage.getItem(`toeic-exam-progress:${attempt.id}`)).toBeNull();
   });
 
+  it('queues structured elapsed until the observed server checkpoint allows it', async () => {
+    vi.useFakeTimers();
+    const draft = { ...saved, elapsedSeconds: 78, clientRevision: 4 };
+    const { result, rerender } = renderHook((elapsed: number) =>
+      useExamProgress(attempt.id, 2, elapsed, saved, saved, undefined, true), { initialProps: 75 }
+    );
+    rerender(78);
+    await act(async () => {
+      expect(await result.current.flush(true)).toBe('waiting');
+    });
+    expect(api).not.toHaveBeenCalled();
+    expect(getResumeProgress(attempt)).toEqual(draft);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await act(async () => result.current.flush(true));
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledWith(endpoint, expect.objectContaining({ body: JSON.stringify(draft) }));
+  });
+
+  it('syncs a structured draft after a minute offline and a reload', async () => {
+    vi.useFakeTimers();
+    api.mockRejectedValueOnce(new TypeError('offline'));
+    const first = renderHook((elapsed: number) =>
+      useExamProgress(attempt.id, 2, elapsed, saved, saved, undefined, true), { initialProps: 75 }
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    first.rerender(135);
+    await act(async () => first.result.current.flush(true));
+    expect(first.result.current.status).toBe('offline');
+    api.mockRejectedValueOnce(new TypeError('offline'));
+    first.unmount();
+    await act(async () => {});
+
+    const restored = getResumeProgress(attempt);
+    const draft = { ...saved, elapsedSeconds: 135, clientRevision: 4 };
+    expect(restored).toEqual(draft);
+    api.mockClear();
+    const reloaded = renderHook(() =>
+      useExamProgress(attempt.id, 2, 135, restored, saved, undefined, true)
+    );
+    await act(async () => reloaded.result.current.flush(true));
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledWith(endpoint, expect.objectContaining({ body: JSON.stringify(draft) }));
+    expect(localStorage.getItem(`toeic-exam-progress:${attempt.id}`)).toBeNull();
+  });
+
   it('shows the expiry state for a direct link and returns to history without writing progress', async () => {
     api.mockImplementation(async () => ({ ...attempt, resumable: false }));
     renderExam();
