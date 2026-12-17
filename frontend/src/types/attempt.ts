@@ -14,7 +14,15 @@ export interface AttemptQuestion {
   groupId?: string | null;
 }
 
+export interface ExamProgress {
+  currentPosition: number;
+  elapsedSeconds: number;
+  clientRevision: number;
+}
+
 export interface AttemptView {
+  progress?: ExamProgress | null;
+  resumable?: boolean;
   id: string;
   quizId: string;
   status: 'IN_PROGRESS' | 'GRADED';

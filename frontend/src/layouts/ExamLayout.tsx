@@ -104,7 +104,7 @@ export function ExamLayout() {
             disabled={guardState.isSubmitting}
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Rời phòng thi</span>
+            <span>Thoát</span>
           </Button>
         </div>
       </header>
@@ -135,8 +135,8 @@ export function ExamLayout() {
         }
         description={
           hasUnsyncedWarning
-            ? 'Một số đáp án bạn vừa chọn đang chờ lưu hoặc chưa đồng bộ thành công với máy chủ. Nếu rời phòng thi lúc này, các đáp án chưa đồng bộ sẽ bị mất.'
-            : 'Lượt làm bài hiện ở trạng thái Đang làm (IN_PROGRESS). Các đáp án đã đồng bộ trên máy chủ được giữ lại để bạn tiếp tục sau.'
+            ? 'Tiến độ được lưu, bạn có thể tiếp tục sau. Các đáp án chưa đồng bộ có thể bị mất khi thoát.'
+            : 'Tiến độ được lưu, bạn có thể tiếp tục sau.'
         }
         confirmText={hasUnsyncedWarning ? 'Vẫn rời phòng thi' : 'Rời phòng thi'}
         cancelText="Ở lại làm bài"

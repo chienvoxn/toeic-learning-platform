@@ -116,6 +116,18 @@ class AttemptController {
         if (!head) response.getWriter().write("{\"code\":\"MEDIA_UNAVAILABLE\"}");
     }
 
+    record Progress(@NotNull Integer currentPosition, @NotNull Integer elapsedSeconds,
+                    @NotNull Long clientRevision) {}
+
+    @PutMapping("/{id}/progress")
+    AttemptView.Progress progress(
+            @RequestHeader(value = "Authorization", required = false) String bearer,
+            @PathVariable UUID id,
+            @Valid @RequestBody Progress input
+    ) {
+        return application.saveProgress(bearer, id, input.currentPosition(), input.elapsedSeconds(), input.clientRevision());
+    }
+
     @PutMapping("/{id}/answers/{questionId}")
     AttemptView answer(
             @RequestHeader(value = "Authorization", required = false) String bearer,
