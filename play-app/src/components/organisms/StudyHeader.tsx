@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar, Badge, HardShadow, ProgressBar, Text } from '@/components/atoms';
+import { Avatar, Badge, LipSurface, ProgressBar, Text } from '@/components/atoms';
 import { StreakCounter, XpChip } from '@/components/molecules';
-import { borderWidths, colors, radii, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 export interface StudyHeaderProps {
   displayName: string;
@@ -30,8 +30,7 @@ export function StudyHeader({
     .join('');
 
   return (
-    <HardShadow offset={3} borderRadius={radii.card}>
-      <View style={styles.container}>
+    <LipSurface style={styles.container}>
       <View style={styles.topRow}>
         <View style={styles.userRow}>
           <Avatar initials={initials || 'HV'} size="md" />
@@ -65,17 +64,12 @@ export function StudyHeader({
           accessibilityLabel={`Tiến độ cấp ${level}: ${xpIntoLevel} trên ${xpForNextLevel} XP`}
         />
       </View>
-      </View>
-    </HardShadow>
+    </LipSurface>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    borderWidth: borderWidths.base,
-    borderColor: colors.inkPrimary,
-    borderRadius: radii.card,
     padding: spacing.lg,
     gap: spacing.md,
   },
