@@ -224,6 +224,12 @@ class VocabularyCardManagementDatabaseIT {
         assertEquals(400, send("POST", "/decks/" + deckA + "/cards", teacherA, null, """
                 {"englishWord":"bad\\u0007word"}
                 """).statusCode());
+        assertEquals(400, send("POST", "/decks/" + deckA + "/cards", teacherA, null, """
+                {"englishWord":"overflow","position":2147483647}
+                """).statusCode());
+        assertEquals(400, send("PATCH", "/decks/" + deckA + "/cards/" + cardA, teacherA, "1", """
+                {"position":1001}
+                """).statusCode());
     }
 
     @Test

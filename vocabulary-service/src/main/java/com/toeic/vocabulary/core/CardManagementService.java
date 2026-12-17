@@ -55,8 +55,8 @@ public class CardManagementService {
             position = cards.maxActivePosition(deckId) + 1;
         } else {
             position = sanitized.position();
-            if (position < 1) {
-                throw bad("VALIDATION_ERROR", "Card position must be >= 1");
+            if (position < 1 || position > MAX_CARDS_PER_DECK) {
+                throw bad("VALIDATION_ERROR", "Card position must be between 1 and " + MAX_CARDS_PER_DECK);
             }
             if (cards.existsActiveAtPosition(deckId, position)) {
                 throw conflict("POSITION_CONFLICT", "Card position already exists: " + position);
@@ -107,8 +107,8 @@ public class CardManagementService {
 
         CardInput sanitized = validateAndSanitize(input, false);
         if (sanitized.position() != null && sanitized.position() != card.getPosition()) {
-            if (sanitized.position() < 1) {
-                throw bad("VALIDATION_ERROR", "Card position must be >= 1");
+            if (sanitized.position() < 1 || sanitized.position() > MAX_CARDS_PER_DECK) {
+                throw bad("VALIDATION_ERROR", "Card position must be between 1 and " + MAX_CARDS_PER_DECK);
             }
             if (cards.existsActiveAtPosition(deckId, sanitized.position())) {
                 throw conflict("POSITION_CONFLICT", "Card position already exists: " + sanitized.position());
