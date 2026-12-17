@@ -1,4 +1,5 @@
 package com.toeic.assessment.adapters.http;
+import com.toeic.assessment.core.ExamSnapshot;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -44,9 +45,26 @@ import tools.jackson.databind.JsonNode;
   }
   if(qs.isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Empty quiz");return new Snapshot(quizId,body.path("quiz").path("premium").asBoolean(),qs);
  }
+ public ExamSnapshot examSnapshot(UUID testId) {
+  var body = request(content + "/ms/v1/contents/quizzes/internal/exam-sets/" + testId + "/snapshot");
+  try {
+   return json.treeToValue(body, ExamSnapshot.class);
+  } catch (RuntimeException failure) {
+   throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid exam snapshot", failure);
+  }
+ }
+
+ public MediaResponse openExamMedia(UUID mediaId, String method, String range, String ifRange) throws IOException {
+  return openMedia("exam-media", mediaId.toString(), method, range, ifRange);
+ }
+
  public MediaResponse openMedia(String fileName, String method, String range, String ifRange) throws IOException {
+  return openMedia("media", fileName, method, range, ifRange);
+ }
+
+ private MediaResponse openMedia(String type, String fileName, String method, String range, String ifRange) throws IOException {
   URI uri = org.springframework.web.util.UriComponentsBuilder.fromUriString(content)
-          .pathSegment("ms", "v1", "contents", "quizzes", "internal", "media", fileName)
+          .pathSegment("ms", "v1", "contents", "quizzes", "internal", type, fileName)
           .build().encode().toUri();
   var connection = (HttpURLConnection) uri.toURL().openConnection();
   try {

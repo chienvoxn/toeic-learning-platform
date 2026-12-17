@@ -7,6 +7,9 @@ import com.toeic.assessment.data.jdbc.DailyAttemptQuota;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -69,17 +72,34 @@ public class AttemptApplicationService {
                             q.passageText,
                             AttemptMediaReference.url(attemptId, q.questionId, "audio", q.audioUrl),
                             AttemptMediaReference.url(attemptId, q.questionId, "image", q.imageUrl),
-                            q.groupId
+                            q.groupId, q.part, q.examPosition
                     );
                 })
                 .toList();
     }
 
     private AttemptView view(Attempt attempt) {
-        var attemptQuestions = projection(
-                attempt.attemptId,
-                attempt.isGraded()
-        );
+        return view(attempt, false);
+    }
+
+    private AttemptView view(Attempt attempt, boolean summary) {
+        if (attempt.testId != null) {
+            int total = attempt.structure.getLast().lastPosition();
+            var attemptQuestions = summary ? null : projection(attempt.attemptId, attempt.isGraded());
+            List<AttemptView.PartResult> breakdown = !summary && attempt.isGraded()
+                    ? attempt.structure.stream().map(section -> partResult(section.part(), attemptQuestions)).toList()
+                    : null;
+            var parts = attempt.parts();
+            return new AttemptView(attempt.attemptId, null, attempt.status.name(), total, attempt.correctCount,
+                    attempt.createdAt, attemptQuestions, summary ? null : attempt.progress(),
+                    attempt.canResume(OffsetDateTime.now(ZoneOffset.UTC), progressExpiryDays),
+                    attempt.testId, attempt.testTitle, attempt.revision, parts.size() == 7 ? "FULL" : "PART",
+                    parts, attempt.durationMinutes, total, summary ? null : attempt.structure,
+                    summary ? null : attempt.finishReason, breakdown,
+                    breakdown == null ? null : score(breakdown, true),
+                    breakdown == null ? null : score(breakdown, false));
+        }
+        var attemptQuestions = projection(attempt.attemptId, attempt.isGraded());
         return new AttemptView(
                 attempt.attemptId,
                 attempt.quizId,
@@ -91,6 +111,29 @@ public class AttemptApplicationService {
                 attempt.progress(),
                 attempt.canResume(OffsetDateTime.now(ZoneOffset.UTC), progressExpiryDays)
         );
+    }
+
+    private static AttemptView.PartResult partResult(int part, List<AttemptView.Question> questions) {
+        var selected = questions.stream().filter(question -> question.part() == part).toList();
+        int correct = (int) selected.stream().filter(question -> Boolean.TRUE.equals(question.correct())).count();
+        int answered = (int) selected.stream().filter(question -> question.selectedChoice() != null).count();
+        return new AttemptView.PartResult(part, selected.size(), correct, answered);
+    }
+
+    private static AttemptView.Score score(List<AttemptView.PartResult> parts, boolean listening) {
+        var selected = parts.stream().filter(part -> (part.part() <= 4) == listening).toList();
+        return new AttemptView.Score(selected.stream().mapToInt(AttemptView.PartResult::total).sum(),
+                selected.stream().mapToInt(AttemptView.PartResult::correct).sum());
+    }
+
+    @Transactional(readOnly = true)
+    public void requireGroupMedia(String bearer, UUID attemptId, UUID groupId, UUID mediaId) {
+        Attempt attempt = own(identity.requireUser(bearer), attemptId);
+        if (attempt.structure == null || attempt.structure.stream().flatMap(section -> section.groups().stream())
+                .filter(group -> group.id().equals(groupId)).flatMap(group -> group.documents().stream())
+                .noneMatch(document -> mediaId.equals(document.mediaId()))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 
     private Attempt own(UUID userId, UUID attemptId) {
@@ -167,11 +210,107 @@ public class AttemptApplicationService {
         return view(attempt);
     }
 
+    public record StartResult(AttemptView attempt, boolean created) {}
+
+    @Transactional
+    public StartResult startExam(String bearer, UUID testId, List<Integer> parts, Integer duration, UUID key) {
+        if (testId == null || key == null || parts == null || parts.isEmpty() || parts.size() > 7
+                || parts.stream().anyMatch(part -> part == null || part < 1 || part > 7)
+                || new HashSet<>(parts).size() != parts.size()
+                || duration == null || duration < 5 || duration > 120 || duration % 5 != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid structured attempt request");
+        }
+
+        var actor = identity.actor(bearer);
+        if (!actor.can("assessment:submit")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        var selectedParts = parts.stream().sorted().toList();
+        UUID userId = actor.userId();
+        attempts.lockStart(userId, key);
+        var existing = attempts.findByUserIdAndIdempotencyKey(userId, key);
+        if (existing.isPresent()) {
+            Attempt attempt = existing.get();
+            if (!testId.equals(attempt.testId) || !duration.equals(attempt.durationMinutes)
+                    || !selectedParts.equals(attempt.parts())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key already used");
+            }
+            return new StartResult(view(attempt), false);
+        }
+
+        var snapshot = quizzes.examSnapshot(testId);
+        if (!testId.equals(snapshot.testId()) || snapshot.sections() == null
+                || snapshot.title() == null || snapshot.revisionId() == null || snapshot.revision() < 1
+                || !("PRO".equals(snapshot.requiredPlan()) || "FREE".equals(snapshot.requiredPlan()))) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid exam snapshot");
+        }
+
+        var entitlement = quizzes.entitlement(userId);
+        if ("PRO".equals(snapshot.requiredPlan()) && !"PRO".equals(entitlement.plan())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Premium membership required");
+        }
+        dailyQuota.reserve(userId, entitlement.dailyLimit());
+
+        var sections = new ArrayList<AttemptView.Section>();
+        var selected = snapshot.sections().stream().filter(section -> selectedParts.contains(section.part()))
+                .sorted(Comparator.comparingInt(ExamSnapshot.Section::part)).toList();
+        if (!selected.stream().map(ExamSnapshot.Section::part).toList().equals(selectedParts)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Missing exam section");
+        }
+
+        int position = 1;
+        for (var section : selected) {
+            int first = position;
+            var groups = new ArrayList<AttemptView.Group>();
+            for (var group : orderedGroups(section)) {
+                var ids = orderedQuestions(group).stream().map(ExamSnapshot.Question::id).toList();
+                var documents = group.documents().stream().sorted(Comparator.comparingInt(ExamSnapshot.Document::position))
+                        .map(document -> new AttemptView.Document(document.id(), document.position(),
+                                document.kind(), document.body(), document.altText(),
+                                document.media() == null ? null : document.media().mediaId(),
+                                document.media() == null ? null : document.media().contentType())).toList();
+                groups.add(new AttemptView.Group(group.id(), group.position(), group.kind(), documents, ids));
+                position += ids.size();
+            }
+            if (position == first) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Empty exam section");
+            }
+            sections.add(new AttemptView.Section(section.part(), first, position - 1, groups));
+        }
+
+        Attempt attempt = attempts.save(Attempt.structured(userId, snapshot, duration, key, sections));
+        position = 1;
+        for (var section : selected) {
+            for (var group : orderedGroups(section)) {
+                for (var question : orderedQuestions(group)) {
+                    var choices = question.choices();
+                    var saved = new AttemptQuestion(attempt.attemptId, question.id(), position++, question.prompt(),
+                            choices.get("A"), choices.get("B"), choices.get("C"),
+                            section.part() == 2 ? null : choices.get("D"), question.correct(), question.explanation(),
+                            null, null, null, group.id());
+                    saved.part = section.part();
+                    saved.examPosition = question.examPosition();
+                    questions.save(saved);
+                }
+            }
+        }
+        return new StartResult(view(attempt), true);
+    }
+
+    private static List<ExamSnapshot.Group> orderedGroups(ExamSnapshot.Section section) {
+        return section.groups().stream().sorted(Comparator.comparingInt(ExamSnapshot.Group::position)).toList();
+    }
+
+    private static List<ExamSnapshot.Question> orderedQuestions(ExamSnapshot.Group group) {
+        return group.questions().stream().sorted(Comparator.comparingInt(ExamSnapshot.Question::examPosition)).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<AttemptView> mine(String bearer) {
         return attempts.findByUserIdOrderByCreatedAtDesc(identity.requireUser(bearer))
                 .stream()
-                .map(this::view)
+                .map(attempt -> view(attempt, true))
                 .toList();
     }
 
@@ -190,7 +329,9 @@ public class AttemptApplicationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Attempt cannot be resumed");
         }
 
-        if (position < 1 || elapsed < 0 || elapsed > MAX_PROGRESS_SECONDS
+        int maxElapsed = attempt.durationMinutes == null ? MAX_PROGRESS_SECONDS
+                : attempt.durationMinutes * 60 + PROGRESS_CLOCK_TOLERANCE_SECONDS;
+        if (position < 1 || elapsed < 0 || elapsed > maxElapsed
                 || revision <= 0 || revision > MAX_CLIENT_REVISION) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid attempt progress");
         }
@@ -233,6 +374,8 @@ public class AttemptApplicationService {
             attempt.answer(question, choice);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already graded", ex);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
         questions.save(question);
         return view(attempt);
@@ -240,11 +383,16 @@ public class AttemptApplicationService {
 
     @Transactional
     public AttemptView submit(String bearer, UUID attemptId) {
+        return submit(bearer, attemptId, false);
+    }
+
+    @Transactional
+    public AttemptView submit(String bearer, UUID attemptId, boolean timeLimitRequested) {
         UUID userId = identity.requireUser(bearer);
         Attempt attempt = attempts.lockOwn(attemptId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        if (attempt.grade(questions.findByAttemptId(attemptId))) {
+        if (attempt.grade(questions.findByAttemptId(attemptId), timeLimitRequested)) {
             attempts.save(attempt);
             outbox.save(new EventOutbox(attempt));
         }
