@@ -121,7 +121,7 @@ def build_rag_prompt(question: str, chunks: list[KnowledgeChunkRecord]) -> str:
         blocks.append(
             f'<context id="{ch.doc_id}" chunk_id="{ch.chunk_id}" source="{ch.doc_title}">\n'
             f"Ngữ cảnh: {ch.context_header}\n"
-            f"{ch.text}\n"
+            f"{ch.text[:1200]}\n"
             f"</context>"
         )
     joined = "\n\n".join(blocks)

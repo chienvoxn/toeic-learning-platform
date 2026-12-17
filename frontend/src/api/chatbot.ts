@@ -98,6 +98,7 @@ export class ChatbotApiError extends ApiError {
 }
 
 const CHATBOT_BASE = '/ms/v1/chatbot';
+const CHATBOT_WRITE_TIMEOUT_MS = 95_000;
 
 async function chatbotFetch<T>(
   path: string,
@@ -120,6 +121,9 @@ async function chatbotFetch<T>(
       headers,
     });
   } catch (err) {
+    if (options.signal?.aborted) {
+      throw new ChatbotApiError(504, 'Chatbot request timed out');
+    }
     throw new ChatbotApiError(
       0,
       err instanceof Error ? err.message : 'Lỗi kết nối mạng'
@@ -190,6 +194,7 @@ export function createChatConversation(
   return chatbotFetch<ChatConversation>('/conversations', {
     method: 'POST',
     body: JSON.stringify(title ? { title } : {}),
+    signal: AbortSignal.timeout(CHATBOT_WRITE_TIMEOUT_MS),
   });
 }
 
@@ -214,6 +219,7 @@ export function sendChatMessage(
     {
       method: 'POST',
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(CHATBOT_WRITE_TIMEOUT_MS),
     }
   );
 }

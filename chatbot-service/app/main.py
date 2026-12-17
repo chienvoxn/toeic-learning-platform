@@ -152,6 +152,10 @@ def create_app(
             yield
         finally:
             await purge_worker.stop()
+            if isinstance(llm_adapter, GeminiLlmAdapter):
+                await llm_adapter.aclose()
+            if isinstance(embedding_adapter, GeminiEmbeddingAdapter):
+                await embedding_adapter.aclose()
             await engine.dispose()
 
     app = FastAPI(

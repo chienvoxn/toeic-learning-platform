@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from google.genai.errors import ClientError, ServerError
 
 from app.adapters.content_client import HttpContentCatalogClient
 from app.adapters.gemini_embedding import FakeFeatureHashEmbeddingAdapter
-from app.adapters.gemini_llm import FakeDemoLlmAdapter
+from app.adapters.gemini_llm import FakeDemoLlmAdapter, GeminiLlmAdapter
 from app.adapters.security import JwtVerifier, issue_test_jwt
 from app.adapters.vocabulary_client import HttpVocabularyClient
 from app.core.chat_service import ChatApplicationService
@@ -19,8 +21,10 @@ from app.core.models import (
     Actor,
     AnswerStatus,
     Conversation,
+    DependencyUnavailableError,
     IdempotencyConflictError,
     Intent,
+    IntentClassification,
     KnowledgeChunkRecord,
     LlmGeneration,
     MessageRecord,
@@ -346,6 +350,8 @@ def _build_service(
     feature_tips: bool = True,
     feature_practice: bool = True,
     llm_rate: int = 10,
+    llm: FakeDemoLlmAdapter | None = None,
+    deadline_seconds: float = 25.0,
 ) -> tuple[ChatApplicationService, FakeClock, StubVocabPort, InMemoryChatRepository]:
     clock = FakeClock()
     repo = InMemoryChatRepository()
@@ -365,7 +371,8 @@ def _build_service(
     )
     svc = ChatApplicationService(
         repo=repo,
-        llm=FakeDemoLlmAdapter(),
+        llm=llm or FakeDemoLlmAdapter(),
+        deadline_seconds=deadline_seconds,
         vocab_port=vocab,
         catalog_port=catalog,
         retriever=retriever,
@@ -797,3 +804,86 @@ def test_fastapi_http_contract_401_and_headers() -> None:
 
     r_del = client.delete(f"/ms/v1/chatbot/conversations/{conv_id}", headers=headers)
     assert r_del.status_code == 204
+
+
+@pytest.mark.parametrize("fault", ["slow", "timeout", "unavailable"])
+async def test_rag_generation_failure_persists_grounded_partial_answer(
+    fault: Literal["slow", "timeout", "unavailable"],
+) -> None:
+    class FailingGenerator(FakeDemoLlmAdapter):
+        async def generate_answer(
+            self,
+            system_prompt: str,
+            user_prompt: str,
+            valid_source_ids: set[str] | None = None,
+        ) -> LlmGeneration:
+            if fault == "slow":
+                await asyncio.sleep(10)
+            if fault == "timeout":
+                raise TimeoutError
+            raise DependencyUnavailableError("Gemini unavailable")
+
+    svc, _, _, _ = _build_service(llm=FailingGenerator(), deadline_seconds=0.7)
+    actor = _make_actor()
+    conversation = await svc.create_conversation(actor, None)
+    client_message_id = uuid4()
+    result = await svc.send_message(
+        actor=actor,
+        conversation_id=conversation.id,
+        client_message_id=client_message_id,
+        raw_message="Mẹo làm Part 5",
+    )
+    assert result.status == AnswerStatus.PARTIAL
+    assert result.sources and result.sources[0].ref_id == "part5-grammar-tips"
+    assert "Trả lời nhanh từ kho kiến thức" in result.answer
+    replay = await svc.send_message(
+        actor=actor,
+        conversation_id=conversation.id,
+        client_message_id=client_message_id,
+        raw_message="Mẹo làm Part 5",
+    )
+    assert replay == result
+
+
+@pytest.mark.parametrize("code", [429, 503])
+@pytest.mark.parametrize("recover", [True, False])
+async def test_gemini_retries_once_for_transient_http_status(code: int, recover: bool) -> None:
+    calls = 0
+
+    async def invoke() -> str:
+        nonlocal calls
+        calls += 1
+        if recover and calls == 2:
+            return "ok"
+        error_type = ClientError if code == 429 else ServerError
+        raise error_type(code, {"error": {"code": code}})
+
+    if recover:
+        assert await GeminiLlmAdapter._invoke(invoke) == "ok"
+    else:
+        with pytest.raises(DependencyUnavailableError):
+            await GeminiLlmAdapter._invoke(invoke)
+    assert calls == 2
+
+
+async def test_slow_classifier_returns_guidance_without_using_retrieved_content() -> None:
+    class SlowClassifier(FakeDemoLlmAdapter):
+        async def classify_intent(
+            self, message: str, history: list[MessageRecord]
+        ) -> IntentClassification:
+            await asyncio.sleep(10)
+            return await super().classify_intent(message, history)
+
+    svc, _, _, _ = _build_service(llm=SlowClassifier(), deadline_seconds=0.7)
+    actor = _make_actor()
+    conversation = await svc.create_conversation(actor, None)
+    result = await svc.send_message(
+        actor=actor,
+        conversation_id=conversation.id,
+        client_message_id=uuid4(),
+        raw_message="Could you walk me through this quiz item?",
+    )
+    assert result.status == AnswerStatus.PARTIAL
+    assert result.intent == Intent.CLARIFY
+    assert result.sources == ()
+    assert result.warnings == (WarningCode.SOURCE_UNAVAILABLE,)
