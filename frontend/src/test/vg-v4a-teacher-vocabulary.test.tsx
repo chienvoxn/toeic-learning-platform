@@ -7,7 +7,12 @@ import { TeacherVocabularyCreatePage } from '@/pages/teacher/vocabulary/TeacherV
 import { TeacherVocabularyDetailPage } from '@/pages/teacher/vocabulary/TeacherVocabularyDetailPage';
 import { ApiError } from '@/types/api';
 import * as vocabApi from '@/api/vocabulary';
-import type { DeckDetailView, DeckSummaryView, FlashcardDetailView } from '@/types/vocabulary';
+import {
+  VOCABULARY_CATEGORIES,
+  type DeckDetailView,
+  type DeckSummaryView,
+  type FlashcardDetailView,
+} from '@/types/vocabulary';
 
 vi.mock('@/api/vocabulary', () => ({
   getMyVocabularyDecks: vi.fn(),
@@ -410,5 +415,26 @@ describe('VG-V4a Teacher Vocabulary Management', () => {
         expect.objectContaining({ rightsConfirmed: true })
       );
     });
+  });
+
+  it('matches backend categories (includes SHOPPING, excludes TECHNOLOGY) and selects SHOPPING on detail', async () => {
+    expect([...VOCABULARY_CATEGORIES]).toEqual([
+      'BUSINESS',
+      'OFFICE',
+      'TRAVEL',
+      'SHOPPING',
+      'FINANCE',
+      'OTHER',
+    ]);
+    expect(VOCABULARY_CATEGORIES).not.toContain('TECHNOLOGY');
+
+    vi.mocked(vocabApi.getVocabularyDeckDetail).mockResolvedValueOnce({
+      deck: { ...sampleDeck, category: 'SHOPPING' },
+      cards: [sampleCard1],
+    });
+
+    renderRoutes(['/teacher/vocabulary/deck-1']);
+    const categorySelect = (await screen.findByLabelText('Chủ đề')) as HTMLSelectElement;
+    expect(categorySelect.value).toBe('SHOPPING');
   });
 });
