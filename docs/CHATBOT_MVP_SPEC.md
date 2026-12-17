@@ -101,7 +101,7 @@ chatbot-service/
     jobs/
       purge.py                  # xóa hẳn hội thoại đã xóa mềm quá 30 ngày (mục 9.5)
   migrations/versions/          # Alembic
-  knowledge/tips/*.md           # kho mẹo seed (mục 7)
+  knowledge/{tips,grammar,vocabulary}/*.md  # kho kiến thức TOEIC (mục 7)
   scripts/ingest_knowledge.py   # nạp và embed kho mẹo
   tests/unit/  tests/integration/  tests/eval/
 ```
@@ -226,7 +226,7 @@ sequenceDiagram
 Content-service hiện **không có** thực thể mẹo hay chiến thuật. Grep tại `2cdbc03` chỉ thấy trường `toeic_tip` của flashcard trong vocabulary-service. Vì vậy M2 đề xuất kho mẹo **do chatbot sở hữu** (quyết định D-M2, mục 12).
 
 ### 7.1. Nguồn và định dạng
-- Nội dung đặt tại `chatbot-service/knowledge/tips/part-{1..7}-*.md` và `general-*.md`, do nhóm tự viết hoặc có license rõ ràng.
+- Kho `chatbot-service/knowledge/` gồm mẹo từng Part và chiến thuật thi thử, ngữ pháp và từ vựng theo chủ đề. Lệnh ingest quét cả ba thư mục con theo mặc định. Dùng `--dir` để nạp riêng một thư mục.
 - Mỗi file bắt đầu bằng front matter:
 
 ```yaml
@@ -582,3 +582,7 @@ Mỗi task phải ghi rõ: agent phụ trách, baseline SHA, file thay đổi, q
 ## 14. Ngoài phạm vi MVP
 
 Giải thích bài đã chấm, transcript Listening, nhận xét tiến độ, streaming SSE, UI quản trị tri thức, feedback câu trả lời, consumer RabbitMQ, hybrid search và rerank, load test k6.
+
+### Hiển thị trong khung chat
+
+Khung chat đã bỏ dòng thông báo về Gemini theo yêu cầu của owner. Khi dùng Gemini, câu hỏi và tối đa bốn tin nhắn gần nhất vẫn có thể được gửi tới nhà cung cấp. Người dùng không còn thấy lời nhắc tránh nhập nội dung nhạy cảm ngay tại ô nhập.

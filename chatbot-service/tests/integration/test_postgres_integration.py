@@ -169,14 +169,17 @@ async def test_knowledge_ingest_idempotency_and_archive_visibility() -> None:
             chunks_loader=kb_repo.load_published_chunks_with_revision,
         )
 
-        tips_dir = Path(__file__).resolve().parents[2] / "knowledge" / "tips"
-        first_run = await ingest_directory(tips_dir=tips_dir, repo=kb_repo, embedder=embedder)
-        assert first_run["files"] == 7
+        knowledge_dir = Path(__file__).resolve().parents[2] / "knowledge"
+        file_count = len(list(knowledge_dir.rglob("*.md")))
+        first_run = await ingest_directory(tips_dir=knowledge_dir, repo=kb_repo, embedder=embedder)
+        assert first_run["files"] == file_count
+        revision = await kb_repo.get_current_revision()
 
         # Re-running ingest is idempotent (0 new writes)
-        second_run = await ingest_directory(tips_dir=tips_dir, repo=kb_repo, embedder=embedder)
+        second_run = await ingest_directory(tips_dir=knowledge_dir, repo=kb_repo, embedder=embedder)
         assert second_run["ingested"] == 0
-        assert second_run["skipped"] == 7
+        assert second_run["skipped"] == file_count
+        assert await kb_repo.get_current_revision() == revision
 
         # DRAFT document must never appear in dense or BM25
         draft_vec = await embedder.embed_query("secret draft quantum tip")

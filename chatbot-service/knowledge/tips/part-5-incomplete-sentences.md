@@ -1,13 +1,12 @@
 ---
 doc_id: part5-grammar-tips
-version: 1
+version: 2
 part: 5
 language: vi
 title: Mẹo Part 5 — Hoàn thành câu (Incomplete Sentences)
 source: "Nhóm phát triển TOEIC app"
 license: "internal"
 status: PUBLISHED
-reviewed_by: "Owner"
 ---
 
 ## Chiến thuật làm nhanh câu hỏi từ loại (Word Form) trong 10 giây
@@ -31,3 +30,9 @@ Khi thấy 4 phương án A, B, C, D có cùng một gốc từ và chỉ khác 
 
 ## Quản lý thời gian cho Part 5
 Mục tiêu chuẩn cho toàn bộ 30 câu Part 5 là **10–12 phút** (trung bình 20 giây/câu): câu ngữ pháp từ loại, đại từ, chia thì xử lý trong 10–15 giây để dành thời gian cho các câu từ vựng (`collocations`) cần dịch nghĩa.
+
+## Từ vựng theo ngữ cảnh và lượng từ
+Đọc nhanh cụm quanh chỗ trống để tìm collocation: *meet a deadline*, *submit a proposal*. Với lượng từ, kiểm tra danh từ đếm được hay không: *fewer errors*, *less equipment*. Chọn câu có cấu trúc rõ trước, đánh dấu câu từ vựng khó và trở lại khi còn thời gian.
+
+## Động từ và dấu hiệu thời gian
+Trong *By next Tuesday, we ___ all invoices*, mốc tương lai có thể yêu cầu *will have processed* nếu câu nhấn mạnh hoàn tất trước hạn. Kiểm tra cả chủ ngữ và thể chủ động/bị động trước khi chốt.

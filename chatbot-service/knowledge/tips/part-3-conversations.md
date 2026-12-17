@@ -1,13 +1,12 @@
 ---
 doc_id: part3-conversations-tips
-version: 1
+version: 2
 part: 3
 language: vi
 title: Mẹo Part 3 — Hội thoại ngắn (Conversations)
 source: "Nhóm phát triển TOEIC app"
 license: "internal"
 status: PUBLISHED
-reviewed_by: "Owner"
 ---
 
 ## Quy trình đọc trước 3 câu hỏi (Previewing)
@@ -27,3 +26,9 @@ Không nhìn vào cột thông tin mà câu hỏi muốn hỏi! Ví dụ đề h
 
 ### Câu hỏi ngụ ý (Implied meaning)
 Với câu dạng *"What does the woman mean when she says, '...'?"*, đừng dịch nghĩa đen từng chữ. Hãy tập trung nghe **câu ngay trước và câu ngay sau** câu trích dẫn để hiểu thái độ: từ chối khéo lời mời, lo ngại không kịp tiến độ, hay đồng ý hỗ trợ.
+
+## Hội thoại nhiều người và câu hỏi hành động tiếp theo
+Dùng vai trò để theo dấu người nói, ví dụ khách, lễ tân, kỹ thuật viên. Với *What will the woman probably do next?*, chờ tín hiệu cam kết như *I'll call the technician now*. Lọc các việc đã hoàn tất và các đề xuất bị bác bỏ.
+
+## Câu kết hợp đồ họa và hàm ý
+Đọc tên cột trước, giữ một hoặc hai mốc phân biệt. Nếu nghe *the first session after lunch*, đối chiếu giờ thực tế trên lịch. Với *What does the man imply when he says …?*, nối câu trích với câu nói ngay trước để suy ra lý do. Dùng thời gian đọc trước cho từ hỏi, tên người và bảng.

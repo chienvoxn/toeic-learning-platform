@@ -201,7 +201,7 @@ async def ingest_directory(
     repo: SqlAlchemyKnowledgeRepository,
     embedder: EmbeddingPort,
 ) -> dict[str, int]:
-    md_files = sorted(tips_dir.glob("*.md"))
+    md_files = sorted(tips_dir.rglob("*.md"))
     ingested = 0
     skipped = 0
 
@@ -278,12 +278,12 @@ async def _async_main(tips_dir: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest TOEIC Markdown tips into pgvector")
+    parser = argparse.ArgumentParser(description="Ingest TOEIC Markdown knowledge into pgvector")
     parser.add_argument(
         "--dir",
         type=Path,
-        default=ROOT_DIR / "knowledge" / "tips",
-        help="Path to Markdown tips directory",
+        default=ROOT_DIR / "knowledge",
+        help="Path to the knowledge root or a topic directory",
     )
     args = parser.parse_args()
     asyncio.run(_async_main(args.dir))
