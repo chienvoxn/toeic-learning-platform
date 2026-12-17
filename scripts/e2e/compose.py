@@ -529,7 +529,7 @@ def arguments(argv):
     parser.add_argument("--since")
     parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
                                             "flyway", "probe-media", "media-space", "content-flags",
-                                            "recreate-content", "seed", "check-accounts",
+                                            "recreate-content", "seed", "seed-demo", "check-accounts",
                                             "smoke-sql", "smoke-internal", "smoke-logs", *QA_ACTIONS))
     parser.add_argument("parameters", nargs="*")
     parser.add_argument("-d", action="store_true")
@@ -715,9 +715,12 @@ def run(args, stack):
                         "Fixture accounts are missing or duplicated.")
                 for account in accounts:
                     session = auth("login", {key: account[key] for key in ("email", "password")})
-                    require(session["user"]["userId"] == account["userId"] and
-                            session["user"]["role"] == account["role"] and session["accessToken"],
-                            "Fixture login identity or role mismatch.")
+                    require(session["user"]["userId"] == account["userId"] and session["accessToken"],
+                            "Fixture login identity mismatch.")
+                    if session["user"]["role"] != account["role"]:
+                        from seed_demo import Api
+                        access = Api().get("/ms/v1/identity/rbac/me", session["accessToken"])
+                        require(account["role"] in access["roles"], "Fixture login role mismatch.")
                 print(f"Verified {len(accounts)} fixture logins.")
 
 
@@ -725,6 +728,11 @@ def main(argv):
     try:
         # Parse and reject unknown flags before creating files or reaching Docker.
         args = arguments(argv)
+        if args.action == "seed-demo":
+            require(not args.minimal, "Demo seed requires the full E2E stack.")
+            from seed_demo import run as seed_demo
+            seed_demo(dry_run=args.dry_run)
+            return 0
         directory = private_directory()
         with locked(directory):
             run(args, Stack(directory, args.minimal))
@@ -737,4 +745,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # seed_demo imports the wrapper's helpers and must share its exception class.
+    sys.modules.setdefault("compose", sys.modules[__name__])
     sys.exit(main(sys.argv[1:]))
