@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
@@ -52,8 +52,8 @@
         "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
       },
       "allOf": [
-        { "if": { "properties": { "kind": { "const": "audio" } } }, "then": { "required": ["transcript", "voices", "assetRef", "source", "license", "sha256"], "properties": { "transcript": { "$ref": "#/$defs/text" }, "assetRef": { "pattern": "\\.mp3$" } } } },
-        { "if": { "properties": { "kind": { "const": "image" } } }, "then": { "required": ["imagePrompt", "altText", "assetRef", "source", "license", "sha256"], "properties": { "assetRef": { "pattern": "\\.(png|jpe?g)$" } } } },
+        { "if": { "properties": { "kind": { "const": "audio" } } }, "then": { "required": ["transcript", "voices", "assetRef", "source", "license", "sha256"], "properties": { "body": { "type": "null" }, "transcript": { "$ref": "#/$defs/text" }, "assetRef": { "pattern": "\\.mp3$" } } } },
+        { "if": { "properties": { "kind": { "const": "image" } } }, "then": { "required": ["imagePrompt", "altText", "assetRef", "source", "license", "sha256"], "properties": { "body": { "type": "null" }, "assetRef": { "pattern": "\\.(png|jpe?g)$" } } } },
         { "if": { "properties": { "kind": { "not": { "enum": ["audio", "image"] } } } }, "then": { "required": ["body"], "properties": { "body": { "$ref": "#/$defs/text" }, "assetRef": false } } }
       ]
     },

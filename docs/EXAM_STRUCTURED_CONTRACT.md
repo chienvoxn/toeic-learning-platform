@@ -1,4 +1,4 @@
-﻿# Structured TOEIC exam contract v1
+# Structured TOEIC exam contract v1
 
 ## Catalog for React
 
@@ -84,7 +84,8 @@ Import retries for the same slug and revision with the same canonical JSON
 SHA-256 return the original IDs. Different content at the same slug and
 revision returns 409. Revisions increase monotonically. Publication freezes
 structure and media. Archive preserves previously published media for existing
-attempts. Invalid input returns 400. Incomplete media or an invalid lifecycle
+attempts. Publish activates the newest staged revision. Invalid input returns
+400. Incomplete media or an invalid lifecycle
 transition returns 409.
 
 ## Manifest schema
@@ -104,6 +105,7 @@ identical asset metadata. Publication additionally checks this blueprint.
 | 6 | 16 | 4 single groups, four questions and one text document each | 10 |
 | 7 | 54 | 9 single groups of three, 1 single group of two, 2 double groups of five, 3 triple groups of five | 50 |
 
+Part 6 documents include their four bracketed global question numbers in order.
 Part 7 groups have one, two or three documents corresponding to their kind.
 All Parts except Part 2 use choices A through D. Part 1 uses the labels
 `Statement (A)` through `Statement (D)`. Editorial checks such as difficulty,
