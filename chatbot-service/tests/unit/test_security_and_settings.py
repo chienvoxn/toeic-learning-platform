@@ -126,3 +126,17 @@ def test_settings_fails_closed_on_embedding_dim_mismatch() -> None:
             CHATBOT_LLM_MODE="fake",
             GEMINI_EMBEDDING_DIM=1536,
         )
+
+
+def test_chat_model_default_and_override_preserve_fake_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_CHAT_MODEL", raising=False)
+    settings = Settings(JWT_SECRET=TEST_SECRET, CHATBOT_LLM_MODE="auto", GEMINI_API_KEY="")
+    assert settings.gemini_chat_model == "gemini-3.1-flash-lite"
+    assert settings.effective_llm_mode == "fake"
+
+    monkeypatch.setenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash-lite")
+    settings = Settings(JWT_SECRET=TEST_SECRET, CHATBOT_LLM_MODE="auto", GEMINI_API_KEY="")
+    assert settings.gemini_chat_model == "gemini-2.5-flash-lite"
+    assert settings.effective_llm_mode == "fake"

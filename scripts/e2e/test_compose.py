@@ -45,6 +45,28 @@ def model():
 
 
 class SafetyTests(unittest.TestCase):
+    def test_external_chat_model_override_preserves_fake_mode_and_validates_effective_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stack = compose.Stack(Path(directory).resolve(), False)
+            with patch.object(stack, "docker", return_value=""):
+                stack.init()
+            base = stack.env_file.read_bytes()
+            stack.env_file.write_bytes(base + b"GEMINI_CHAT_MODEL=gemini-3.5-flash\n")
+            stack.load()
+            self.assertEqual(stack.env["GEMINI_CHAT_MODEL"], "gemini-3.5-flash")
+            self.assertEqual(stack.env["CHATBOT_LLM_MODE"], "fake")
+            config = model()
+            with self.assertRaisesRegex(compose.Rejected, "Wrong effective GEMINI_CHAT_MODEL"):
+                compose.validate_config(config, stack.env)
+            config["services"]["chatbot-service"]["environment"]["GEMINI_CHAT_MODEL"] = "gemini-3.5-flash"
+            compose.validate_config(config, stack.env)
+
+            for invalid in (b"", b"models/gemini", b"gemini flash", b"${OTHER}"):
+                with self.subTest(invalid=invalid):
+                    stack.env_file.write_bytes(base + b"GEMINI_CHAT_MODEL=" + invalid + b"\n")
+                    with self.assertRaisesRegex(compose.Rejected, "Invalid GEMINI_CHAT_MODEL"):
+                        stack.load()
+
     def test_full_waits_for_chatbot_health_and_minimal_keeps_its_inventory(self):
         for minimal, count in ((False, 16), (True, 8)):
             with self.subTest(minimal=minimal):
