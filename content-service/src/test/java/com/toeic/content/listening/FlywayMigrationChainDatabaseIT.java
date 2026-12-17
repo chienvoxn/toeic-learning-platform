@@ -65,7 +65,8 @@ class FlywayMigrationChainDatabaseIT {
             new BaselineEntry("10", "import jobs", 496049101),
             new BaselineEntry("11", "import results dedupe release", -2006909835),
             new BaselineEntry("12", "content source metadata", -221324942),
-            new BaselineEntry("13", "quiz media registry", -1318107008)
+            new BaselineEntry("13", "quiz media registry", -1318107008),
+            new BaselineEntry("14", "structured exam sets", 2030665797)
     );
 
     private static String url;
@@ -110,7 +111,7 @@ class FlywayMigrationChainDatabaseIT {
     void emptyDatabaseMigratesFullChainAndMatchesBaseline() {
         String schema = newSchema();
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(BASELINE.size());
         flyway.validate();
 
         JdbcTemplate jdbc = jdbcForSchema(schema);
@@ -119,6 +120,7 @@ class FlywayMigrationChainDatabaseIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM content_provenance", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM quiz_media_links", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM exam_set", Long.class)).isZero();
     }
 
     @Test
@@ -292,7 +294,7 @@ class FlywayMigrationChainDatabaseIT {
         var questionsBefore = jdbc.queryForList("SELECT * FROM toeic_questions ORDER BY question_id");
 
         Flyway flyway = Flyway.configure().dataSource(url, user, password).schemas(schema).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(BASELINE.size() - 12);
         flyway.validate();
 
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
@@ -349,7 +351,7 @@ class FlywayMigrationChainDatabaseIT {
 
         List<Map<String, Object>> afterHistory = jdbc.queryForList(
                 "SELECT version, description, checksum, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        assertThat(afterHistory).hasSize(13);
+        assertThat(afterHistory).hasSize(BASELINE.size());
         assertThat(afterHistory.subList(0, 7)).isEqualTo(beforeHistory);
         assertThat(history(jdbc)).containsExactlyElementsOf(BASELINE);
 
