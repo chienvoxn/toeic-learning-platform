@@ -67,14 +67,17 @@ tệp JSON ngoài repo chứa `email` và `password`. Dùng cùng tài khoản
 Teacher cho các lần thử lại của một bộ do tài khoản đó sở hữu.
 
 ```powershell
+python scripts/exam_seed/seed_exams.py --assets-dir $assets --resolve-only
 python scripts/exam_seed/seed_exams.py --assets-dir $assets --dry-run
 python scripts/exam_seed/seed_exams.py --assets-dir $assets --only demo-01-office-hr
 python scripts/exam_seed/seed_exams.py --assets-dir $assets
 ```
 
-Gateway mặc định là `http://127.0.0.1:18088`. Client kiểm tra gói media
-đầy đủ trước khi đăng nhập, thêm SHA-256 và provenance vào payload theo
-schema rồi gọi API dry-run. Lệnh seed thật tiếp tục import, upload
+Gateway mặc định là `http://127.0.0.1:18088`. Client kiểm tra gói media,
+tính SHA-256 từ file và bổ sung nguồn cùng giấy phép cho bộ đề lẫn tài liệu
+media. Bản đã xử lý được lưu ở `<slug>/manifest.resolved.json` ngoài repo.
+`--resolve-only` chỉ ghi các bản này. `--dry-run` gửi cùng payload tới
+Content sau khi đăng nhập. Lệnh seed thật tiếp tục import, upload
 multipart theo `assetRef` và publish. API quyết định idempotency bằng
 slug/revision/hash. Nếu một lần upload dừng giữa chừng, chạy lại cùng
 manifest và gói media để tiếp tục. Đề đã active ở revision yêu cầu

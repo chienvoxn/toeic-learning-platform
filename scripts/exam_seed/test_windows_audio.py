@@ -22,9 +22,11 @@ class AudioTests(unittest.TestCase):
         clip.write_bytes(frame * 200)
         self.assertEqual(probe(clip), dict(durationSec=5.224, bitrateKbps=[80],
                                            sampleRateHz=44100, channels=1))
-        clip.write_bytes((bytes.fromhex("fffb6000") + frame[4:]) * 200)
-        with self.assertRaisesRegex(ValueError, "must be mono"):
-            probe(clip)
+        for mode in ("fffb6000", "fffb6040", "fffb6080"):
+            with self.subTest(channel_header=mode):
+                clip.write_bytes((bytes.fromhex(mode) + frame[4:]) * 200)
+                with self.assertRaisesRegex(ValueError, "must be mono"):
+                    probe(clip)
         clip.write_bytes((frame * 200)[:-1])
         with self.assertRaisesRegex(ValueError, "frame length"):
             probe(clip)

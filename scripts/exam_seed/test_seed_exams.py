@@ -10,7 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from build_assets import speech_segments
-from seed_exams import EXAMS, ApiError, Client, manifests, media_documents, prepare, seed, sha256
+from seed_exams import (AUDIO_SOURCE, DEMO_LICENSE, EXAMS, IMAGE_SOURCE, MANIFEST_SOURCE,
+                        ApiError, Client, manifests, media_documents, prepare_manifest,
+                        read_json, seed, sha256, write_resolved)
 
 TEST_ID = "4ecd8202-ab0a-44d5-88f2-5d57fb88dc54"
 REVISION_ID = "8531c7e2-7631-4cda-83d7-bcb6a940ca38"
@@ -39,6 +41,13 @@ class ContentStub(BaseHTTPRequestHandler):
         if self.path.startswith(f"{EXAMS}/import?dryRun="):
             dry_run = self.path.endswith("true")
             payload = json.loads(self.body())
+            docs = [doc for _, _, doc in media_documents(payload)]
+            if (payload.get("source") != MANIFEST_SOURCE or payload.get("license") != DEMO_LICENSE
+                    or len(docs) != 1 or docs[0].get("source") != AUDIO_SOURCE
+                    or docs[0].get("license") != DEMO_LICENSE
+                    or docs[0].get("sha256") != sha256(b"audio fixture")):
+                self.reply(400, {})
+                return
             digest = sha256(json.dumps(payload, sort_keys=True).encode("utf-8"))
             if self.server.digest is not None and self.server.digest != digest:
                 self.reply(409, {})
@@ -103,7 +112,7 @@ class SeedTests(unittest.TestCase):
         self.manifest = dict(slug="demo-test", revision=1, sections=[
             dict(part=1, groups=[dict(documents=[dict(kind="audio", assetRef=self.path.name)])]),
         ])
-        self.prepared = prepare(self.manifest, self.root)
+        self.prepared = prepare_manifest(self.manifest, self.root)
         server = ThreadingHTTPServer(("127.0.0.1", 0), ContentStub)
         self.server = server
         server.uploads = server.publishes = 0
@@ -124,7 +133,7 @@ class SeedTests(unittest.TestCase):
         self.assertIn(": published", seed(self.client, *self.prepared, False))
         self.assertIn(": already published", seed(self.client, *self.prepared, False))
         self.assertEqual((len(self.server.staged), self.server.uploads, self.server.publishes), (1, 1, 1))
-        self.manifest["title"] = "changed at same revision"
+        self.prepared[0]["title"] = "changed at same revision"
         with self.assertRaisesRegex(ApiError, "HTTP 409"):
             seed(self.client, *self.prepared, False)
 
@@ -139,9 +148,38 @@ class SeedTests(unittest.TestCase):
     def test_rejects_tampered_asset(self):
         self.path.write_bytes(b"different bytes")
         with self.assertRaisesRegex(ValueError, "Asset metadata mismatch"):
-            prepare(self.manifest, self.root)
+            prepare_manifest(self.manifest, self.root)
         with self.assertRaisesRegex(ValueError, "Asset changed during seed"):
             seed(self.client, *self.prepared, False)
+
+    def test_prepare_resolves_audio_and_image_and_preserves_source_manifest(self):
+        directory = self.path.parent
+        image = directory / "p1-image.png"
+        image.write_bytes(b"image fixture")
+        index_path = directory / "assets.json"
+        index = read_json(index_path)
+        index["assets"].append(dict(assetRef=image.name, bytes=image.stat().st_size,
+                                    sha256=sha256(image.read_bytes()), contentType="image/png",
+                                    tool="fixture", license="CC0-1.0 original project illustration"))
+        index_path.write_text(json.dumps(index), encoding="utf-8")
+        self.manifest["sections"][0]["groups"][0]["documents"].append(
+            dict(kind="image", assetRef=image.name))
+        original = json.dumps(self.manifest)
+        prepared, paths = prepare_manifest(self.manifest, self.root)
+        self.assertEqual(json.dumps(self.manifest), original)
+        self.assertEqual((prepared["source"], prepared["license"]), (MANIFEST_SOURCE, DEMO_LICENSE))
+        audio_doc, image_doc = [doc for _, _, doc in media_documents(prepared)]
+        self.assertEqual((audio_doc["source"], audio_doc["license"], audio_doc["sha256"]),
+                         (AUDIO_SOURCE, DEMO_LICENSE, sha256(self.path.read_bytes())))
+        self.assertEqual((image_doc["source"], image_doc["license"], image_doc["sha256"]),
+                         (IMAGE_SOURCE, index["assets"][1]["license"], sha256(image.read_bytes())))
+        self.assertEqual(set(paths), {self.path.name, image.name})
+        output = write_resolved(prepared, directory)
+        self.assertEqual(output.name, "manifest.resolved.json")
+        self.assertEqual(read_json(output), prepared)
+        before = output.stat().st_mtime_ns
+        write_resolved(prepared, directory)
+        self.assertEqual(output.stat().st_mtime_ns, before)
 
 
 class SegmentTests(unittest.TestCase):

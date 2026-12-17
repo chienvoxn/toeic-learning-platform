@@ -6,7 +6,9 @@ import json
 import os
 import re
 import sys
+import tempfile
 import uuid
+from copy import deepcopy
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -16,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFESTS = ROOT / "content-service" / "exam-seed"
 EXAMS = "/ms/v1/contents/exam-sets"
 ASSET_REF = re.compile(r"[a-zA-Z0-9_-]{1,100}\.(mp3|png)")
+MANIFEST_SOURCE = "Tự soạn bởi nhóm dự án (original)"
+DEMO_LICENSE = "Chỉ sử dụng cho demo nội bộ, không phân phối thương mại"
+AUDIO_SOURCE = "Windows built-in voices (David/Zira) - chỉ demo nội bộ"
+IMAGE_SOURCE = "Tự vẽ bởi nhóm dự án"
 
 
 def read_json(path):
@@ -46,15 +52,15 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def prepare(manifest, assets_root):
+def prepare_manifest(manifest, assets_root):
+    manifest = deepcopy(manifest)
     directory = assets_root / manifest["slug"]
     index = read_json(directory / "assets.json")["assets"]
     entries = {entry["assetRef"]: entry for entry in index}
     if len(entries) != len(index):
         raise ValueError("Duplicate assetRef in assets.json")
     paths = {}
-    manifest.update(source="Original TOEIC demo authored for this project",
-                    license="Project original demo content")
+    manifest.update(source=MANIFEST_SOURCE, license=DEMO_LICENSE)
     for _, _, doc in media_documents(manifest):
         ref = doc["assetRef"]
         if not ASSET_REF.fullmatch(ref) or ref not in entries:
@@ -64,14 +70,34 @@ def prepare(manifest, assets_root):
         expected_suffix = ".mp3" if doc["kind"] == "audio" else ".png"
         path = directory / ref
         data = path.read_bytes()
+        digest = sha256(data)
         if (not data or path.suffix != expected_suffix or len(data) != entry["bytes"]
-                or sha256(data) != entry["sha256"] or entry["contentType"] != expected_type):
+                or digest != entry["sha256"] or entry["contentType"] != expected_type):
             raise ValueError(f"Asset metadata mismatch: {ref}")
-        doc.update(sha256=entry["sha256"], source=entry["tool"], license=entry["license"])
+        audio = doc["kind"] == "audio"
+        doc.update(sha256=digest, source=AUDIO_SOURCE if audio else IMAGE_SOURCE,
+                   license=DEMO_LICENSE if audio else entry["license"])
         paths[ref] = path, expected_type
     if entries.keys() != paths.keys():
         raise ValueError("assets.json contains unexpected references")
     return manifest, paths
+
+
+def write_resolved(manifest, directory):
+    target = directory / "manifest.resolved.json"
+    if directory.resolve().is_relative_to(ROOT):
+        raise ValueError("Resolved manifest must be written outside the repository")
+    payload = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if target.is_file() and target.read_bytes() == payload:
+        return target
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as temp:
+        temp.write(payload)
+    temporary = Path(temp.name)
+    try:
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return target
 
 
 class ApiError(Exception):
@@ -182,11 +208,24 @@ def main():
     parser.add_argument("--assets-dir", required=True, type=Path)
     parser.add_argument("--gateway", default="http://127.0.0.1:18088")
     parser.add_argument("--only")
-    parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--resolve-only", action="store_true",
+                      help="Write resolved manifests without logging in or calling Content")
     parser.add_argument("--credentials-file", type=Path)
     args = parser.parse_args()
     try:
-        bundles = [prepare(manifest, args.assets_dir) for manifest in manifests(args.only)]
+        assets_root = args.assets_dir.resolve()
+        if assets_root.is_relative_to(ROOT):
+            raise ValueError("--assets-dir must be outside the repository")
+        bundles = [prepare_manifest(manifest, assets_root) for manifest in manifests(args.only)]
+        for manifest, _ in bundles:
+            directory = assets_root / manifest["slug"]
+            if not directory.resolve().is_relative_to(assets_root):
+                raise ValueError("Demo directory must stay inside --assets-dir")
+            print(f"Resolved manifest: {write_resolved(manifest, directory)}")
+        if args.resolve_only:
+            return 0
         client = Client(args.gateway)
         client.token = client.post("/ms/v1/identity/login", credentials(args.credentials_file))["accessToken"]
         for manifest, paths in bundles:

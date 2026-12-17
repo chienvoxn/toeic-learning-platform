@@ -114,6 +114,7 @@ def probe(path):
     duration = 0.0
     rates = set()
     sampling = set()
+    channels = set()
     while position + 4 <= end:
         header = int.from_bytes(data[position:position + 4], "big")
         version = (header >> 19) & 3
@@ -124,14 +125,16 @@ def probe(path):
         bitrate_index = (header >> 12) & 15
         sample_rate = (44100, 48000, 32000)[sample_index] // {3: 1, 2: 2, 0: 4}[version]
         bitrate = (MPEG1_BITRATES if version == 3 else MPEG2_BITRATES)[bitrate_index]
-        mono = (header >> 6) & 3 == 3
-        if not mono or not 64 <= bitrate <= 96:
+        channel_mode = (header >> 6) & 3
+        channel_count = 1 if channel_mode == 3 else 2
+        if channel_count != 1 or not 64 <= bitrate <= 96:
             raise ValueError(f"MP3 must be mono at 64–96 kbps: {path.name}")
         rates.add(bitrate)
         sampling.add(sample_rate)
+        channels.add(channel_count)
         position += (144000 if version == 3 else 72000) * bitrate // sample_rate + ((header >> 9) & 1)
         duration += (1152 if version == 3 else 576) / sample_rate
     if position != end or not 4 <= duration <= 180 or len(sampling) != 1:
         raise ValueError(f"Unexpected MP3 frame length, duration or sample rate: {path.name}")
     return {"durationSec": round(duration, 3), "bitrateKbps": sorted(rates),
-            "sampleRateHz": sampling.pop(), "channels": 1}
+            "sampleRateHz": sampling.pop(), "channels": channels.pop()}
