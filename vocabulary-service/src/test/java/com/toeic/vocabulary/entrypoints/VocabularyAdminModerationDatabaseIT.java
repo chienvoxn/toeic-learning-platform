@@ -308,6 +308,12 @@ class VocabularyAdminModerationDatabaseIT {
         addCard(teacherToken, deckId, "concurrent");
         long version = publishDeck(teacherToken, deckId, deck.get("version").asLong());
 
+        // Stale If-Match must return 409 STALE_VERSION
+        HttpResponse<String> staleRes = post("/admin/decks/" + deckId + "/remove", admin1, String.valueOf(version + 99),
+                Map.of("reasonCode", "SPAM", "note", "stale"));
+        assertEquals(409, staleRes.statusCode());
+        assertEquals("STALE_VERSION", JSON.readTree(staleRes.body()).get("code").asText());
+
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
