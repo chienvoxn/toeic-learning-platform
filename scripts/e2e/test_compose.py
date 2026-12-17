@@ -67,7 +67,7 @@ class SafetyTests(unittest.TestCase):
                     ("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120", "chatbot-service"),
                 ])
 
-    def test_reject_live_chatbot_provider_settings(self):
+    def test_reject_mismatched_chatbot_provider_settings(self):
         env = {**compose.FIXED, "YOUTUBE_API_KEY": ""}
         for key, value in (("CHATBOT_LLM_MODE", "gemini"), ("GEMINI_API_KEY", "canary")):
             with self.subTest(key=key):
@@ -75,6 +75,71 @@ class SafetyTests(unittest.TestCase):
                 config["services"]["chatbot-service"]["environment"][key] = value
                 with self.assertRaisesRegex(compose.Rejected, "Unsafe Chatbot provider settings"):
                     compose.validate_config(config, env)
+
+    def test_live_chatbot_requires_gemini_mode_and_matching_key(self):
+        config = model()
+        key = "fixture-gemini-token"
+        env = {**compose.FIXED, "YOUTUBE_API_KEY": "", "GEMINI_API_KEY": key}
+        chatbot = config["services"]["chatbot-service"]["environment"]
+        chatbot.update(CHATBOT_LLM_MODE="gemini", GEMINI_API_KEY=key)
+        projection = compose.validate_config(config, env)
+        self.assertEqual(projection["chatbot"], "Gemini configured")
+        self.assertNotIn(key, json.dumps(projection))
+        for mode, configured_key in (("fake", key), ("auto", key), ("gemini", ""), ("gemini", "other")):
+            with self.subTest(mode=mode):
+                chatbot.update(CHATBOT_LLM_MODE=mode, GEMINI_API_KEY=configured_key)
+                with self.assertRaisesRegex(compose.Rejected, "Unsafe Chatbot provider settings"):
+                    compose.validate_config(config, env)
+
+    def test_external_gemini_key_is_redacted_in_config_dry_run_logs_and_docker_errors(self):
+        key = "fixture-gemini-token"
+        for external_value in ("", key):
+            with self.subTest(key_present=bool(external_value)), tempfile.TemporaryDirectory() as directory:
+                stack = compose.Stack(Path(directory), False)
+                with patch.object(stack, "docker", return_value=""):
+                    stack.init()
+                with stack.env_file.open("a", encoding="utf-8") as env_file:
+                    env_file.write(f"GEMINI_API_KEY={external_value}\n")
+                stack.load()
+                mode = "gemini" if external_value else "fake"
+                self.assertEqual(stack.env["CHATBOT_LLM_MODE"], mode)
+                self.assertTrue(stack.env["GEMINI_API_KEY"] == external_value)
+                config = model()
+                config["services"]["chatbot-service"]["environment"].update(
+                    CHATBOT_LLM_MODE=mode, GEMINI_API_KEY=external_value)
+                with patch.object(stack, "compose", side_effect=[json.dumps(config)] * 2 + [external_value]), \
+                        patch.object(stack, "containers"), contextlib.redirect_stdout(io.StringIO()) as output:
+                    compose.run(compose.arguments(["config"]), stack)
+                    compose.run(compose.arguments(["config", "--dry-run"]), stack)
+                    stack.logs("chatbot-service")
+                self.assertEqual(output.getvalue().count(compose.CHATBOT_MODES[mode]), 2)
+                self.assertTrue(key not in output.getvalue())
+                if external_value:
+                    self.assertIn("[redacted]", output.getvalue())
+                    failure = subprocess.CompletedProcess([], 1, b"", external_value.encode())
+                    with patch.object(compose.subprocess, "run", return_value=failure), \
+                            self.assertRaises(compose.Rejected) as error:
+                        stack.compose("up", "chatbot-service")
+                    self.assertTrue(key not in str(error.exception))
+                    self.assertIn("[redacted]", str(error.exception))
+
+    def test_refresh_chatbot_rebuilds_and_ingests_only_chatbot(self):
+        stack = compose.Stack(Path("unused"), False)
+        services = model()["services"]
+        with patch.object(stack, "containers") as inspect, patch.object(stack, "build") as build, \
+                patch.object(stack, "compose", return_value="summary\n") as docker, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            stack.refresh_chatbot(services)
+        build.assert_called_once_with("chatbot-service")
+        self.assertEqual(inspect.call_count, 2)
+        self.assertEqual([call.args for call in docker.call_args_list], [
+            ("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120", "chatbot-service"),
+            ("exec", "-T", "chatbot-service", "uv", "run", "--no-sync", "python",
+             "scripts/ingest_knowledge.py"),
+        ])
+        self.assertEqual(output.getvalue(), "summary\n")
+        with self.assertRaises(compose.Rejected):
+            compose.arguments(["--minimal", "refresh-chatbot"])
 
     def test_reject_unsafe_command_before_docker(self):
         cases = (["down", "-v"], ["stop", "--volumes"], ["up", "-d", "-v"],

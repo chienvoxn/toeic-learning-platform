@@ -145,6 +145,11 @@ Chatbot là phần demo tùy chọn, xác nhận sau khi kiểm tra stack và ch
    docker compose exec chatbot-service uv run --no-sync python scripts/ingest_knowledge.py
    ```
    *(Lưu ý: Khi chuyển từ chế độ `fake` sang `GEMINI_API_KEY` thật, chạy lại lệnh trên với bản tăng `version` hoặc cập nhật lại vector để đồng bộ embedding của Gemini).*
+
+   Với stack E2E cổng 18088, chỉ điền `GEMINI_API_KEY` trong `e2e.env` bên ngoài
+   repo tại `%LOCALAPPDATA%\toeic-e2e` (Windows) hoặc `~/.toeic-e2e` (POSIX).
+   Để trống hoặc bỏ biến này để dùng chế độ degraded với LLM và embedding giả lập.
+   Xem lệnh rebuild, ingest và kiểm tra Gemini trong [hướng dẫn E2E](scripts/e2e/README.md#gemini-và-kho-mẹo-chatbot).
 3. **Chạy kiểm thử Smoke E2E qua Gateway:**
    ```powershell
    python scripts/e2e/chatbot/chatbot_smoke.py
