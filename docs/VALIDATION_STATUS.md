@@ -1,6 +1,36 @@
 # Validation status — TOEIC Microservices MVP
 
-## Exam upgrade verification — 24/11/2026 ICT
+## DEF-A verification at 6d3a216
+
+Baseline `6d3a2163f2911ffe6b809ab160f8ecff5d857413` on `develop-micro`, audited 17/12/2026 ICT. Results below are transcribed from **DEF-A · Đối chiếu kiến trúc và hồ sơ bảo vệ TOEIC**, sections 1–2 and the filtered log appendix. The architecture is traced to Compose and Gateway in the [architecture document](EXAM_ARCHITECTURE.md).
+
+| Evidence level | Scope | Result |
+|---|---|---|
+| source-verified | [Compose](../docker-compose.yml), Gateway and packages at baseline | 7 apps, 7 DB, 16 containers in Base Compose. |
+| test-verified | [GitHub Actions run 50007994550](https://github.com/chienvoxn/toeic-learning-platform/actions/runs/50007994550), started 15:14:01 ICT | **21/22 jobs passed**, overall failure. Compose & JavaScript failed at the E2E wrapper safety/regression step. |
+| test-verified | Local `python -m unittest discover -s scripts/e2e -v` at baseline | **32/33 passed**. `test_checkout_dotenv_canary_is_ignored_by_config_check` failed with `Unexpected service list` because Full inventories six app/DB pairs and Compose adds Chatbot. |
+| test-verified | Local `node --check web/app.js` at baseline | Exit 0. |
+| runtime-verified | Live target via loopback 18088 | 14 containers observed with no Chatbot pair. `/`, `/play/` and quiz list returned 200. Identity profile, Vocabulary decks and Game profile returned 401 to unauthenticated GETs. Gateway blocked the Listening internal probe and Chatbot health with 404. Image revision/digest and write-path smoke are pending. |
+
+### Test totals in baseline CI
+
+| Job or suite | DEF-A result |
+|---|---|
+| Java matrix, `mvn -B clean verify` | 6/6 jobs. Identity 14 passed. Content 482 passed and 59 skipped. Assessment 31 passed. Interaction 11 passed. Membership 1 passed. Vocabulary 50 passed and 9 skipped. **657 recorded, 589 passed, 68 skipped, 0 failures/errors**. |
+| Isolated PostgreSQL jobs | Content DB 86 passed, Content Listening 229, Interaction Listening 71, Vocabulary DB 78. Flyway/RBAC/media checks for Identity, Assessment and Membership passed 8, 9 and 3 respectively. |
+| F02 | 4 RabbitPublisher, 1 OutboxRetry, 2 InteractionPostgres, 1 GameRabbit, plus a separately executed routed ACK case. |
+| React | Lint, typecheck and build passed. Vitest reported 59 passing test files. |
+| Expo | Lint and typecheck passed. Jest reported 12 suites and 93 passing tests. |
+| Chatbot | Ruff lint/format and strict mypy passed. Pytest reported 30 passing unit/integration cases. |
+| Python full-stack | 4 scripts passed with the no-SKIP gate: smoke, quota contention, concurrent submit and fault injection. |
+
+The Java matrix and isolated jobs overlap, so their counts are reported per suite. The Vocabulary DB contract job used an Interaction JAR pinned at `4bf5331`. F02 and Interaction coverage also exercised the checkout at `6d3a216`.
+
+- QA-02 and QA-03 have test-verified CI coverage. Archive matching HTTP/SQL and recovery evidence with the selected defense revision.
+- QA-01 needs a valid Learner JWT 403 with before/after SQL counts at the selected revision. QA-04 needs a fresh isolated k6 run. Preserve the conditions of the [historical results](#recorded-baseline-and-historical-qa-runs).
+- K08 · **chờ Owner** for the official boilerplate and conformance confirmation. K01 · **chờ Owner** for the official topic approval. Confirm Chatbot inclusion after rehearsing it on the target.
+
+## Historical exam upgrade verification — 24/11/2026 ICT
 
 The submission baseline is `0112dc7`. The tests below ran against the Admin/Profile source in the working tree on `feature/exam-eve-upgrade` before packaging. The evidence records the run time and environment separately from historical baseline results.
 
@@ -13,7 +43,7 @@ The submission baseline is `0112dc7`. The tests below ran against the Admin/Prof
 | End-to-end smoke | 10 | 0 | 0 | [Smoke](evidence/exam-upgrade-20261124-122302-smoke.txt) |
 | Compose and HTTP preflight | 12/12 services running | 0 | 0 | [Compose and three HTTP 200 probes](evidence/exam-upgrade-20261124-122302-compose-gateway.txt) |
 
-The two static checks were `node --check web/app.js` and `git diff --check`. Prior Maven and smoke attempts hit HTTP timeouts. The table records the successful final runs. The workflow runs ordinary Maven verification and static checks. The isolated PostgreSQL fixture, browser tests and smoke are local evidence. [Actions for the upgrade branch](https://github.com/chienvoxn/toeic-learning-platform-microservices/actions?query=branch%3Afeature%2Fexam-eve-upgrade).
+The two static checks were `node --check web/app.js` and `git diff --check`. Prior Maven and smoke attempts hit HTTP timeouts. The table records the successful final runs. The workflow runs ordinary Maven verification and static checks. The isolated PostgreSQL fixture, browser tests and smoke are local evidence. [Historical Actions for the upgrade branch](https://github.com/chienvoxn/toeic-learning-platform-microservices/actions?query=branch%3Afeature%2Fexam-eve-upgrade).
 
 ## Historical baseline CI and live verification (24/11/2026)
 
@@ -54,7 +84,7 @@ Historical checkpoints retain the recorded revision, conditions and evidence. In
 
 Submission documentation checks passed for 219 relative paths and heading fragments across 11 Markdown files. Mermaid 11.17.2 parsed and rendered all 14 blocks in Chromium. PowerShell parsed the demo script and five README examples. `git diff --check` passed including new files, and detect-secrets reported zero findings across the seven changed text files. The 12 PNGs decoded successfully and were visually reviewed.
 
-## Verification at 41b192d
+## Historical verification at 41b192d
 
 | Stage | Result and evidence |
 |---|---|
