@@ -1,5 +1,21 @@
 # Validation status — TOEIC Microservices MVP
 
+## DEF-F5 verification at 741ef5d
+
+The checkout at `741ef5d7e7ae86b999eaaf80be868567e8c80f9e` was rebuilt on 17/12/2026 ICT in the existing `toeic-e2e` project on port 18088. The loopback gateway and seed data were used for QA-01, QA-02 and QA-04.
+
+| Evidence level | Scope | Result |
+|---|---|---|
+| runtime-verified | Rebuild and seed | 16/16 containers running. Flyway successful in six Java databases. Both seed runs exited 0 with the same counts for Listening lessons and quiz parts with required media. [Rebuild log](evidence/rebuild-741ef5d.txt) |
+| runtime-verified | QA-01 | PASS. Valid Learner JWT received 403 on quiz creation. SQL quiz count 56 to 56 and fixture-title count 0 to 0. Teacher/Admin creation, attempt ownership and FREE/PRO observations passed. |
+| runtime-verified | QA-02 | PASS. 10/10 HTTP 200 with identical `GRADED` results. One persisted grade and one `AttemptGraded` outbox row in SQL. |
+| test-verified | QA-03 | PASS in CI. 2/2 outage cases with persisted grades and matching delivery within 60 s of restoration (A 11.273 s and B 5.124 s). [CI fault injection log](evidence/qa03-fault-injection-ci-741ef5d.txt) |
+| runtime-verified | QA-04 | PASS. 50 VUs over 60 s. p95 72.80 ms, 0/5,755 HTTP failures, 17,265/17,265 validation checks passed. |
+
+Browser UI verification is **NOT_RUN**. The Browser panel remained signed out of the demo accounts at the time of capture. See the [UI verification matrix](SUBMISSION_EVIDENCE.md#def-f5-browser-ui).
+
+[Capture manifest and image IDs](evidence/741ef5d.md)
+
 ## DEF-A verification at 6d3a216
 
 Baseline `6d3a2163f2911ffe6b809ab160f8ecff5d857413` on `develop-micro`, audited 17/12/2026 ICT. Results below are transcribed from **DEF-A · Đối chiếu kiến trúc và hồ sơ bảo vệ TOEIC**, sections 1–2 and the filtered log appendix. The architecture is traced to Compose and Gateway in the [architecture document](EXAM_ARCHITECTURE.md).

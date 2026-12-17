@@ -1,5 +1,27 @@
 # Bộ bằng chứng nộp KTPM / KTHDV
 
+## DEF-F5 QA-01 to QA-04 (17/12/2026 ICT)
+
+Measurements are for `741ef5d7e7ae86b999eaaf80be868567e8c80f9e`. See the [image and evidence manifest](evidence/741ef5d.md) and [six-field quality scenarios](EXAM_ARCHITECTURE.md#quality-attribute-scenarios).
+
+| Scenario | Result against the project target | Evidence |
+|---|---|---|
+| QA-01 Security/RBAC | **PASS.** Valid Learner JWT received HTTP 403 on quiz creation. All quiz rows 56 to 56 and fixture-title rows 0 to 0. Teacher/Admin creation returned 200. Owner attempt read 200, unrelated Learner/Admin reads 404, FREE Premium start 403 and PRO Premium start 200. | [Runtime log](evidence/qa01-security-rbac-741ef5d.txt) |
+| QA-02 Concurrent submit | **PASS.** 10/10 HTTP 200, identical `GRADED` response with score 0/1. SQL confirmed the graded snapshot and one `AttemptGraded` row. | [Runtime log](evidence/qa02-concurrent-submit-741ef5d.txt) |
+| QA-03 Availability | **PASS in CI.** 2/2 isolated outage cases returned HTTP 200 and persisted grades. A observed one ready message with zero consumers. B observed `published=false` while RabbitMQ was stopped. The same event was visible in both databases and the authenticated activity API within 60 s (A 11.273 s and B 5.124 s from Compose restoration). | [CI fault injection log](evidence/qa03-fault-injection-ci-741ef5d.txt) |
+| QA-04 Performance | **PASS.** 50 VUs for 60 s with 500 ms think time. p95 72.80 ms against < 500 ms, 0/5,755 failed HTTP requests against < 1%, and 17,265/17,265 validation checks passed. | [k6 console](evidence/qa04-k6-run-741ef5d.txt) ? [JSON summary](evidence/qa04-k6-summary-741ef5d.json) |
+
+### DEF-F5 Browser UI
+
+The Browser panel remained signed out on the demo origin. The following authenticated checks require demo sign-in; screenshots were not captured.
+
+| Browser check | Result |
+|---|---|
+| Teacher vocabulary card add, edit, delete and reorder with immediate refresh; CSV export; valid and invalid CSV import | NOT_RUN |
+| Play personal deck add and edit with immediate refresh | NOT_RUN |
+| Learner profile password change confirmation | NOT_RUN |
+| Play profile Vietnamese level labels and absent Design System Preview button | NOT_RUN |
+
 ## Exam upgrade evidence — 24/11/2026 ICT
 
 The local runs cover the Admin/Profile code on `feature/exam-eve-upgrade` above submission baseline `0112dc7`. Files contain selected assertion lines or status output, with capture/source timestamps and sensitive values excluded.

@@ -1,0 +1,22 @@
+Command: TOEIC_E2E=1 GATEWAY_URL=http://127.0.0.1:18088 python -B -u tests/test_concurrent_submit.py
+Target per EXAM_ARCHITECTURE: 10 HTTP 200, same GRADED result, one persisted grade and one AttemptGraded outbox record.
+SQL used the wrapper qa-read-database command. The synthetic test attempt remains.
+
+Start 2026-12-17T19:49:18.9679747+07:00; SHA 741ef5d7e7ae86b999eaaf80be868567e8c80f9e
+QA-02 Concurrent Submit | 2026-12-17T12:49:22.954699+00:00 | http://127.0.0.1:18088
+Attempt ID: 74c5372d-7377-4333-b02e-455d110a8df6
+Saved choice A for question d7e80488-485e-4524-96cf-a4a4295161e4; status=IN_PROGRESS
+Submit 01: HTTP 200; 87.3 ms; status=GRADED; score=0/1
+Submit 02: HTTP 200; 142.6 ms; status=GRADED; score=0/1
+Submit 03: HTTP 200; 101.5 ms; status=GRADED; score=0/1
+Submit 04: HTTP 200; 178.9 ms; status=GRADED; score=0/1
+Submit 05: HTTP 200; 128.7 ms; status=GRADED; score=0/1
+Submit 06: HTTP 200; 159.3 ms; status=GRADED; score=0/1
+Submit 07: HTTP 200; 55.9 ms; status=GRADED; score=0/1
+Submit 08: HTTP 200; 42.4 ms; status=GRADED; score=0/1
+Submit 09: HTTP 200; 115.5 ms; status=GRADED; score=0/1
+Submit 10: HTTP 200; 72.3 ms; status=GRADED; score=0/1
+HTTP 200: 10/10; identical graded responses: True
+PostgreSQL: {"correct": 0, "graded": true, "outboxCount": 1, "snapshotCorrect": 0, "status": "GRADED"}
+QA-02 PASS: 10 identical graded responses, matching DB grade, one AttemptGraded row
+Exit=0; end 2026-12-17T19:49:32.1121758+07:00

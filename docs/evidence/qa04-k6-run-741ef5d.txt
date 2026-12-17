@@ -1,0 +1,49 @@
+Command: GATEWAY_URL=http://127.0.0.1:18088 k6 run --quiet --no-color --summary-export <temp>/qa04.json <temp>/load.js
+k6 v2.4.0 for Windows. Script restored unchanged from 2fd4ed827472d2de5feff2f31b61aef7663d9258:tests/load.js.
+Public quiz list GET only. 50 VUs, 60 s, 500 ms think time. Seed complete before measurement.
+Target per EXAM_ARCHITECTURE: p95 < 500 ms, HTTP failure rate < 1%, all three checks pass.
+
+Start 2026-12-17T19:48:17.7120381+07:00; SHA 741ef5d7e7ae86b999eaaf80be868567e8c80f9e
+
+
+  ? THRESHOLDS
+
+    checks
+    ? 'rate==1' rate=100.00%
+
+    http_req_duration
+    ? 'p(95)<500' p(95)=72.8ms
+
+    http_req_failed
+    ? 'rate<0.01' rate=0.00%
+
+
+  ? TOTAL RESULTS
+
+    checks_total.......: 17265   285.012981/s
+    checks_succeeded...: 100.00% 17265 out of 17265
+    checks_failed......: 0.00%   0 out of 17265
+
+    ? HTTP 200
+    ? JSON content type
+    ? non-empty public QuizView list
+
+    HTTP
+    http_req_duration..............: med=9.94ms   p(90)=46.86ms  p(95)=72.8ms   p(99)=151.99ms
+      { expected_response:true }...: med=9.94ms   p(90)=46.86ms  p(95)=72.8ms   p(99)=151.99ms
+    http_req_failed................: 0.00%  0 out of 5755
+    http_reqs......................: 5755   95.004327/s
+
+    EXECUTION
+    iteration_duration.............: med=512.04ms p(90)=553.59ms p(95)=578.44ms p(99)=666.6ms
+    iterations.....................: 5755   95.004327/s
+    vus............................: 50     min=50        max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 9.1 MB 150 kB/s
+    data_sent......................: 535 kB 8.8 kB/s
+
+
+
+k6 exit=0; end 2026-12-17T19:49:18.9305941+07:00
