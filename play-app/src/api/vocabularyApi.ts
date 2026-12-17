@@ -31,7 +31,9 @@ export function fetchDeckDetail(
 ): Promise<DeckDetailView> {
   const query = includeDeleted ? '?includeDeleted=true' : '';
   return apiRequest<DeckDetailView>(
-    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}${query}`
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}${query}`,
+    // The metadata ETag can stay unchanged when the cards change.
+    { cache: 'no-store' },
   );
 }
 
@@ -46,6 +48,13 @@ export function fetchStudyQueue(
   params.set('limit', String(limit));
   return apiRequest<StudyQueueView>(
     `/ms/v1/vocabulary/reviews/queue?${params.toString()}`
+  );
+}
+
+export function reorderCards(deckId: string, orderedCardIds: string[]) {
+  return apiRequest<FlashcardDetailView[]>(
+    `/ms/v1/vocabulary/decks/${encodeURIComponent(deckId)}/cards/order`,
+    { method: 'PUT', body: JSON.stringify({ orderedCardIds }) },
   );
 }
 

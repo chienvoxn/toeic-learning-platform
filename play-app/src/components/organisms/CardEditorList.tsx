@@ -22,6 +22,8 @@ export interface CardEditorListProps {
   onEditCard: (card: CardEditorItem) => void;
   onDeleteCard: (cardId: string) => void;
   onRestoreCard: (cardId: string) => void;
+  onMoveCard: (cardId: string, offset: -1 | 1) => void;
+  isReordering: boolean;
   busyCardId?: string | null;
 }
 
@@ -30,6 +32,8 @@ export function CardEditorList({
   onEditCard,
   onDeleteCard,
   onRestoreCard,
+  onMoveCard,
+  isReordering,
   busyCardId = null,
 }: CardEditorListProps) {
   if (cards.length === 0) {
@@ -42,11 +46,14 @@ export function CardEditorList({
     );
   }
 
+  const activeCards = cards.filter((card) => !card.deletedAt);
+  const activeIndices = new Map(activeCards.map((card, index) => [card.cardId, index]));
   return (
     <View style={styles.list}>
       {cards.map((card) => {
         const isDeleted = Boolean(card.deletedAt);
         const isBusy = busyCardId === card.cardId;
+        const activeIndex = activeIndices.get(card.cardId) ?? -1;
 
         return (
           <LipSurface key={card.cardId} style={styles.card}>
@@ -82,6 +89,16 @@ export function CardEditorList({
                 />
               ) : (
                 <>
+                  <Button label="Lên" variant="outline"
+                    accessibilityLabel={`Di chuyển ${card.englishWord} lên`}
+                    disabled={activeIndex <= 0 || isReordering || busyCardId !== null}
+                    onPress={() => onMoveCard(card.cardId, -1)}
+                  />
+                  <Button label="Xuống" variant="outline"
+                    accessibilityLabel={`Di chuyển ${card.englishWord} xuống`}
+                    disabled={activeIndex >= activeCards.length - 1 || isReordering || busyCardId !== null}
+                    onPress={() => onMoveCard(card.cardId, 1)}
+                  />
                   <Button
                     label="Sửa"
                     onPress={() => onEditCard(card)}

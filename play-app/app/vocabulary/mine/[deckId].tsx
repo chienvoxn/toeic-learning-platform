@@ -22,6 +22,7 @@ import {
   useCreateCard,
   useDeleteCard,
   useDeleteDeck,
+  useReorderCards,
   useRestoreCard,
   useTransitionDeck,
   useUpdateCard,
@@ -86,6 +87,7 @@ export default function MyDeckDetailScreen() {
   const updateCardMutation = useUpdateCard(resolvedDeckId);
   const deleteCardMutation = useDeleteCard(resolvedDeckId);
   const restoreCardMutation = useRestoreCard(resolvedDeckId);
+  const reorderMutation = useReorderCards(resolvedDeckId);
 
   useEffect(() => {
     if (!data?.deck) return;
@@ -306,6 +308,25 @@ export default function MyDeckDetailScreen() {
     } finally {
       isSubmittingRef.current = false;
       setBusyCardId(null);
+    }
+  };
+
+  const handleMoveCard = async (cardId: string, offset: -1 | 1) => {
+    if (!data || isSubmittingRef.current) return;
+    const cardIds = data.cards.filter((card) => !card.deletedAt).map((card) => card.cardId);
+    const index = cardIds.indexOf(cardId);
+    const destination = index + offset;
+    if (index < 0 || destination < 0 || destination >= cardIds.length) return;
+    [cardIds[index], cardIds[destination]] = [cardIds[destination], cardIds[index]];
+    isSubmittingRef.current = true;
+    setFeedback(null);
+    try {
+      await reorderMutation.mutateAsync(cardIds);
+      setFeedback({ tone: 'muted', text: 'Đã cập nhật thứ tự thẻ.' });
+    } catch (e) {
+      setFeedback({ tone: 'danger', text: formatVocabularyError(e) });
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -537,6 +558,8 @@ export default function MyDeckDetailScreen() {
                 }}
                 onDeleteCard={(cardId) => void handleDeleteCard(cardId)}
                 onRestoreCard={(cardId) => void handleRestoreCard(cardId)}
+                onMoveCard={(cardId, offset) => void handleMoveCard(cardId, offset)}
+                isReordering={reorderMutation.isPending}
                 busyCardId={busyCardId}
               />
             </>

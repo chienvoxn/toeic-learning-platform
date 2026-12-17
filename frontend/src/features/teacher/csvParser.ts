@@ -48,7 +48,7 @@ interface ParsedRecord {
  * - CRLF and LF line endings
  * - Accurate 1-based start line numbers for records
  */
-function tokenizeCsv(content: string, delimiter: string, errors: string[]): ParsedRecord[] {
+export function tokenizeCsv(content: string, delimiter: string, errors: string[], keepBlankFields = false): ParsedRecord[] {
   const records: ParsedRecord[] = [];
   let currentRow: string[] = [];
   let currentCell = '';
@@ -85,11 +85,13 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
         i++; // handle CRLF
       }
       currentRow.push(currentCell.trim());
+      const hasContent = keepBlankFields
+        ? currentRow.length > 1 || currentCell.length > 0
+        : currentRow.some((c) => c.length > 0);
       currentCell = '';
       quoteClosed = false;
 
       // Only push non-empty rows
-      const hasContent = currentRow.some((c) => c.length > 0);
       if (hasContent) {
         records.push({ lineNum: recordStartLine, cols: currentRow });
       }
@@ -115,7 +117,9 @@ function tokenizeCsv(content: string, delimiter: string, errors: string[]): Pars
 
   // Push final cell/row if remaining
   currentRow.push(currentCell.trim());
-  const hasContent = currentRow.some((c) => c.length > 0);
+  const hasContent = keepBlankFields
+    ? currentRow.length > 1 || currentCell.length > 0
+    : currentRow.some((c) => c.length > 0);
   if (hasContent) {
     records.push({ lineNum: recordStartLine, cols: currentRow });
   }

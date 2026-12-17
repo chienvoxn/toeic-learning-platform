@@ -51,6 +51,15 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const response = await apiResponse(endpoint, options);
+  // Successful mutations can return an empty HTTP 200 as well as a 204.
+  if (response.status === 204 || response.headers.get('content-length') === '0' || response.body === null) {
+    return {} as T;
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function apiResponse(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers || {});
 
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
@@ -89,10 +98,5 @@ export async function apiRequest<T>(
     throw new ApiError(response.status, message, errorData);
   }
 
-  // Successful mutations can return an empty HTTP 200 as well as a 204.
-  if (response.status === 204 || response.headers.get('content-length') === '0' || response.body === null) {
-    return {} as T;
-  }
-
-  return response.json() as Promise<T>;
+  return response;
 }

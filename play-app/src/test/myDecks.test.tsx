@@ -52,6 +52,36 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('VG-V4c Learner My Decks, Cards, Copy, and Validation', () => {
+  it('moves a live card and refetches the new order without sending deleted cards', async () => {
+    const first = { cardId: 'one', englishWord: 'first', vietnameseMeaning: 'thứ nhất', version: 0 };
+    const second = { cardId: 'two', englishWord: 'second', vietnameseMeaning: 'thứ hai', version: 0 };
+    let cards = [first, second];
+    const fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT' && url.endsWith('/cards/order')) {
+        cards = [second, first];
+        return jsonResponse(cards);
+      }
+      return jsonResponse({
+        deck: {
+          deckId: 'deck-1', title: 'My Deck', category: 'BUSINESS', cefrLevel: 'B1',
+          version: 0, totalCards: 2, status: 'ACTIVE', visibility: 'PRIVATE',
+        },
+        cards: [...cards, { ...first, cardId: 'deleted', englishWord: 'deleted', deletedAt: '2026-12-01' }],
+      });
+    });
+    global.fetch = fetchMock;
+    const { findByLabelText, findByText } = render(<MyDeckDetailScreen />, { wrapper: createWrapper() });
+    fireEvent.press(await findByLabelText('Di chuyển second lên'));
+    await findByText('Đã cập nhật thứ tự thẻ.');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/cards/order'),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ orderedCardIds: ['two', 'one'] }) }),
+    );
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('/decks/deck-1'),
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
 
   it('validates plain text against <, >, control chars, and length limits', () => {
     expect(

@@ -5,6 +5,7 @@ import {
   createDeck,
   deleteCard,
   deleteDeck,
+  reorderCards,
   restoreCard,
   transitionDeck,
   updateCard,
@@ -127,10 +128,10 @@ export function useCreateCard(deckId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CardInputRequest) => createCard(deckId, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] });
-    },
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] }),
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] }),
+    ]),
   });
 }
 
@@ -146,9 +147,7 @@ export function useUpdateCard(deckId: string) {
       contentVersion: number;
       payload: CardInputRequest;
     }) => updateCard(deckId, cardId, contentVersion, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] }),
     onError: (error) => {
       if (isStaleVersionError(error)) {
         void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
@@ -161,10 +160,10 @@ export function useDeleteCard(deckId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (cardId: string) => deleteCard(deckId, cardId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] });
-    },
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] }),
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] }),
+    ]),
   });
 }
 
@@ -172,9 +171,17 @@ export function useRestoreCard(deckId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (cardId: string) => restoreCard(deckId, cardId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] });
-      void queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] });
-    },
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] }),
+      queryClient.invalidateQueries({ queryKey: ['vocabulary', 'my-decks'] }),
+    ]),
+  });
+}
+
+export function useReorderCards(deckId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (cardIds: string[]) => reorderCards(deckId, cardIds),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vocabulary', 'deck', deckId] }),
   });
 }

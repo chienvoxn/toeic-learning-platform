@@ -84,7 +84,7 @@ public class DeckCsvService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CsvImportResult importCsv(Actor actor, UUID deckId, String mode, byte[] fileBytes) {
+    public CsvImportResult importCsv(Actor actor, UUID deckId, String mode, Long expectedVersion, byte[] fileBytes) {
         if (mode != null && !"APPEND".equalsIgnoreCase(mode)) {
             throw new DeckOperationException(400, "VALIDATION_ERROR", "Only mode=APPEND is supported");
         }
@@ -101,6 +101,9 @@ public class DeckCsvService {
         Deck deck = decks.lockForUpdate(deckId)
                 .orElseThrow(() -> new DeckNotFoundException("Deck not found: " + deckId));
         access.check(new DeckAccessPolicy.Access(actor, now, false), deck, Action.IMPORT);
+        if (expectedVersion != null && expectedVersion != deck.getVersion()) {
+            throw new StaleVersionException("Deck version has changed");
+        }
         if (deck.getStatus() != DeckStatus.ACTIVE || deck.getVisibility() != DeckVisibility.PRIVATE) {
             throw new DeckOperationException(409, "INVALID_STATE_TRANSITION",
                     "CSV import is only allowed into ACTIVE PRIVATE decks");
