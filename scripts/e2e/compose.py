@@ -26,6 +26,8 @@ FULL = (*FLYWAY_CONTEXTS, "chatbot")
 MINIMAL = FLYWAY_CONTEXTS[:3]
 SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "INTERNAL_SERVICE_KEY", "RABBIT_PASSWORD",
                "LISTENING_MEDIA_SIGNING_KEY", "SMOKE_LEARNER_PASSWORD")
+OPTIONAL_SECRET_KEYS = ("GEMINI_API_KEY",)
+CHATBOT_MODES = {"gemini": "Gemini configured", "fake": "degraded (fake LLM, no Gemini key)"}
 _SYNTHETIC_REGISTRY_FILE = ROOT / "scripts" / "e2e" / "import" / "synthetic-registry.json"
 _SYNTHETIC_REGISTRY_JSON = (
     json.dumps(json.loads(_SYNTHETIC_REGISTRY_FILE.read_text(encoding="utf-8")), separators=(",", ":"))
@@ -231,10 +233,12 @@ def validate_config(config, env):
                 "IMPORT_SYNTHETIC_REGISTRY_JSON"):
         require(content.get(key) == env[key], f"Wrong effective {key}.")
     chatbot = services["chatbot-service"]["environment"]
-    require(chatbot.get("CHATBOT_LLM_MODE") == "fake" and chatbot.get("GEMINI_API_KEY") == "",
+    gemini_key = env.get("GEMINI_API_KEY", "")
+    mode = "gemini" if gemini_key else "fake"
+    require(chatbot.get("CHATBOT_LLM_MODE") == mode and chatbot.get("GEMINI_API_KEY") == gemini_key,
             "Unsafe Chatbot provider settings.")
     return {"project": PROJECT, "gateway": GATEWAY, "rabbitUiPort": 15673, "gatewayImage": IMAGE,
-            "chatbot": "degraded (fake LLM, no Gemini key)",
+            "chatbot": CHATBOT_MODES[mode],
             "listening": content["LISTENING_ENABLED"],
             "youtube": content["LISTENING_YOUTUBE_ENABLED"], "youtubeKeyPresent": bool(content["YOUTUBE_API_KEY"])}
 
@@ -322,7 +326,8 @@ class Stack:
         values = {}
         for line in self.env_file.read_text(encoding="utf-8").splitlines():
             key, _, value = line.partition("=")
-            require(key in (*SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE") and key not in values,
+            require(key in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS, *FIXED, "ALLOW_DEMO_PLAN_CHANGE")
+                    and key not in values,
                     "Unexpected or duplicate variable in e2e.env.")
             values[key] = value
         require(all(key == "IMPORT_SYNTHETIC_REGISTRY_JSON" or values.get(key) == value
@@ -330,8 +335,14 @@ class Stack:
                 all(re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")) for key in SECRET_KEYS),
                 "Invalid e2e.env.")
         self.secrets = [values[key] for key in SECRET_KEYS]
+        gemini_key = values.get("GEMINI_API_KEY", "")
+        require(not gemini_key or re.fullmatch(r"[A-Za-z0-9_-]+", gemini_key),
+                "Expected an unquoted GEMINI_API_KEY token or an empty value.")
+        if gemini_key:
+            self.secrets.append(gemini_key)
         require(values.get("ALLOW_DEMO_PLAN_CHANGE", "true") == "true", "Invalid E2E demo plan flag.")
         self.env.update(values, YOUTUBE_API_KEY="", ALLOW_DEMO_PLAN_CHANGE="true",
+                        GEMINI_API_KEY=gemini_key, CHATBOT_LLM_MODE="gemini" if gemini_key else "fake",
                         IMPORT_SYNTHETIC_REGISTRY_JSON=_SYNTHETIC_REGISTRY_JSON)
         require(self.accounts.is_file() and self.accounts.resolve() == self.accounts,
                 "Missing fixed accounts.json.")
@@ -473,12 +484,23 @@ class Stack:
         if "chatbot-service" in self.apps:
             self.compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120",
                          "chatbot-service", timeout=300)
-            print("Chatbot running in degraded mode (fake LLM, no Gemini key).")
+            mode = services["chatbot-service"]["environment"]["CHATBOT_LLM_MODE"]
+            print(f"Chatbot: {CHATBOT_MODES[mode]}.")
         self.containers(services, (*self.databases, "rabbitmq", *self.apps), active=True)
         require(self.flags() == {"listening": "true", "youtube": "false", "youtubeKeyPresent": False},
                 "Content flags are unsafe.")
         self.ready(listening=True)
         self.media_space(0, 0)
+
+    def refresh_chatbot(self, services):
+        self.containers(services, ("gateway", "chatbot-db"), active=True)
+        self.build("chatbot-service")
+        self.compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "120",
+                     "chatbot-service", timeout=300)
+        self.containers(services, ("gateway", "chatbot-db", "chatbot-service"), active=True)
+        summary = self.compose("exec", "-T", "chatbot-service", "uv", "run", "--no-sync",
+                               "python", "scripts/ingest_knowledge.py", timeout=300)
+        print(self.redact(summary), end="")
 
     def seed(self):
         self.ready()
@@ -540,7 +562,7 @@ def arguments(argv):
     parser.add_argument("--since")
     parser.add_argument("action", choices=("init", "config", "build", "up", "stop", "start", "ps", "logs",
                                             "flyway", "probe-media", "media-space", "content-flags",
-                                            "recreate-content", "seed", "seed-demo", "check-accounts",
+                                            "recreate-content", "refresh-chatbot", "seed", "seed-demo", "check-accounts",
                                             "smoke-sql", "smoke-internal", "smoke-logs", *QA_ACTIONS))
     parser.add_argument("parameters", nargs="*")
     parser.add_argument("-d", action="store_true")
@@ -552,6 +574,7 @@ def arguments(argv):
     require(args.since is None or args.action == "logs", "Unexpected --since.")
     require(not args.dry_run or args.action != "config-check", "Use config for dry runs.")
     require(not args.d or args.action == "up", "Unexpected -d.")
+    require(not args.minimal or args.action != "refresh-chatbot", "Chatbot requires the full E2E stack.")
     if args.action == "up":
         require(args.d and not parameters, "Expected up -d.")
     elif args.action in QA_SQL:
@@ -639,6 +662,8 @@ def run(args, stack):
         stack.build(parameters[0])
     elif action == "up":
         stack.up(services)
+    elif action == "refresh-chatbot":
+        stack.refresh_chatbot(services)
     elif action == "stop":
         stack.containers(services, ("gateway",))
         stack.compose("stop")

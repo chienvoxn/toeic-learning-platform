@@ -31,6 +31,36 @@ Chỉ dùng wrapper để vận hành Compose cho E2E. Dùng stop để giữ d�
 Tuyệt đối tránh docker compose down -v. Lần up -d tiếp theo dùng lại volume.
 start bật lại các container đã dừng với cấu hình Content an toàn.
 
+### Gemini và kho mẹo Chatbot
+
+Trên stack Full, thêm một dòng `GEMINI_API_KEY=` vào `e2e.env` bên ngoài repo
+và điền khóa ngay sau dấu bằng, không ngoặc kép. Nhập khóa trực tiếp trong tệp
+cục bộ. Giữ khóa ngoài chat, PR, ảnh chụp và log. Nếu biến vắng mặt hoặc rỗng,
+Chatbot chạy degraded với LLM và embedding giả lập. Khi có khóa, Chatbot chạy
+Gemini fail-closed. Lỗi từ Gemini sẽ trả thông báo tạm thời gián đoạn.
+
+Nếu kho mẹo trong `chatbot-db` đã được nạp bằng embedding giả, tăng trường
+`version` trong front matter của các tài liệu Part 1–7 tại
+`chatbot-service/knowledge/tips/` trước khi cập nhật. Ingest bỏ qua phiên bản
+đã nạp có nội dung và trạng thái trùng khớp. Tăng phiên bản sẽ tạo vector mới
+và archive bản đã xuất bản cũ. Thực hiện tương tự khi chuyển lại sang chế độ fake.
+
+Khi gateway và `chatbot-db` đang chạy, kiểm tra cấu hình, rồi build và cập nhật
+riêng Chatbot, đợi health check và ingest kho mẹo:
+
+    ./scripts/e2e/compose.ps1 --dry-run config
+    ./scripts/e2e/compose.ps1 refresh-chatbot
+
+Trên POSIX dùng `sh scripts/e2e/compose.sh` với các đối số tương ứng.
+`config` chỉ hiển thị chế độ dự kiến. Đọc bản tóm tắt ingest để kiểm tra
+`embeddingModel` và số tệp đã nạp hoặc bỏ qua. Sau đó đăng nhập trên cổng
+18088 và hỏi mẹo một Part, kiểm tra câu trả lời có trích dẫn từ kho mẹo.
+Câu chào được xử lý nội bộ, nên hãy thử bằng câu hỏi về mẹo TOEIC để kiểm tra Gemini.
+Chạy lại `refresh-chatbot` với cùng tài liệu giữ nguyên bản ghi đã nạp.
+
+Gemini nhận câu hỏi, một phần lịch sử hội thoại và các đoạn mẹo được truy xuất
+khi cần. Chỉ dùng câu hỏi thử nghiệm, tránh nhập thông tin cá nhân hoặc bí mật.
+
 Full là mặc định. Thêm -Minimal trong PowerShell hoặc --minimal trên POSIX vào
 trước lệnh để chạy Identity, Content và Interaction cùng ba DB, RabbitMQ và
 gateway. Minimal chỉ cung cấp bằng chứng từng phần. up -d build lần lượt và chờ

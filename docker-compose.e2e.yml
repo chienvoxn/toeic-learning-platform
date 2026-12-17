@@ -7,5 +7,5 @@ services:
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
   chatbot-service:
     environment:
-      CHATBOT_LLM_MODE: "fake"
-      GEMINI_API_KEY: ""
+      CHATBOT_LLM_MODE: ${CHATBOT_LLM_MODE:-fake}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
