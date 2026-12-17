@@ -220,4 +220,48 @@ describe('structured exam contract', () => {
     await waitFor(() => expect(api).toHaveBeenCalledWith('/ms/v1/contents/quizzes'));
     expect(screen.getByRole('button', { name: 'Quiz theo Part' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it.each([false, true])('submits after a progress 422 (early submit rejection: %s)', async (early) => {
+    vi.useFakeTimers();
+    const handle = api.getMockImplementation()!;
+    let submissions = 0;
+    api.mockImplementation(async (endpoint, options) => {
+      if (endpoint === `${path}/progress` && submissions === 0) {
+        throw new ApiError(422, 'Invalid attempt progress');
+      }
+      if (endpoint === `${path}/submit`) {
+        expect(JSON.parse(String(options?.body))).toEqual({ reason: 'TIME_LIMIT' });
+        submissions++;
+        if (early && submissions === 1) throw new ApiError(422, 'Time limit not reached');
+      }
+      return handle(endpoint, options);
+    });
+    renderRoute('/exam/a');
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(submissions).toBe(1);
+    if (early) {
+      expect(screen.getByText(/Máy chủ chưa xác nhận đã hết giờ/)).toBeVisible();
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+    }
+    expect(screen.getByText('Đã chấm bài')).toBeVisible();
+    expect(submissions).toBe(early ? 2 : 1);
+  });
+
+  it('keeps the legacy timeout advisory without submitting the quiz', async () => {
+    vi.useFakeTimers();
+    const handle = api.getMockImplementation()!;
+    api.mockImplementation(async (endpoint, options) => {
+      if (endpoint === path) return {
+        ...attempt, testId: undefined, quizId: 'legacy', durationMinutes: undefined, progress: null,
+      };
+      if (endpoint === '/ms/v1/contents/quizzes/legacy') return {};
+      return handle(endpoint, options);
+    });
+    renderRoute('/exam/a');
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+    expect(screen.getByText('Hết giờ tham khảo — Bạn vẫn có thể tiếp tục làm bài.')).toBeVisible();
+    expect(api.mock.calls.some(([endpoint]) => endpoint === `${path}/submit`)).toBe(false);
+  });
 });

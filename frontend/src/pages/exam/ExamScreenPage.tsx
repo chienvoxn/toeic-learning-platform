@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { formatPartName } from '@/lib/utils';
 import { AttemptView, ExamProgress } from '@/types/attempt';
+import { ApiError } from '@/types/api';
 import { QuizDetail } from '@/types/quiz';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useExamLayoutContext } from '@/layouts/ExamLayout';
@@ -108,6 +109,7 @@ export function ExamScreenPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isBackendGradedLocked, setIsBackendGradedLocked] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [retryTimeout, setRetryTimeout] = useState(false);
   const [statusAlertMessage, setStatusAlertMessage] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
@@ -121,6 +123,7 @@ export function ExamScreenPage() {
   const verifyPromiseRef = useRef<Promise<'GRADED' | 'IN_PROGRESS' | 'ERROR'> | null>(null);
   const onAutosaveConflictRef = useRef<(conflictAttemptId: string) => void>(() => {});
   const autoSubmitStarted = useRef(false);
+  const waitedForProgress = useRef(false);
   const submitOnTimeout = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -175,6 +178,7 @@ export function ExamScreenPage() {
     isExitBypassRef.current = false;
     verifyPromiseRef.current = null;
     autoSubmitStarted.current = false;
+    waitedForProgress.current = false;
     setCurrentIndex(0);
     setRestoredProgress(null);
     setProgressReady(false);
@@ -184,6 +188,7 @@ export function ExamScreenPage() {
     setIsSubmitting(false);
     setIsBackendGradedLocked(false);
     setSubmitError(null);
+    setRetryTimeout(false);
     setStatusAlertMessage(null);
   }, [attemptId]);
 
@@ -291,7 +296,7 @@ export function ExamScreenPage() {
     hydratedAttemptIdRef.current === attempt?.id ? restoredProgress?.elapsedSeconds : undefined);
 
   const timedOut = Boolean(attempt?.testId && isCurrentTimerSession && progressReady && isTimeUp);
-  const { flush: saveProgress, flushElapsed, stop: stopProgress, status: progressStatus } = useExamProgress(
+  const { flush: saveProgress, stop: stopProgress, status: progressStatus } = useExamProgress(
     progressReady && hydratedAttemptIdRef.current === attemptId && attempt?.id === attemptId &&
       attempt?.status === 'IN_PROGRESS' &&
       attempt.resumable !== false && !isBackendGradedLocked ? attemptId : undefined,
@@ -300,6 +305,7 @@ export function ExamScreenPage() {
     restoredProgress,
     attempt?.progress ?? null,
     attempt?.status === 'GRADED' ? attempt.id : undefined,
+    Boolean(attempt?.testId),
   );
 
   stopProgressRef.current = stopProgress;
@@ -523,6 +529,7 @@ export function ExamScreenPage() {
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
+    setRetryTimeout(false);
     if (timedOut) setIsConfirmOpen(false);
 
     try {
@@ -560,10 +567,17 @@ export function ExamScreenPage() {
       }
 
       if (timedOut && attempt.durationMinutes) {
-        const savedLimit = await flushElapsed(attempt.durationMinutes * 60);
+        const progressResult = await saveProgress(true);
         if (!isMountedRef.current || activeAttemptIdRef.current !== targetAttemptId ||
           attemptSessionSeqRef.current !== sessionSeqAtStart || isBackendGradedLockedRef.current) return;
-        if (!savedLimit) throw new Error('Chưa lưu được thời gian làm bài. Vui lòng thử nộp lại.');
+        if (progressResult === 'waiting' && !waitedForProgress.current) {
+          waitedForProgress.current = true;
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+          setSubmitError('Đang chờ máy chủ đủ thời gian làm bài. Hệ thống sẽ thử lại sau vài giây.');
+          setRetryTimeout(true);
+          return;
+        }
       }
 
       // 3. Submit attempt for idempotent server-side grading
@@ -617,7 +631,11 @@ export function ExamScreenPage() {
 
       isSubmittingRef.current = false;
       setIsSubmitting(false);
-      setSubmitError(formatSubmitError(err));
+      const early = timedOut && err instanceof ApiError && err.status === 422;
+      setSubmitError(early
+        ? 'Máy chủ chưa xác nhận đã hết giờ. Hệ thống sẽ thử nộp lại sau vài giây.'
+        : formatSubmitError(err));
+      setRetryTimeout(timedOut && (early || !(err instanceof ApiError) || err.status >= 500));
     }
   };
 
@@ -632,9 +650,15 @@ export function ExamScreenPage() {
   useEffect(() => {
     if (!timedOut || !submitError || !isAttemptInProgress) return;
     const retry = () => submitOnTimeout.current();
+    const timer = retryTimeout ? window.setInterval(() => {
+      if (navigator.onLine) retry();
+    }, 3000) : undefined;
     window.addEventListener('online', retry);
-    return () => window.removeEventListener('online', retry);
-  }, [timedOut, submitError, isAttemptInProgress]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [timedOut, submitError, retryTimeout, isAttemptInProgress, attemptId]);
 
   // Loading State
   if (isAttemptLoading || (attempt && !isFetchedAfterMount)) {

@@ -103,6 +103,23 @@ describe('exam progress', () => {
     expect(localStorage.getItem(`toeic-exam-progress:${attempt.id}`)).toBeNull();
   });
 
+  it('queues structured elapsed until the observed server checkpoint allows it', async () => {
+    vi.useFakeTimers();
+    const draft = { ...saved, elapsedSeconds: 78, clientRevision: 4 };
+    const { result } = renderHook(() =>
+      useExamProgress(attempt.id, 2, 78, draft, saved, undefined, true)
+    );
+    await act(async () => {
+      expect(await result.current.flush(true)).toBe('waiting');
+    });
+    expect(api).not.toHaveBeenCalled();
+    expect(getResumeProgress(attempt)).toEqual(draft);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await act(async () => result.current.flush(true));
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledWith(endpoint, expect.objectContaining({ body: JSON.stringify(draft) }));
+  });
+
   it('shows the expiry state for a direct link and returns to history without writing progress', async () => {
     api.mockImplementation(async () => ({ ...attempt, resumable: false }));
     renderExam();
