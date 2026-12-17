@@ -17,6 +17,17 @@ export interface DeckSummaryView {
   reviewCards: number;
   longTermCards: number;
   displayOrder: number;
+  isSystemGenerated?: boolean;
+  ownerType?: string;
+  isMine?: boolean;
+  visibility?: DeckVisibility;
+  status?: DeckStatus;
+  version?: number;
+  license?: DeckLicense | string | null;
+  authorAttribution?: string | null;
+  sourceNote?: string | null;
+  copiedFromDeckId?: string | null;
+  removedReasonCode?: string | null;
 }
 
 export interface FlashcardDetailView {
@@ -36,6 +47,8 @@ export interface FlashcardDetailView {
   dueAt: string | null;
   isDueNow: boolean;
   version: number;
+  contentVersion?: number;
+  deletedAt?: string | null;
 }
 
 export interface DeckDetailView {
@@ -158,4 +171,78 @@ export interface VocabularyErrorResponse {
   code: string;
   message: string;
   details?: unknown;
+}
+
+export type DeckStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED' | 'REMOVED';
+export type DeckVisibility = 'PRIVATE' | 'PUBLIC';
+export type DeckLicense =
+  | 'OWNER_CREATED'
+  | 'CC0'
+  | 'CC_BY'
+  | 'CC_BY_SA'
+  | 'OTHER_DECLARED';
+
+export const VOCABULARY_CATEGORIES = [
+  'BUSINESS',
+  'FINANCE',
+  'TRAVEL',
+  'TECHNOLOGY',
+  'OFFICE',
+  'OTHER',
+] as const;
+
+export const VOCABULARY_CEFR_LEVELS = [
+  'A1',
+  'A2',
+  'B1',
+  'B2',
+  'C1',
+  'C2',
+] as const;
+
+export const VOCABULARY_FIELD_LIMITS = {
+  deckTitle: 160,
+  deckDescription: 500,
+  cefrLevel: 10,
+  authorAttribution: 200,
+  sourceNote: 500,
+  englishWord: 120,
+  ipa: 120,
+  partOfSpeech: 32,
+  vietnameseMeaning: 300,
+  exampleSentenceEn: 500,
+  exampleSentenceVi: 500,
+  toeicTip: 400,
+} as const;
+
+export interface DeckMetadataRequest {
+  title: string;
+  description: string;
+  category: string;
+  cefrLevel: string;
+  license?: string | null;
+  authorAttribution?: string | null;
+  sourceNote?: string | null;
+}
+
+export interface PublishDeckRequest {
+  license: DeckLicense;
+  authorAttribution: string;
+  sourceNote?: string;
+  rightsConfirmed: boolean;
+}
+
+export interface CardInputRequest {
+  englishWord: string;
+  ipa: string;
+  partOfSpeech: string;
+  vietnameseMeaning: string;
+  exampleSentenceEn: string;
+  exampleSentenceVi: string;
+  toeicTip?: string | null;
+  position?: number;
+}
+
+export interface ReorderCardsRequest {
+  orderedCardIds: string[];
 }
