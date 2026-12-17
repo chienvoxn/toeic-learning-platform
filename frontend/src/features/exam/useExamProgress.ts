@@ -155,13 +155,16 @@ export function useExamProgress(
   useEffect(() => {
     if (!attemptId) return;
     const initial = latest.current;
+    // A restored offline draft already accrued this time before the page loaded.
+    const restoredLead = Math.max(0,
+      (initial.restored?.elapsedSeconds ?? 0) - (initial.server?.elapsedSeconds ?? 0));
     const session: Session = {
       attemptId,
       current: initial.restored,
       acknowledged: initial.server,
       pending: new Map(),
       conflict: false,
-      progressClock: structured ? performance.now() : null,
+      progressClock: structured ? performance.now() - restoredLead * 1000 : null,
       snapshot: { position: initial.position, elapsedSeconds: initial.restored?.elapsedSeconds ?? 0 },
     };
     active.current = session;
