@@ -68,6 +68,7 @@ export function TeacherVocabularyListPage() {
         return;
       }
       setActionError(formatted.message);
+      invalidateList();
     },
     onSettled: () => {
       actionLockRef.current = false;
@@ -88,7 +89,9 @@ export function TeacherVocabularyListPage() {
         navigate('/login');
         return;
       }
+      setConfirmDeleteDeck(null);
       setActionError(formatted.message);
+      invalidateList();
     },
     onSettled: () => {
       actionLockRef.current = false;
